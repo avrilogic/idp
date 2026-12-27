@@ -1,0 +1,75 @@
+syntax = "proto3";
+
+package idp.v1;
+
+// MoveService connects the account that somebody has in a program with one here,
+// and parts them again. The program has pushed the request; the browser brings
+// its `request_uri`. No call but Agree needs a session.
+service MoveService {
+  // LookAtMove tells what the request that waits for this browser is for.
+  // `not_found`: it is over, or another browser's.
+  rpc LookAtMove(LookAtMoveRequest) returns (LookAtMoveResponse);
+  // AskMoveCode sends a code to the address that the account has in the program,
+  // for somebody without an account here. It does not say whether the address has
+  // one. `failed_precondition`: no mail can be sent, or the program named no
+  // address; `resource_exhausted`: too many were sent.
+  rpc AskMoveCode(AskMoveCodeRequest) returns (AskMoveCodeResponse);
+  // MoveIn opens the account and says yes for it. Signing in is the next step.
+  // `invalid_argument`: the code or the new password is wrong; `aborted`: the
+  // code counts no more; `unauthenticated`: this is not the password from the
+  // program; `already_exists`: the address has an account.
+  rpc MoveIn(MoveInRequest) returns (MoveInResponse);
+  // Agree says yes for whoever is signed in. `permission_denied` with the reason
+  // that it has to be proved again: sign in once more first.
+  rpc Agree(AgreeRequest) returns (AgreeResponse);
+}
+
+message LookAtMoveRequest {
+  string request = 1;
+}
+
+message LookAtMoveResponse {
+  string program_name = 1;
+  string program_icon = 2;
+  string program_id = 3;
+  // The account goes back to the program; otherwise it comes here.
+  bool separate = 4;
+  // What the program says about the account.
+  string email = 5;
+  string name = 6;
+  // It knows the password from the program, so nobody has to think of a new one.
+  bool has_password = 7;
+  // Who is signed in here, if somebody is.
+  string my_email = 8;
+  string my_name = 9;
+  // They have to do it once more before they say yes.
+  bool needs_sign_in = 10;
+}
+
+message AskMoveCodeRequest {
+  string request = 1;
+}
+
+message AskMoveCodeResponse {
+  string code_id = 1;
+}
+
+message MoveInRequest {
+  string request = 1;
+  string code_id = 2;
+  string code = 3;
+  string name = 4;
+  string password = 5;
+  // It is the one from the program, not a new one.
+  bool same = 6;
+}
+
+message MoveInResponse {
+  string email = 1;
+}
+
+message AgreeRequest {
+  string request = 1;
+}
+
+message AgreeResponse {}

@@ -1,0 +1,1675 @@
+/*
+ * What all looks share: the way, the tiles, the lists, the map, the timeline.
+ * `data-look` on <html> picks a look, as `data-theme` picks the colours; the
+ * other files here state only what a look changes (docu/development.md,
+ * "Looks"). Colours come from the tokens of themes.css alone, so every look
+ * works in every theme, light and dark.
+ *
+ * Not in a layer: these rules also shape parts of shadcn-svelte, whose own
+ * classes would win otherwise.
+ */
+
+:root,
+[data-theme] {
+	/* A quiet ground of the accent, and text on it. */
+	--tint: color-mix(in oklab, var(--primary) 10%, var(--card));
+	--tint-ink: color-mix(in oklab, var(--primary) 78%, var(--foreground));
+	--lift: 0 1px 2px rgb(0 0 0 / 5%), 0 8px 24px -12px rgb(0 0 0 / 14%);
+	/* What is still to come: a line that is not filled. */
+	--rail: color-mix(in oklab, var(--foreground) 12%, var(--card));
+	/* The lines of the map, told apart in this order. */
+	--line-1: var(--primary);
+	--line-2: var(--chart-2);
+	--line-3: var(--chart-3);
+	--line-4: var(--chart-4);
+	--line-5: var(--chart-5);
+}
+/* Where the accent is close to one of the series. */
+:is([data-theme='petrol'], [data-theme='forest'], [data-theme='zinc'], [data-theme='tabletop']) {
+	--line-2: var(--chart-3);
+	--line-3: var(--chart-1);
+}
+[data-theme='blue'] {
+	--line-5: var(--chart-1);
+}
+:root.dark,
+.dark [data-theme] {
+	--tint: color-mix(in oklab, var(--primary) 14%, var(--card));
+	--lift: 0 1px 2px rgb(0 0 0 / 30%), 0 12px 32px -16px rgb(0 0 0 / 60%);
+}
+.dark [data-theme='tabletop'],
+.dark[data-theme='tabletop'] {
+	--line-2: var(--chart-2);
+	--line-3: var(--chart-1);
+}
+
+/* Type: a look names its own fonts. */
+[data-look] {
+	--head: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+	--way: var(--primary);
+	--way-ground: var(--card);
+	/* What a page lies on, if it is not the background. */
+	--ground: initial;
+}
+[data-look] :is(h1, h2, .logo) {
+	font-family: var(--head);
+}
+.logo {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 20px;
+	line-height: 1;
+	font-weight: 650;
+	letter-spacing: -0.015em;
+}
+.host {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	font-size: 13.5px;
+	color: var(--muted-foreground);
+}
+.host strong {
+	font-weight: 600;
+	color: var(--foreground);
+}
+
+/* The sign of a program: its icon or first letter. */
+.tile {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: var(--size);
+	height: var(--size);
+	border-radius: 26%;
+	font-weight: 650;
+	line-height: 1;
+	font-size: calc(var(--size) * 0.46);
+	background: color-mix(in oklab, var(--sign) 17%, var(--card));
+	color: color-mix(in oklab, var(--sign) 50%, var(--foreground));
+}
+.tile svg {
+	width: 50%;
+	height: 50%;
+}
+/* The person: a photo, an initial, or nobody yet. */
+.person {
+	display: grid;
+	place-items: center;
+	flex: none;
+	overflow: hidden;
+	width: var(--size);
+	height: var(--size);
+	border-radius: 50%;
+	background: var(--tint);
+	color: var(--tint-ink);
+	font-family: var(--head);
+	font-weight: 650;
+	line-height: 1;
+	font-size: calc(var(--size) * 0.42);
+}
+.person img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.person svg {
+	width: 50%;
+	height: 50%;
+}
+
+/* The way: a line with stops, full up to here, open from here on. */
+.way {
+	display: flex;
+	align-items: flex-start;
+	text-align: left;
+}
+.way li {
+	position: relative;
+	flex: 1 1 0;
+	min-width: 0;
+	display: grid;
+	justify-items: start;
+	gap: 8px;
+}
+.way .goal {
+	flex: 0 1 auto;
+	max-width: 40%;
+	justify-items: end;
+	text-align: right;
+}
+.way li:not(.goal)::before {
+	content: '';
+	position: absolute;
+	left: 11px;
+	right: -11px;
+	top: 8px;
+	height: 6px;
+	background: linear-gradient(90deg, var(--way) 50%, transparent 50%) 0 0 / 16px 100%;
+}
+.way .done::before {
+	background: var(--way) !important;
+}
+.way .now::before {
+	animation: go 1s linear 4;
+}
+.way-dot {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	background: var(--way-ground);
+	border: 5px solid var(--way);
+}
+.way .done .way-dot {
+	border: 0;
+	background: var(--way);
+	color: var(--way-ground);
+}
+.way .now .way-dot {
+	box-shadow: 0 0 0 5px color-mix(in oklab, var(--way) 26%, transparent);
+}
+.way .tile,
+.way .goal .person {
+	position: relative;
+	margin-top: -11px;
+}
+.way-text {
+	font-size: 14px;
+	line-height: 1.3;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+.way-text small {
+	display: block;
+	font-size: 12.5px;
+	font-weight: 400;
+	color: var(--muted-foreground);
+}
+.way .next .way-text {
+	font-weight: 450;
+}
+@keyframes go {
+	to {
+		background-position: 16px 0;
+	}
+}
+
+/* Pages outside. */
+.door :is(.door-body, form) {
+	display: grid;
+	gap: 16px;
+	min-width: 0;
+}
+.door .door-body {
+	gap: 22px;
+}
+.door-head {
+	display: grid;
+	gap: 8px;
+}
+.door-head h1 {
+	font-size: 34px;
+	line-height: 1.12;
+	font-weight: 640;
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+.door-head p {
+	color: var(--muted-foreground);
+	overflow-wrap: anywhere;
+}
+.door-head strong {
+	font-weight: 600;
+	color: var(--foreground);
+}
+.door [data-slot='button']:not([data-size='sm'], [data-slot='input-group'] *) {
+	height: auto;
+	min-height: 46px;
+	padding: 6px 14px;
+	font-size: 15px;
+	font-weight: 600;
+	white-space: normal;
+	text-align: center;
+}
+.door :is([data-slot='input'], [data-slot='input-group']) {
+	height: 46px;
+	font-size: 16px;
+	background: var(--card);
+}
+.door [data-slot='input-group'] [data-slot='input-group-control'] {
+	height: 44px;
+	font-size: 16px;
+	background: none;
+}
+.door [data-slot='input'] {
+	padding-inline: 14px;
+}
+.door [data-slot='field-label'] {
+	font-size: 14px;
+}
+.door-foot {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 4px 16px;
+	font-size: 14.5px;
+}
+.door-foot :is(a, button) {
+	min-height: 32px;
+	display: inline-flex;
+	align-items: center;
+	cursor: pointer;
+	text-decoration: underline;
+	text-underline-offset: 4px;
+	text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+}
+.door-foot :is(a, button):hover {
+	text-decoration-color: currentColor;
+}
+.door-foot .quiet {
+	color: var(--muted-foreground);
+}
+/* What is known for sure about an app that wants to be let in. */
+.facts {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 8px 16px;
+	padding: 14px 0;
+	border-block: 1px solid var(--border);
+	font-size: 14.5px;
+	line-height: 1.45;
+}
+.facts dt {
+	color: var(--muted-foreground);
+}
+.facts dd {
+	overflow-wrap: anywhere;
+}
+.facts strong {
+	font-weight: 640;
+}
+.door-warn {
+	font-weight: 560;
+}
+.or {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	font-size: 13px;
+	color: var(--muted-foreground);
+}
+.or::before,
+.or::after {
+	content: '';
+	height: 1px;
+	flex: 1;
+	background: var(--border);
+}
+/* The code out of a mail: one field that looks like eight. */
+.code {
+	container-type: inline-size;
+	position: relative;
+	overflow: hidden;
+	margin: -4px;
+	padding: 4px;
+	width: calc(100% + 8px) !important;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.code b {
+	flex: 1 1 0;
+	min-width: 0;
+	height: 52px;
+	display: grid;
+	place-items: center;
+	font-size: 21px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	border: 1px solid var(--input);
+	border-radius: calc(var(--radius) * 0.8);
+	background: var(--card);
+}
+.code b.here {
+	border-color: var(--ring);
+	box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 28%, transparent);
+}
+.code i {
+	flex: none;
+	width: 8px;
+	height: 2px;
+	background: var(--muted-foreground);
+}
+/* Its digits are not seen, but lie where the painted ones are, so that a click
+   puts the cursor there. */
+.code input {
+	--cell: calc(100cqw / 8);
+	position: absolute;
+	inset-block: 4px;
+	left: 4px;
+	width: calc(100cqw + var(--cell));
+	padding: 0 0 0 calc((var(--cell) - 1ch) / 2);
+	font: 16px ui-monospace, monospace;
+	letter-spacing: calc(var(--cell) - 1ch);
+	color: transparent;
+	caret-color: transparent;
+	background: transparent;
+	outline: none;
+}
+.code input::selection {
+	color: transparent;
+	background: transparent;
+}
+.code:has([aria-invalid='true']) b {
+	border-color: var(--destructive);
+}
+
+/* The account page. */
+.wide {
+	max-width: 1176px;
+	margin-inline: auto;
+	padding-inline: 32px;
+}
+.account {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 36px;
+	padding-block: 16px 48px;
+}
+.two,
+.two > div {
+	display: grid;
+	gap: 36px;
+	align-items: start;
+	min-width: 0;
+}
+.two {
+	grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+}
+.section {
+	min-width: 0;
+	scroll-margin-top: 16px;
+}
+.section > header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px 12px;
+	min-height: 44px;
+	margin-bottom: 8px;
+}
+.section h2 {
+	font-size: 19px;
+	line-height: 1.25;
+	font-weight: 620;
+	text-wrap: balance;
+}
+.section > header > .section-text {
+	order: 1;
+	flex-basis: 100%;
+	padding: 0 max(0px, 100% - 68ch) 6px 0;
+	font-size: 14.5px;
+	color: var(--muted-foreground);
+}
+.section > header:has(.section-text) {
+	padding-top: 4px;
+}
+.section > header:has(.section-text) h2 {
+	display: flex;
+	align-items: center;
+	min-height: 36px;
+}
+.row-acts:has([data-variant='destructive'], [data-variant='default']) {
+	margin-right: 0;
+}
+/* A form is never wider than its place, whatever stands in it. */
+.section form.grid {
+	grid-template-columns: minmax(0, 1fr);
+}
+.section fieldset {
+	min-width: 0;
+}
+.section > header > :nth-child(2):not(.section-text) {
+	margin-left: auto;
+}
+.section [data-slot='button'][data-size='sm'] {
+	height: auto;
+	min-height: 36px;
+	padding-inline: 12px;
+	font-weight: 550;
+}
+.section [data-slot='button'].act {
+	color: var(--tint-ink);
+}
+/* Red on light red is too faint in some colours. */
+[data-slot='button'][data-variant='destructive'] {
+	color: color-mix(in oklab, var(--destructive) 78%, var(--foreground));
+}
+/* The words of a button without a face line up with the edge. */
+.section > header > :is(.act, :has(> .act)) {
+	margin-inline: -12px;
+}
+.rows {
+	/* How wide the sign before a row is. */
+	--lead: 24px;
+}
+.rows > li {
+	display: grid;
+	grid-template-columns: var(--lead) minmax(0, 1fr) auto;
+	gap: 14px;
+	align-items: center;
+	min-height: 64px;
+	padding: 11px 0;
+}
+.rows > li + li {
+	border-top: 1px solid var(--border);
+}
+.rows b {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	font-weight: 560;
+	overflow-wrap: anywhere;
+}
+.rows small {
+	display: block;
+	font-size: 13.5px;
+	line-height: 1.45;
+	color: var(--muted-foreground);
+	overflow-wrap: anywhere;
+}
+.row-icon {
+	display: grid;
+	place-items: center;
+	color: var(--tint-ink);
+}
+.row-icon svg {
+	width: 21px;
+	height: 21px;
+}
+.row-acts {
+	display: flex;
+	margin-right: -12px;
+}
+.rows > li.below {
+	min-height: 0;
+	grid-template-columns: 32px minmax(0, 1fr) auto;
+	margin-left: 38px;
+	border-top-style: dashed;
+}
+.quiet {
+	color: var(--muted-foreground);
+}
+.account-end {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	border-top: 1px solid var(--border);
+	padding-top: 20px;
+	font-size: 14.5px;
+	color: var(--muted-foreground);
+}
+
+/* What happened: a line with a stop for each thing. */
+.time > li {
+	position: relative;
+	display: grid;
+	grid-template-columns: 20px minmax(0, 1fr) auto;
+	gap: 14px;
+	padding-bottom: 22px;
+}
+.time > li:last-child {
+	padding-bottom: 0;
+}
+.time > li:not(:last-child)::before {
+	content: '';
+	position: absolute;
+	left: 7px;
+	width: 6px;
+	top: 8px;
+	bottom: -8px;
+	background: var(--rail);
+}
+.time i {
+	position: relative;
+	width: 20px;
+	height: 20px;
+	margin-top: 1px;
+	border-radius: 50%;
+	background: var(--card);
+	border: 5px solid var(--primary);
+}
+.time .warn i {
+	border-color: var(--warning);
+}
+.time b {
+	display: block;
+	font-weight: 570;
+	overflow-wrap: anywhere;
+}
+.time small {
+	display: block;
+	font-size: 13.5px;
+	color: var(--muted-foreground);
+	overflow-wrap: anywhere;
+}
+.time .row-acts {
+	margin-top: -6px;
+}
+
+/* The picker. */
+.looks {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 20px;
+}
+.look {
+	display: grid;
+	gap: 10px;
+	text-align: left;
+	cursor: pointer;
+	border-radius: 14px;
+}
+.look-mini {
+	display: block;
+	overflow: hidden;
+	border-radius: 14px;
+	border: 1px solid var(--border);
+	background: var(--ground, var(--background));
+	color: var(--foreground);
+}
+.look-mini svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+.look:hover .look-mini {
+	box-shadow: var(--lift);
+}
+.look[aria-pressed='true'] .look-mini {
+	outline: 3px solid var(--picked);
+	outline-offset: 3px;
+}
+.look-name {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding-left: 2px;
+	font-weight: 560;
+}
+.look-name svg {
+	width: 18px;
+	color: var(--success);
+}
+.swatch {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	cursor: pointer;
+}
+.swatch i {
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+	background: linear-gradient(90deg, var(--primary) 50%, var(--background) 50%);
+	box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 22%, transparent);
+}
+.swatch[aria-pressed='true'] {
+	box-shadow: inset 0 0 0 2.5px var(--primary);
+}
+:is(.look, .swatch, .stop, .door-foot a, .door-foot button, .answer, .said a):focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 3px;
+}
+
+/* The map: browsers are lines, programs are stations. */
+.map-box {
+	container-type: inline-size;
+}
+.map {
+	display: grid;
+	grid-template-columns: 146px 178px repeat(var(--stations), minmax(0, 168px)) 92px;
+	justify-content: start;
+}
+.map .station {
+	display: grid;
+	justify-items: center;
+	align-content: end;
+	gap: 6px;
+	padding: 6px 4px 10px;
+	text-align: center;
+	font-size: 14.5px;
+	line-height: 1.25;
+	font-weight: 550;
+	overflow-wrap: anywhere;
+}
+.map .fan {
+	grid-column: 1;
+	grid-row: 2 / span var(--lines);
+	position: relative;
+}
+.map .fan svg.lanes {
+	position: absolute;
+	inset: 0;
+}
+.fan .person {
+	position: absolute;
+	left: 0;
+	border: 4px solid var(--card);
+	box-shadow: 0 0 0 3px var(--foreground);
+}
+.lanes path {
+	fill: none;
+	stroke: var(--line);
+	stroke-width: 10;
+}
+.map .browser {
+	position: relative;
+	grid-column: 2;
+	height: 92px;
+	padding-top: 6px;
+}
+.browser b {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 15px;
+	font-weight: 600;
+}
+.map .browser b span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.browser b svg {
+	flex: none;
+	width: 19px;
+	height: 19px;
+}
+.browser small {
+	display: block;
+	font-size: 13px;
+	color: var(--muted-foreground);
+	padding-left: 27px;
+}
+.map .cell {
+	position: relative;
+	height: 92px;
+}
+.map .cell::before {
+	content: '';
+	position: absolute;
+	left: 50%;
+	top: 0;
+	bottom: 0;
+	border-left: 2px dotted color-mix(in oklab, var(--foreground) 16%, transparent);
+}
+.map .cell.last::before {
+	bottom: 26px;
+}
+.map .track {
+	position: absolute;
+	top: 61px;
+	height: 10px;
+	left: 0;
+	right: -1px;
+	background: var(--line);
+}
+.map .track.end {
+	right: 50%;
+}
+.map .since {
+	position: absolute;
+	left: calc(50% + 7px);
+	top: 31px;
+	padding-inline: 5px;
+	font-size: 13px;
+	line-height: 1.2;
+	white-space: nowrap;
+	color: var(--muted-foreground);
+	background: var(--card);
+}
+.stop {
+	position: absolute;
+	z-index: 2;
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	background: var(--card);
+	border: 6px solid var(--foreground);
+	cursor: pointer;
+}
+.stop::after {
+	content: '';
+	position: absolute;
+	inset: var(--reach, -14px);
+}
+.stop:hover {
+	background: var(--destructive);
+}
+.map .stop {
+	left: 50%;
+	top: 66px;
+	margin: -13px 0 0 -13px;
+}
+.map .join {
+	position: absolute;
+	z-index: 1;
+	left: 50%;
+	top: 66px;
+	width: 12px;
+	height: 92px;
+	margin-left: -6px;
+	background: var(--foreground);
+}
+.map .out {
+	position: relative;
+	height: 92px;
+}
+.map .out > * {
+	position: absolute;
+	right: -12px;
+	top: 48px;
+}
+.map-hint {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-top: 8px;
+	font-size: 14px;
+	color: var(--muted-foreground);
+}
+.map-hint i {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	border: 4.5px solid var(--foreground);
+	background: var(--card);
+}
+/* Upright, for narrow places. */
+.map-up {
+	display: none;
+}
+@container (max-width: 940px) {
+	.map {
+		display: none;
+	}
+	.map-up {
+		display: block;
+	}
+}
+.map-up .browser {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-height: 52px;
+}
+.map-up .browser b::before {
+	content: '';
+	flex: none;
+	width: 6px;
+	height: 26px;
+	border-radius: 4px;
+	background: var(--line);
+}
+.map-up .browser small {
+	padding-left: 14px;
+}
+.map-up .fan {
+	position: relative;
+	margin-top: 14px;
+	height: 74px;
+}
+.map-up .you {
+	position: absolute;
+	top: 10px;
+	font-weight: 600;
+}
+.map-up .you small {
+	display: block;
+	font-weight: 400;
+	font-size: 13.5px;
+	color: var(--muted-foreground);
+}
+.map-up .row {
+	position: relative;
+	display: grid;
+	grid-template-columns: var(--yard) 40px minmax(0, 1fr);
+	align-items: center;
+	min-height: 66px;
+}
+.map-up .row > div:last-child {
+	padding-left: 14px;
+	line-height: 1.3;
+	font-weight: 570;
+	overflow-wrap: anywhere;
+}
+.map-up .row small {
+	display: block;
+	font-size: 13.5px;
+	font-weight: 400;
+	color: var(--muted-foreground);
+}
+.map-up .track {
+	position: absolute;
+	top: 0;
+	bottom: -1px;
+	width: 10px;
+	background: var(--line);
+}
+.map-up .track.end {
+	bottom: 50%;
+}
+.map-up .stop {
+	top: 50%;
+	margin: -13px 0 0 -8px;
+}
+.map-up .join {
+	position: absolute;
+	z-index: 1;
+	top: 50%;
+	height: 12px;
+	margin-top: -6px;
+	background: var(--foreground);
+}
+
+/* The administration: its parts at the side, the page beside them. */
+.admin {
+	display: grid;
+	grid-template-columns: 184px minmax(0, 1fr);
+	gap: 44px;
+	align-items: start;
+	padding-block: 16px 56px;
+}
+.admin-nav {
+	position: sticky;
+	top: 16px;
+	display: grid;
+	gap: 2px;
+	margin-left: -12px;
+}
+.admin-nav a {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 42px;
+	padding-inline: 12px;
+	border-radius: 11px;
+	font-size: 15px;
+	font-weight: 520;
+	color: var(--muted-foreground);
+}
+.admin-nav a:hover {
+	color: var(--foreground);
+	background: color-mix(in oklab, var(--foreground) 5%, transparent);
+}
+.admin-nav a[aria-current] {
+	font-weight: 600;
+	color: var(--tint-ink);
+	background: var(--tint);
+}
+.admin-page,
+.admin :is(.two, .two > div) {
+	display: grid;
+	gap: 28px;
+	min-width: 0;
+}
+.admin .two {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.page-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 14px 18px;
+}
+.page-back {
+	flex-basis: 100%;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 24px;
+	font-size: 14.5px;
+	color: var(--muted-foreground);
+}
+.page-back:hover {
+	color: var(--foreground);
+}
+.page-title {
+	flex: 1 1 240px;
+	min-width: 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 12px;
+}
+.page-title h1 {
+	font-size: 30px;
+	line-height: 1.15;
+	font-weight: 640;
+	overflow-wrap: anywhere;
+}
+.page-title p {
+	flex-basis: 100%;
+	color: var(--muted-foreground);
+	overflow-wrap: anywhere;
+}
+.page-badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.page-acts {
+	display: flex;
+	gap: 8px;
+}
+.page-acts [data-slot='button'] {
+	min-height: 38px;
+	padding-inline: 14px;
+	font-weight: 600;
+}
+/* A row that leads somewhere, as a whole. */
+.rows > li.goes {
+	position: relative;
+}
+.rows > li.goes a::after {
+	content: '';
+	position: absolute;
+	inset: 0 -10px;
+	border-radius: 10px;
+}
+/* The link lies over the whole row, but not over what else can be done there. */
+.rows > li.goes .row-acts {
+	position: relative;
+	z-index: 1;
+}
+.rows > li.goes:hover a::after {
+	background: color-mix(in oklab, var(--foreground) 4%, transparent);
+}
+.rows > li.with-face {
+	grid-template-columns: 42px minmax(0, 1fr) auto;
+}
+.rows > li.with-more {
+	/* The last one has a width of its own, so that all rows have the same columns. */
+	grid-template-columns: 42px minmax(0, 1.5fr) minmax(0, 1fr) minmax(88px, auto);
+}
+.rows > li.with-more b a {
+	min-height: 24px;
+}
+.rows > li.with-more > :nth-child(4) {
+	justify-self: end;
+}
+.rows .aside {
+	font-size: 13.5px;
+	color: var(--muted-foreground);
+	white-space: nowrap;
+}
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+	min-width: 0;
+}
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 24px;
+	max-width: 100%;
+	padding: 1px 9px;
+	border-radius: 99px;
+	font-size: 13px;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+	color: color-mix(in oklab, var(--foreground) 82%, var(--card));
+	background: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+.row-icon.good {
+	color: var(--success);
+}
+.row-icon.todo {
+	color: var(--warning);
+}
+.rows small.todo-text {
+	color: color-mix(in oklab, var(--warning) 70%, var(--foreground));
+}
+.rule-sentence {
+	font-size: 17px;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+.verdict {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	font-size: 14px;
+	font-weight: 560;
+	white-space: nowrap;
+	color: var(--muted-foreground);
+}
+.verdict.good {
+	color: var(--success);
+}
+.verdict.todo {
+	color: var(--warning);
+}
+/* Programs, side by side. */
+.cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 252px), 1fr));
+	gap: 14px;
+}
+.cards > li {
+	position: relative;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-content: start;
+	gap: 14px;
+	padding: 18px;
+	border: 1px solid var(--border);
+	border-radius: 18px;
+	background: var(--card);
+}
+.cards > li:hover {
+	border-color: color-mix(in oklab, var(--primary) 55%, var(--border));
+	box-shadow: var(--lift);
+}
+.cards a {
+	font-size: 17px;
+	line-height: 1.3;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+.cards a::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+}
+.cards small {
+	display: block;
+	font-size: 13px;
+	color: var(--muted-foreground);
+	overflow-wrap: anywhere;
+}
+.cards .chips {
+	grid-column: 1 / -1;
+}
+/* Who may use what. */
+.access-box {
+	container-type: inline-size;
+}
+.map.access {
+	grid-template-columns: minmax(150px, 210px) repeat(var(--stations), minmax(0, 118px));
+	display: grid;
+}
+.access .station {
+	align-content: start;
+	font-size: 14px;
+	overflow-wrap: break-word;
+	hyphens: auto;
+	border-radius: 12px;
+}
+.access .station:hover {
+	background: color-mix(in oklab, var(--foreground) 5%, transparent);
+}
+.access :is(.way-in, .cell) {
+	position: relative;
+	height: 58px;
+}
+.way-in {
+	display: grid;
+	align-content: center;
+	padding-right: 34px;
+	line-height: 1.3;
+}
+.way-in b {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 15px;
+	font-weight: 600;
+}
+.way-in small {
+	font-size: 13px;
+	color: var(--muted-foreground);
+}
+.access .track {
+	top: 24px;
+}
+.access .way-in .track {
+	left: auto;
+	width: 24px;
+	border-radius: 5px 0 0 5px;
+}
+.access .cell.last::before {
+	bottom: 29px;
+}
+.access .stop {
+	--reach: -10px -14px;
+	top: 29px;
+}
+.access a.stop:hover {
+	background: var(--tint);
+}
+.access .stop.open {
+	border: 0;
+	background: none;
+}
+.access .stop.open::before {
+	content: '';
+	position: absolute;
+	inset: 7px;
+	border-radius: 50%;
+	background: var(--card);
+	border: 2px solid color-mix(in oklab, var(--foreground) 34%, var(--card));
+}
+.access .stop.open:is(:hover, :focus-visible)::before {
+	inset: 0;
+	border: 6px solid var(--line);
+}
+.access-list > li {
+	position: relative;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 14px;
+	align-items: center;
+	padding-block: 12px;
+}
+.access-list > li + li {
+	border-top: 1px solid var(--border);
+}
+.access-list a {
+	font-weight: 570;
+	overflow-wrap: anywhere;
+}
+.access-list a::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+}
+.access-list p {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 14px;
+	font-size: 14px;
+	color: var(--muted-foreground);
+}
+.may {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.may::before {
+	content: '';
+	flex: none;
+	width: 12px;
+	height: 12px;
+	border-radius: 50%;
+	border: 3.5px solid var(--line);
+}
+.access-box .access-list {
+	display: none;
+}
+@container (max-width: 620px) {
+	.map.access,
+	.access-box .map-hint {
+		display: none;
+	}
+	.access-box .access-list {
+		display: block;
+	}
+}
+/* As what a stop of the map lets in. */
+.access.with-roles :is(.way-in, .cell) {
+	height: 76px;
+}
+.access.with-roles .cell.last::before {
+	bottom: 47px;
+}
+.access .as {
+	position: absolute;
+	z-index: 1;
+	top: 45px;
+	left: 2px;
+	right: 2px;
+	width: fit-content;
+	margin-inline: auto;
+	padding-inline: 4px;
+	font-size: 12.5px;
+	line-height: 1.15;
+	text-align: center;
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+	color: var(--muted-foreground);
+	background: var(--card);
+}
+/* What a change does, and why somebody cannot do something. */
+.effect {
+	display: grid;
+	gap: 10px;
+	min-width: 0;
+	padding: 14px 16px;
+	border-radius: 14px;
+	background: color-mix(in oklab, var(--foreground) 4%, var(--card));
+	transition: opacity 0.15s;
+}
+.effect.waits {
+	opacity: 0.55;
+}
+.effect h3 {
+	font-size: 14.5px;
+	font-weight: 600;
+}
+.effect h4 {
+	font-size: 13.5px;
+	font-weight: 600;
+	color: var(--muted-foreground);
+}
+.effect ul {
+	display: grid;
+	gap: 10px;
+}
+.effect .for-you {
+	padding-top: 10px;
+	border-top: 1px solid var(--border);
+}
+.effect li {
+	display: grid;
+	grid-template-columns: 22px minmax(0, 1fr);
+	gap: 10px;
+	font-size: 14.5px;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+.effect li > i {
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	font-style: normal;
+	font-weight: 700;
+	line-height: 1;
+	/* The colour alone is too faint on its own light ground. */
+	--sign: var(--muted-foreground);
+	color: color-mix(in oklab, var(--sign) 78%, var(--foreground));
+	background: color-mix(in oklab, var(--sign) 14%, var(--card));
+}
+.effect li:is(.more, .fits) > i {
+	--sign: var(--success);
+}
+.effect li.weaker > i {
+	--sign: var(--warning);
+}
+.effect li.less > i {
+	--sign: var(--destructive);
+}
+.effect li b {
+	font-weight: 600;
+}
+.effect li small {
+	display: block;
+	font-size: 13.5px;
+	color: var(--muted-foreground);
+}
+.effect .chips {
+	margin-top: 5px;
+}
+.chip.strong {
+	font-weight: 600;
+	box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--warning) 60%, transparent);
+}
+.effect .touch {
+	display: grid;
+	grid-template-columns: 22px minmax(0, 1fr);
+	gap: 10px;
+	font-size: 14px;
+}
+.effect .touch svg {
+	margin: 1px auto;
+	color: var(--warning);
+}
+.verdict-line {
+	padding-top: 10px;
+	border-top: 1px solid var(--border);
+	overflow-wrap: anywhere;
+}
+/* What a role contains. */
+.role {
+	display: grid;
+	gap: 14px;
+	padding-top: 16px;
+}
+.can {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 10px 18px;
+}
+.can dt {
+	padding-top: 2px;
+	font-size: 14px;
+	color: var(--muted-foreground);
+}
+.chip.gone {
+	text-decoration: line-through;
+}
+.can-note {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 10px;
+	font-size: 13.5px;
+	color: var(--muted-foreground);
+}
+.rows > li.plain {
+	grid-template-columns: minmax(0, 1fr) auto;
+}
+.rows .mistakes {
+	margin-top: 6px;
+	font-size: 13.5px;
+	overflow-wrap: anywhere;
+}
+.rows small strong {
+	font-weight: 600;
+	color: var(--foreground);
+}
+.group-sign {
+	width: 64px;
+	height: 64px;
+	border-radius: 50%;
+	background: var(--tint);
+}
+.group-sign svg {
+	width: 30px;
+	height: 30px;
+}
+/* One out of a few, with what it means. */
+.role-choice {
+	display: grid;
+	gap: 8px;
+}
+.role-choice label {
+	display: grid;
+	grid-template-columns: 16px minmax(0, 1fr);
+	gap: 12px;
+	align-items: start;
+	padding: 11px 14px;
+	border: 1px solid var(--border);
+	border-radius: 12px;
+	cursor: pointer;
+}
+.role-choice label:has([data-state='checked']) {
+	border-color: var(--primary);
+	background: var(--tint);
+}
+.role-choice [data-slot='radio-group-item'] {
+	margin-top: 3px;
+}
+.role-choice b {
+	display: block;
+	font-weight: 560;
+	overflow-wrap: anywhere;
+}
+.role-choice small {
+	font-size: 13.5px;
+	line-height: 1.4;
+	color: color-mix(in oklab, var(--foreground) 72%, var(--card));
+}
+.picked {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 52px;
+	padding: 6px 8px 6px 12px;
+	border: 1px solid var(--border);
+	border-radius: 12px;
+}
+.picked b {
+	flex: 1;
+	min-width: 0;
+	font-weight: 560;
+	overflow-wrap: anywhere;
+}
+/* The log, day by day. */
+.pills {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.pills button {
+	min-height: 34px;
+	padding: 4px 13px;
+	border-radius: 99px;
+	border: 1px solid var(--border);
+	font-size: 14px;
+	font-weight: 520;
+	cursor: pointer;
+	background: var(--card);
+}
+.pills button:hover {
+	background: color-mix(in oklab, var(--foreground) 5%, var(--card));
+}
+.pills button[aria-pressed='true'] {
+	border-color: transparent;
+	color: var(--tint-ink);
+	background: var(--tint);
+	font-weight: 600;
+}
+.log h3 {
+	padding-top: 22px;
+	font-size: 13.5px;
+	font-weight: 600;
+	color: var(--muted-foreground);
+}
+.log:first-child h3 {
+	padding-top: 6px;
+}
+.log li {
+	display: grid;
+	grid-template-columns: 34px minmax(0, 1fr) auto;
+	gap: 14px;
+	align-items: start;
+	padding-block: 11px;
+}
+.log li + li {
+	border-top: 1px solid var(--border);
+}
+.log .row-icon {
+	width: 34px;
+	height: 34px;
+	border-radius: 11px;
+	background: var(--tint);
+}
+.log .row-icon svg {
+	width: 18px;
+	height: 18px;
+}
+.log .warn .row-icon {
+	color: var(--warning);
+	background: color-mix(in oklab, var(--warning) 15%, var(--card));
+}
+.log p {
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+.log p b {
+	font-weight: 600;
+}
+.log :is(small, time) {
+	display: block;
+	font-size: 13.5px;
+	color: var(--muted-foreground);
+	overflow-wrap: anywhere;
+}
+.log time {
+	padding-top: 2px;
+}
+:is(.admin-nav, .cards, .access-list, .rows > li.goes, .page-head) a:focus-visible,
+.pills button:focus-visible,
+.station:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+/* What has just been done, or was refused. Sonner sets `--lift` for itself. */
+.toaster {
+	--width: 384px !important;
+	font-family: inherit !important;
+}
+.cn-toast[data-sonner-toast][data-styled='true'] {
+	--tone: var(--primary);
+	--toast-ink: var(--popover-foreground);
+	/* A little lighter than the cards below it. */
+	--toast-ground: color-mix(in oklab, white 7%, var(--popover));
+	gap: 14px;
+	min-height: 60px;
+	padding: 12px 18px 12px 12px;
+	border: 1px solid var(--border);
+	border-radius: 16px;
+	color: var(--toast-ink);
+	background: var(--toast-ground);
+	box-shadow: 0 2px 4px rgb(0 0 0 / 6%), 0 16px 36px -12px rgb(0 0 0 / 28%);
+}
+.cn-toast[data-type='success'] {
+	--tone: var(--success) !important;
+}
+.cn-toast[data-type='error'] {
+	--tone: var(--destructive) !important;
+}
+.cn-toast[data-type='warning'] {
+	--tone: var(--warning) !important;
+}
+.cn-toast[data-sonner-toast][data-styled='true'] [data-icon] {
+	display: grid;
+	place-content: center;
+	flex: none;
+	width: 36px;
+	height: 36px;
+	margin: 0;
+	border-radius: 12px;
+	color: var(--tone);
+	background: color-mix(in oklab, var(--tone) 14%, var(--toast-ground));
+}
+.cn-toast[data-sonner-toast][data-styled='true'] [data-icon] svg {
+	width: 20px;
+	height: 20px;
+	margin: 0;
+}
+.cn-toast[data-sonner-toast][data-styled='true'] [data-title] {
+	font-size: 15px;
+	line-height: 1.4;
+	font-weight: 560;
+	color: var(--toast-ink);
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 960px) {
+	.admin {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 22px;
+		padding-top: 4px;
+	}
+	.admin-nav {
+		position: static;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin-inline: -6px;
+	}
+	.admin-nav a {
+		min-height: 36px;
+		padding-inline: 11px;
+		font-size: 14.5px;
+	}
+	.admin-nav svg {
+		display: none;
+	}
+}
+
+@media (max-width: 760px) {
+	.door-head h1 {
+		font-size: 28px;
+	}
+	.wide {
+		padding-inline: 16px;
+	}
+	.account {
+		gap: 30px;
+		padding-block: 8px 40px;
+	}
+	.two,
+	.two > div {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 30px;
+	}
+	.admin :is(.admin-page, .two, .two > div) {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 20px;
+	}
+	.page-title h1 {
+		font-size: 26px;
+	}
+	.rows > li.with-more {
+		grid-template-columns: 42px minmax(0, 1fr);
+	}
+	.rows > li.with-more {
+		row-gap: 6px;
+	}
+	.rows > li.with-more > :nth-child(n + 3) {
+		grid-column: 2;
+		justify-self: start;
+	}
+	.rows > li.with-more > .chips:empty {
+		display: none;
+	}
+	.rows > li.with-more > .row-acts:last-child {
+		margin-left: -12px;
+	}
+	/* What can be done with an account has long names. */
+	#acts .rows > li {
+		grid-template-columns: var(--lead) minmax(0, 1fr);
+	}
+	#acts .row-acts {
+		grid-column: 2;
+		justify-self: start;
+	}
+	#acts .row-acts:not(:has([data-variant='destructive'], [data-variant='default'])) {
+		margin-left: -12px;
+	}
+	.looks {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 18px 16px;
+	}
+	/* Five are enough on a phone; the rest is one step away. */
+	.time > li:nth-child(n + 6),
+	.time > li:nth-child(5)::before {
+		display: none;
+	}
+	.time > li:nth-child(5) {
+		padding-bottom: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation: none !important;
+		transition: none !important;
+	}
+}

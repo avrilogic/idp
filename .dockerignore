@@ -1,0 +1,14 @@
+.git
+.claude
+.gitea
+.specify
+docu
+deploy
+releases
+specs
+**/node_modules
+**/target
+webui/build
+webui/.svelte-kit
+**/.env*
+**/*.md

@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://id.example.org/schema/manifest-1.json",
+  "title": "What can be done in a program, format 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["manifest", "software", "version", "title", "actions", "roles"],
+  "properties": {
+    "manifest": { "const": 1, "description": "the format of this file" },
+    "software": { "$ref": "#/$defs/name", "description": "which software this is; the program at idp is told by its key" },
+    "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991, "description": "goes up with every change" },
+    "title": { "$ref": "#/$defs/title" },
+    "actions": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 300,
+      "propertyNames": { "$ref": "#/$defs/action" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "level"],
+        "properties": {
+          "title": { "$ref": "#/$defs/title" },
+          "help": { "$ref": "#/$defs/help" },
+          "level": {
+            "enum": ["read", "change", "manage"],
+            "description": "manage: gives rights, moves secrets or money, or can break the whole program"
+          },
+          "proof": { "enum": ["again", "second_factor"], "description": "cut B: signed in within the last 15 min, or so with a second factor" },
+          "person_only": { "const": true, "description": "never by a key or an agent" },
+          "on": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/name" },
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true,
+            "description": "cut C: the kinds of things it is done to; without it, the whole program"
+          }
+        }
+      }
+    },
+    "roles": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 50,
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "actions"],
+        "properties": {
+          "title": { "$ref": "#/$defs/title" },
+          "help": { "$ref": "#/$defs/help" },
+          "includes": { "type": "array", "items": { "$ref": "#/$defs/name" }, "minItems": 1, "maxItems": 10, "uniqueItems": true },
+          "actions": { "type": "array", "items": { "$ref": "#/$defs/action" }, "uniqueItems": true },
+          "everyone": { "const": true, "description": "whoever may use the program has it" }
+        }
+      }
+    },
+    "things": {
+      "type": "object",
+      "description": "cut C",
+      "maxProperties": 50,
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title"],
+        "properties": {
+          "title": { "$ref": "#/$defs/title" },
+          "in": { "type": "array", "items": { "$ref": "#/$defs/name" }, "minItems": 1, "maxItems": 5, "uniqueItems": true }
+        }
+      }
+    },
+    "renamed": {
+      "type": "object",
+      "maxProperties": 300,
+      "propertyNames": { "$ref": "#/$defs/action" },
+      "additionalProperties": { "$ref": "#/$defs/action" }
+    }
+  },
+  "$defs": {
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" },
+    "action": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}\\.[a-z][a-z0-9_]{0,39}$" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "help": { "type": "string", "minLength": 1, "maxLength": 300 }
+  }
+}

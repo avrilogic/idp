@@ -1,0 +1,24 @@
+# Build output
+node_modules/
+/webui/build/
+/webui/.svelte-kit/
+*.exe
+/backend/target/
+/backend/crates/server/dist/*
+!/backend/crates/server/dist/.gitkeep
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# The sealing key of the development database.
+/sealing.keys
+
+# Signatures of releases, beside whoever makes them.
+/releases/
+# A deployment that is tried in place.
+/deploy/.env
+/deploy/secrets/
+/deploy/db/
+/deploy/backup/

@@ -1,0 +1,115 @@
+syntax = "proto3";
+
+package idp.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// MeService is for the signed-in person and their own account. Every call
+// needs a session.
+service MeService {
+  rpc GetMe(GetMeRequest) returns (GetMeResponse);
+  // ListSessions returns the browsers signed in to this account, the last used
+  // first.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+  // EndSession signs one browser out.
+  rpc EndSession(EndSessionRequest) returns (EndSessionResponse);
+  // EndOtherSessions signs out every browser but this one.
+  rpc EndOtherSessions(EndOtherSessionsRequest) returns (EndOtherSessionsResponse);
+  // SetName changes what people and programs call them. Programs hear it with
+  // the next sign-in.
+  rpc SetName(SetNameRequest) returns (SetNameResponse);
+  // GetPhoto returns the photo they chose; empty if there is none. Nobody else
+  // sees it.
+  rpc GetPhoto(GetPhotoRequest) returns (GetPhotoResponse);
+  // SetPhoto takes a JPEG, PNG or WebP of at most 200 kB. An empty one removes
+  // it.
+  rpc SetPhoto(SetPhotoRequest) returns (SetPhotoResponse);
+  // StopMyReset keeps the ways to sign in that an administrator is about to
+  // take away. It and Leave need a sign-in within the last 15 minutes.
+  rpc StopMyReset(StopMyResetRequest) returns (StopMyResetResponse);
+  // Leave closes the account and signs out everywhere. For 30 days an
+  // administrator can bring it back. Administrators cannot leave.
+  rpc Leave(LeaveRequest) returns (LeaveResponse);
+}
+
+message GetMeRequest {}
+
+message GetMeResponse {
+  Me me = 1;
+}
+
+message Me {
+  string id = 1;
+  // The primary address.
+  string email = 2;
+  string name = 3;
+  // Whether they are an administrator. The right rests until the account has
+  // a passkey or an app.
+  bool admin = 4;
+  // When an administrator takes away what they sign in with, if nobody stops
+  // it.
+  google.protobuf.Timestamp reset_at = 5;
+  // When the account was opened.
+  google.protobuf.Timestamp created_at = 6;
+  // Whether they can say here what is broken or missing (ReportService).
+  bool may_report = 7;
+}
+
+message SetNameRequest {
+  string name = 1;
+}
+
+message SetNameResponse {}
+
+message GetPhotoRequest {}
+
+message GetPhotoResponse {
+  bytes photo = 1;
+}
+
+message SetPhotoRequest {
+  bytes photo = 1;
+}
+
+message SetPhotoResponse {}
+
+message ListSessionsRequest {}
+
+message ListSessionsResponse {
+  repeated Session sessions = 1;
+}
+
+// A signed-in browser.
+message Session {
+  string id = 1;
+  // What the browser calls itself (User-Agent).
+  string browser = 2;
+  // The network address it was last seen with.
+  string address = 3;
+  google.protobuf.Timestamp created_at = 4;
+  // Exact to a minute.
+  google.protobuf.Timestamp used_at = 5;
+  // The browser that asks.
+  bool current = 6;
+  // The id of the program in which the password was typed. Such a session is
+  // good for this program alone.
+  string typed_in = 7;
+}
+
+message EndSessionRequest {
+  string id = 1;
+}
+
+message EndSessionResponse {}
+
+message EndOtherSessionsRequest {}
+
+message EndOtherSessionsResponse {}
+
+message StopMyResetRequest {}
+
+message StopMyResetResponse {}
+
+message LeaveRequest {}
+
+message LeaveResponse {}

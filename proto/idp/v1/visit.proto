@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package idp.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// VisitService is about people and programs: where somebody is signed in, below
+// each of their browsers (MeService.ListSessions), and where they are going.
+service VisitService {
+  // LookAtRequest tells which program waits for this browser to sign in, so
+  // that the page can say where it goes. Needs no session. `not_found`: the
+  // request is over, or another browser's.
+  rpc LookAtRequest(LookAtRequestRequest) returns (LookAtRequestResponse);
+  // ListVisits returns them all, the last first.
+  rpc ListVisits(ListVisitsRequest) returns (ListVisitsResponse);
+  // EndVisit signs the person out at one program, below one browser. The
+  // program hears of it if it has back-channel logout.
+  rpc EndVisit(EndVisitRequest) returns (EndVisitResponse);
+}
+
+message LookAtRequestRequest {
+  // The `request_uri` with which the browser came to the page.
+  string request = 1;
+}
+
+message LookAtRequestResponse {
+  string program_name = 1;
+  // As in Settings of ProgramService.
+  string program_icon = 2;
+  // Tells programs without an icon apart by a colour.
+  string program_id = 3;
+  // The address that the program fills in; may be empty.
+  string email = 4;
+}
+
+message ListVisitsRequest {}
+
+message ListVisitsResponse {
+  repeated Visit visits = 1;
+  // Programs that have not confirmed yet that the person is signed out there.
+  // Only of those that ask for events.
+  repeated Unheard unheard = 2;
+}
+
+message Unheard {
+  string program_name = 1;
+  // When it was heard of last, if it is not reached. Unset: it is about to
+  // confirm.
+  google.protobuf.Timestamp silent_since = 2;
+}
+
+message Visit {
+  // The browser, as in MeService.ListSessions.
+  string session_id = 1;
+  string program_id = 2;
+  string program_name = 3;
+  // When they last signed in there.
+  google.protobuf.Timestamp signed_in_at = 4;
+  // As in Settings of ProgramService.
+  string program_icon = 5;
+}
+
+message EndVisitRequest {
+  string session_id = 1;
+  string program_id = 2;
+}
+
+message EndVisitResponse {}

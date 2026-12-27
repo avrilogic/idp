@@ -1,0 +1,225 @@
+syntax = "proto3";
+
+package idp.v1;
+
+import "google/protobuf/timestamp.proto";
+import "idp/v1/signin.proto";
+
+// FactorService is for the signed-in person and how they sign in. Every call
+// needs a session, and those that change something a fresh one: if the last
+// sign-in is older than 15 minutes or weaker than the account can,
+// they answer `permission_denied` with the header `idp-confirm`. The person
+// then signs in again in the same browser, with SignInService, and the call
+// is made once more. Every change is told by mail.
+service FactorService {
+  rpc GetFactors(GetFactorsRequest) returns (GetFactorsResponse);
+  // SetPassword sets a new password and ends all other sessions.
+  rpc SetPassword(SetPasswordRequest) returns (SetPasswordResponse);
+  // RemovePassword needs a passkey or a link: something must be left to sign in
+  // with.
+  rpc RemovePassword(RemovePasswordRequest) returns (RemovePasswordResponse);
+  // SetOnlyHere says whether the password may be typed in programs that are
+  // allowed to ask for it.
+  rpc SetOnlyHere(SetOnlyHereRequest) returns (SetOnlyHereResponse);
+  // AskNewPasskey returns what to ask the browser for a new passkey.
+  rpc AskNewPasskey(AskNewPasskeyRequest) returns (AskNewPasskeyResponse);
+  // AddPasskey takes the browser's answer. The first passkey or app protects
+  // the account: the password alone opens nothing any more, all other sessions
+  // end, and there are recovery codes.
+  rpc AddPasskey(AddPasskeyRequest) returns (AddPasskeyResponse);
+  rpc RenamePasskey(RenamePasskeyRequest) returns (RenamePasskeyResponse);
+  // RemovePasskey ends all other sessions.
+  rpc RemovePasskey(RemovePasskeyRequest) returns (RemovePasskeyResponse);
+  // NewApp returns a seed for an authenticator app. Nothing is stored yet.
+  rpc NewApp(NewAppRequest) returns (NewAppResponse);
+  // AddApp takes the app that shows the right code, in place of an earlier one.
+  // Protects the account like AddPasskey.
+  rpc AddApp(AddAppRequest) returns (AddAppResponse);
+  // RemoveApp ends all other sessions.
+  rpc RemoveApp(RemoveAppRequest) returns (RemoveAppResponse);
+  // NewRecoveryCodes replaces all recovery codes.
+  rpc NewRecoveryCodes(NewRecoveryCodesRequest) returns (NewRecoveryCodesResponse);
+  // AskNewLink returns where to send the browser to link an account at another
+  // service. It comes back like with SignInService.AskUpstream, with the
+  // question as `state`.
+  rpc AskNewLink(AskNewLinkRequest) returns (AskNewLinkResponse);
+  // AddLink takes the code the browser came back with. From then on that
+  // account opens this one, in place of the password.
+  rpc AddLink(AddLinkRequest) returns (AddLinkResponse);
+  // RemoveLink ends all other sessions.
+  rpc RemoveLink(RemoveLinkRequest) returns (RemoveLinkResponse);
+  // AskAct returns what to ask a passkey to confirm one act of an
+  // administrator (see PeopleService). `act` is the number in the header
+  // `idp-act` of the refused call.
+  rpc AskAct(AskActRequest) returns (AskActResponse);
+  // ConfirmAct takes the passkey's answer or a new code of the app. A recovery
+  // code does not do.
+  rpc ConfirmAct(ConfirmActRequest) returns (ConfirmActResponse);
+}
+
+message AskNewLinkRequest {
+  // The id of an Upstream.
+  string upstream = 1;
+}
+
+message AskNewLinkResponse {
+  string address = 1;
+}
+
+message AddLinkRequest {
+  // What came back as `state`.
+  string question = 1;
+  string code = 2;
+}
+
+message AddLinkResponse {}
+
+message RemoveLinkRequest {
+  string id = 1;
+}
+
+message RemoveLinkResponse {}
+
+message AskActRequest {
+  string act = 1;
+}
+
+message AskActResponse {
+  // JSON for the browser's passkey interface.
+  string options = 1;
+}
+
+message ConfirmActRequest {
+  string act = 1;
+  oneof proof {
+    // The browser's answer as JSON.
+    string answer = 2;
+    string code = 3;
+  }
+}
+
+message ConfirmActResponse {}
+
+message GetFactorsRequest {}
+
+message SetOnlyHereRequest {
+  bool only_here = 1;
+}
+
+message SetOnlyHereResponse {}
+
+message GetFactorsResponse {
+  Factors factors = 1;
+}
+
+// What an account can be signed in to with.
+message Factors {
+  // Empty without a password.
+  google.protobuf.Timestamp password_set_at = 1;
+  repeated Passkey passkeys = 2;
+  // Empty without an authenticator app.
+  google.protobuf.Timestamp app_added_at = 3;
+  int32 recovery_codes_left = 4;
+  repeated Link links = 5;
+  // What can be linked.
+  repeated Upstream upstreams = 6;
+  // The password is not to be typed in programs.
+  bool only_here = 7;
+}
+
+// An account at another service that opens this one.
+message Link {
+  string id = 1;
+  // The name of the service.
+  string name = 2;
+  // What the account is called there; may be empty.
+  string shown = 3;
+  google.protobuf.Timestamp created_at = 4;
+  // The id of the Upstream.
+  string upstream = 5;
+}
+
+message Passkey {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp created_at = 3;
+  // Empty if it was never used.
+  google.protobuf.Timestamp used_at = 4;
+}
+
+message SetPasswordRequest {
+  // 15 to 200 characters that are hard to guess.
+  string password = 1;
+}
+
+message SetPasswordResponse {}
+
+message RemovePasswordRequest {}
+
+message RemovePasswordResponse {}
+
+message AskNewPasskeyRequest {}
+
+message AskNewPasskeyResponse {
+  // Goes back with the answer. Good for 15 minutes and one answer.
+  string question = 1;
+  // PublicKeyCredentialCreationOptions as JSON.
+  string options = 2;
+}
+
+message AddPasskeyRequest {
+  string question = 1;
+  // The new PublicKeyCredential as JSON.
+  string answer = 2;
+  string name = 3;
+}
+
+message AddPasskeyResponse {
+  // Ten if the account is protected only now, else none. They are never shown
+  // again.
+  repeated string recovery_codes = 1;
+}
+
+message RenamePasskeyRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message RenamePasskeyResponse {}
+
+message RemovePasskeyRequest {
+  string id = 1;
+}
+
+message RemovePasskeyResponse {}
+
+message NewAppRequest {}
+
+message NewAppResponse {
+  // To type into the app.
+  string secret = 1;
+  // The same as an `otpauth:` address, for a QR code.
+  string address = 2;
+}
+
+message AddAppRequest {
+  // The one of NewApp.
+  string secret = 1;
+  // What the app shows now.
+  string code = 2;
+}
+
+message AddAppResponse {
+  // As in AddPasskeyResponse.
+  repeated string recovery_codes = 1;
+}
+
+message RemoveAppRequest {}
+
+message RemoveAppResponse {}
+
+message NewRecoveryCodesRequest {}
+
+message NewRecoveryCodesResponse {
+  repeated string recovery_codes = 1;
+}

@@ -1,0 +1,50 @@
+# idp with its own database, on one machine. Steps: docu/deployment.md
+# Settings are in .env (env.example), secrets in secrets/ (setup.sh).
+name: idp
+services:
+  db:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD_FILE: /secrets/postgres-password
+    volumes:
+      - ./db:/var/lib/postgresql
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+      - ./secrets/db:/secrets:ro
+    healthcheck:
+      # Over the network: during its own setup it listens on the socket only.
+      test: ["CMD-SHELL", "pg_isready -U idp -d idp -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  idp:
+    image: ${IDP_IMAGE:?name the image by its digest in .env}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      # For the reverse proxy.
+      - "${IDP_LISTEN:-127.0.0.1}:8860:8860"
+      # For programs in the internal network; idp ends TLS there itself.
+      - "${IDP_LISTEN_INTERNAL:-127.0.0.1}:8861:8861"
+    environment:
+      IDP_DATABASE_URL_FILE: /secrets/database-url
+      IDP_SEALING_KEY_FILE: /secrets/sealing.keys
+      IDP_BACKUP_DIR: /backup
+      IDP_BACKUP_KEY_FILE: /secrets/backup.pub
+      IDP_INTERNAL_ADDR: ":8861"
+      IDP_TRUST_PROXY: "true"
+      IDP_SMTP_HOST: ${IDP_SMTP_HOST:-}
+      IDP_SMTP_USER: ${IDP_SMTP_USER:-}
+      IDP_SMTP_PASSWORD_FILE: /secrets/smtp-password
+      IDP_MAIL_FROM: ${IDP_MAIL_FROM:-}
+      IDP_POSTGATE_URL: ${IDP_POSTGATE_URL:-}
+      IDP_POSTGATE_KEY_FILE: ${IDP_POSTGATE_URL:+/secrets/postgate-key}
+    volumes:
+      - ./secrets/idp:/secrets:ro
+      - ./backup:/backup

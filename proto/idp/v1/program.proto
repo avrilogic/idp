@@ -1,0 +1,158 @@
+syntax = "proto3";
+
+package idp.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ProgramService is for administrators: the programs people sign in to. The
+// same rules as for PeopleService; what changes where answers go or how a
+// program proves itself has to be confirmed for itself (`idp-act`).
+service ProgramService {
+  rpc ListPrograms(ListProgramsRequest) returns (ListProgramsResponse);
+  rpc GetProgram(GetProgramRequest) returns (GetProgramResponse);
+  // AddProgram returns the secret once. Nobody may use the program before
+  // SetAccess. To be confirmed.
+  rpc AddProgram(AddProgramRequest) returns (AddProgramResponse);
+  // ChangeProgram replaces the settings. To be confirmed.
+  rpc ChangeProgram(ChangeProgramRequest) returns (ChangeProgramResponse);
+  // SetAccess says who may use the program. Whoever may not any more is
+  // signed out there.
+  rpc SetAccess(SetAccessRequest) returns (SetAccessResponse);
+  // NewSecret gives another secret or key. The one before stays valid until
+  // the next. To be confirmed.
+  rpc NewSecret(NewSecretRequest) returns (NewSecretResponse);
+  // RemoveProgram signs everybody out there.
+  rpc RemoveProgram(RemoveProgramRequest) returns (RemoveProgramResponse);
+}
+
+// How a program proves that it is itself.
+enum Proof {
+  PROOF_UNSPECIFIED = 0;
+  // With a secret that idp makes.
+  PROOF_SECRET = 1;
+  // It signs with a key of its own.
+  PROOF_KEY = 2;
+  // Not at all: it runs at its users' and can keep nothing secret.
+  PROOF_NOTHING = 3;
+}
+
+message Settings {
+  string name = 1;
+  // Whole addresses, compared letter by letter.
+  repeated string redirects = 2;
+  repeated string after_logout = 3;
+  // For software that does not know ES256.
+  bool rs256 = 4;
+  // For old software that does not know PKCE; only with a secret.
+  bool pkce_optional = 5;
+  // Where the program hears that somebody is signed out there (Back-Channel
+  // Logout). Empty: it cannot.
+  string backchannel_logout = 6;
+  // The name of a picture out of those the web app has, a-z, 0-9 and -; may be
+  // empty.
+  string icon = 7;
+  // People may type address and password of idp in it. It sees them pass.
+  bool may_type = 8;
+  // It may bring the accounts that it had itself, and take them back.
+  bool may_move = 9;
+}
+
+message Access {
+  bool everybody = 1;
+  repeated string people_ids = 2;
+  // These may use it, and the program is told who is in them.
+  repeated string group_ids = 3;
+}
+
+message Program {
+  string id = 1;
+  Settings settings = 2;
+  Proof proof = 3;
+  Access access = 4;
+  google.protobuf.Timestamp created_at = 5;
+  // When each valid secret or key was made, the oldest first.
+  repeated google.protobuf.Timestamp secrets = 6;
+  // Goes with every change, which is refused if somebody else was faster.
+  int64 version = 7;
+  // If it connected itself.
+  Connection connection = 8;
+}
+
+// How a program connected itself, and what it said then. Nobody has checked
+// what it says.
+message Connection {
+  google.protobuf.Timestamp connected_at = 1;
+  // The first who signed in there after that. Only then its address is proved.
+  google.protobuf.Timestamp proved_at = 2;
+  string software = 3;
+  string software_version = 4;
+  // What it can do with the accounts here: link, keep, change_here.
+  repeated string accounts = 5;
+}
+
+message ListProgramsRequest {}
+
+message ListProgramsResponse {
+  repeated Program programs = 1;
+}
+
+message GetProgramRequest {
+  string id = 1;
+}
+
+message GetProgramResponse {
+  Program program = 1;
+  // How many accounts are connected with it.
+  int64 connected = 2;
+  // How many it still has by itself. Unset: it does not say.
+  optional int64 kept_there = 3;
+}
+
+message AddProgramRequest {
+  // a-z, 0-9, - _ and .; it cannot be changed later.
+  string id = 1;
+  Settings settings = 2;
+  Proof proof = 3;
+  // The public key as a JWK, if it has one of its own.
+  string key = 4;
+}
+
+message AddProgramResponse {
+  // Empty if it has none.
+  string secret = 1;
+}
+
+message ChangeProgramRequest {
+  string id = 1;
+  int64 version = 2;
+  Settings settings = 3;
+}
+
+message ChangeProgramResponse {}
+
+message SetAccessRequest {
+  string id = 1;
+  int64 version = 2;
+  Access access = 3;
+  // For which state of rights the effect was read (RightsService).
+  int64 seen = 4;
+}
+
+message SetAccessResponse {}
+
+message NewSecretRequest {
+  string id = 1;
+  // The public key as a JWK, if it has one of its own.
+  string key = 2;
+}
+
+message NewSecretResponse {
+  // Empty if it has a key.
+  string secret = 1;
+}
+
+message RemoveProgramRequest {
+  string id = 1;
+}
+
+message RemoveProgramResponse {}

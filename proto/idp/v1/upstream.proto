@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package idp.v1;
+
+// UpstreamService is for administrators: with which other services people can
+// sign in. Which there are, is set where idp runs.
+service UpstreamService {
+  rpc ListUpstreams(ListUpstreamsRequest) returns (ListUpstreamsResponse);
+  // SetUpstream lets people sign in with a service, or changes how.
+  rpc SetUpstream(SetUpstreamRequest) returns (SetUpstreamResponse);
+  // RemoveUpstream removes it and all links to it. Whoever has nothing else
+  // comes back by mail.
+  rpc RemoveUpstream(RemoveUpstreamRequest) returns (RemoveUpstreamResponse);
+}
+
+message ListUpstreamsRequest {}
+
+message ListUpstreamsResponse {
+  repeated UpstreamSetting upstreams = 1;
+  // Where the browser comes back to; to be entered at the service.
+  string redirect = 2;
+}
+
+message UpstreamSetting {
+  string issuer = 1;
+  string name = 2;
+  // Empty if people cannot sign in with it yet.
+  string id = 3;
+  string client_id = 4;
+  // How many accounts are linked to it.
+  int64 people = 5;
+}
+
+message SetUpstreamRequest {
+  string issuer = 1;
+  string client_id = 2;
+  // Empty keeps the one there is. It is never shown again.
+  string client_secret = 3;
+}
+
+message SetUpstreamResponse {}
+
+message RemoveUpstreamRequest {
+  string id = 1;
+}
+
+message RemoveUpstreamResponse {}

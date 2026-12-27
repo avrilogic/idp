@@ -1,0 +1,56 @@
+# A whole manifest, with everything there is. "Field Notes" is invented.
+# Checked against manifest.schema.json. idp refuses `proof` before cut B and
+# `things` and `on` before cut C, and says so.
+manifest: 1              # format of this file
+software: field_notes    # which software; which program at idp is told by the key
+version: 12              # goes up with every change
+title: Field Notes
+
+actions:
+  notebook.read:
+    title: Read notebooks
+    level: read
+    on: [notebook]
+  page.edit:
+    title: Write pages
+    level: change
+    on: [page, notebook]    # for a page, or for all pages of a notebook
+  notebook.delete:
+    title: Delete a notebook
+    help: With all its pages. There is no way back.
+    level: change
+    on: [notebook]
+    proof: again         # signed in within the last 15 min
+  everything.export:
+    title: Export everything
+    level: read          # it only reads, but all of it
+    proof: second_factor
+  people.manage:
+    title: Manage people
+    level: manage        # rules like "managing only from home" concern it
+    person_only: true    # no key and no agent, whatever its owner may do
+
+roles:
+  reader:
+    title: Reader
+    actions: [notebook.read]
+    everyone: true       # whoever may use the program has it
+  editor:
+    title: Editor
+    includes: [reader]
+    actions: [page.edit]
+  admin:
+    title: Administrator
+    help: Looks after people and may delete notebooks.
+    includes: [editor]
+    actions: [notebook.delete, everything.export, people.manage]
+
+things:
+  notebook:
+    title: Notebook
+  page:
+    title: Page
+    in: [notebook]       # a role on a notebook holds for its pages
+
+renamed:
+  page.change: page.edit    # until version 10

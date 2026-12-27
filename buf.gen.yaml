@@ -1,0 +1,14 @@
+# Code from proto/. Run it with `npm run gen` in webui/ (it brings buf along).
+version: v2
+clean: true
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: idp/gen
+plugins:
+  - local: ["node", "webui/node_modules/@bufbuild/protoc-gen-es/bin/protoc-gen-es"]
+    out: webui/src/lib/gen
+    opt:
+      - target=ts
+      - import_extension=js

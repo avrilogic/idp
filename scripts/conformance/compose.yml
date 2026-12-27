@@ -1,0 +1,24 @@
+# The conformance suite of the OpenID Foundation, for run.mjs. It listens on
+# this machine only and keeps nothing.
+name: idp-conformance
+services:
+  mongodb:
+    image: mongo:6.0.13
+    tmpfs: [/data/db, /data/configdb]
+  nginx:
+    image: registry.gitlab.com/openid/conformance-suite/nginx:release-v5.3.6
+    ports: ["127.0.0.1:8443:8443"]
+    depends_on: [server]
+  server:
+    image: registry.gitlab.com/openid/conformance-suite:release-v5.3.6
+    environment:
+      BASE_URL: https://localhost.emobix.co.uk:8443
+      BASE_MTLS_URL: https://localhost.emobix.co.uk:8444
+      MONGODB_HOST: mongodb
+      SPRING_PROFILES_ACTIVE: dev # nobody has to sign in at the suite
+      # It wants values, but asks neither of them.
+      OIDC_GOOGLE_CLIENTID: unused
+      OIDC_GOOGLE_SECRET: unused
+      OIDC_GITLAB_CLIENTID: unused
+      OIDC_GITLAB_SECRET: unused
+    depends_on: [mongodb]

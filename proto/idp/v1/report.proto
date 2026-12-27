@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package idp.v1;
+
+// ReportService takes what people have to say about idp: a bug, an idea, a
+// question. idp passes it on to the operator's inbox and keeps nothing of it.
+// `Me.may_report` says whether there is one.
+service ReportService {
+  // SubmitReport passes a report on and returns its number.
+  //
+  // failed_precondition: there is no inbox, or it does not answer; then trying
+  // again with the same request_id is safe.
+  // invalid_argument: a field breaks a rule; the message names it.
+  // resource_exhausted: too many reports for now.
+  rpc SubmitReport(SubmitReportRequest) returns (SubmitReportResponse);
+}
+
+enum ReportKind {
+  REPORT_KIND_UNSPECIFIED = 0;
+  REPORT_KIND_BUG = 1;
+  REPORT_KIND_IDEA = 2;
+  REPORT_KIND_QUESTION = 3;
+}
+
+message SubmitReportRequest {
+  // A UUID made by the page. The same one for a retry of the same report, so
+  // that it arrives once; a new one when anything has changed.
+  string request_id = 1;
+  ReportKind kind = 2;
+  // One line, at most 200 characters.
+  string title = 3;
+  // At most 10,000 characters.
+  string text = 4;
+  // The page they were on, without what follows a question mark: that may be
+  // meant for nobody else. Empty if the person does not want it to go along.
+  string page = 5;
+  // What the browser calls itself; empty as above.
+  string browser = 6;
+  // PNG, JPEG or WebP, at most 600 KiB; only if the person added one.
+  bytes picture = 7;
+}
+
+message SubmitReportResponse {
+  // Shown as #N.
+  int32 number = 1;
+}

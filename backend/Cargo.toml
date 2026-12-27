@@ -1,0 +1,90 @@
+[workspace]
+resolver = "3"
+members = ["crates/api", "crates/core", "crates/server"]
+# `cargo run` means the server; tests and clippy take --workspace.
+default-members = ["crates/server"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+idp-api = { path = "crates/api" }
+idp-core = { path = "crates/core" }
+# May they? The same code answers in the programs.
+idp-rights = { version = "0.6", registry = "gitea" }
+# An outpost signs people in like any other program.
+idp-kit = { version = "0.6", registry = "gitea" }
+
+# The contract: Connect on axum; buffa is its protobuf runtime.
+connectrpc = { version = "0.10", features = ["axum", "server", "server-tls"] }
+connectrpc-build = "0.10"
+buffa = { version = "0.9", features = ["json"] }
+buffa-types = { version = "0.9", features = ["json"] }
+
+async-trait = "0.1"
+axum = { version = "0.8", default-features = false, features = ["http1", "http2", "query", "tokio"] }
+http = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tower = { version = "0.5", features = ["util"] }
+# Not chrono: unmaintained (RUSTSEC-2026-0543).
+time = "0.3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v7"] }
+
+# Backups are encrypted to a key that no server has (backup.rs).
+age = { version = "0.13", default-features = false }
+argon2 = "0.6"
+# AES-256-GCM for what must be read again (seal.rs). In the tree already.
+aws-lc-rs = "1.20"
+base64 = "0.23"
+futures-util = { version = "0.3", default-features = false }
+# ID tokens and the signatures of programs (sign.rs), on the same aws-lc-rs.
+jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs", "use_pem"] }
+rand = "0.10"
+scrypt = { version = "0.12", default-features = false, features = ["phc"] }
+sha2 = "0.11"
+# Addresses of programs are checked with what browsers do, not by hand.
+url = "2"
+# The state of a ceremony lies in our database, never with the browser: that is
+# what the feature warns of.
+webauthn-rs = { version = "0.6", default-features = false, features = ["conditional-ui", "danger-allow-state-serialisation"] }
+totp-rs = { version = "6", default-features = false, features = ["std", "otpauth"] }
+rust-embed = { version = "8", features = ["include-exclude", "mime-guess"] }
+# TLS is rustls on aws-lc-rs everywhere: no OpenSSL in the image. Not ring:
+# rustls deprecated it in 0.23.48 (no post-quantum key exchange). A C compiler
+# is enough to build it, cmake and nasm are not needed any more.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
+# How full the disk is (backup.rs); already there below tokio's friends.
+rustix = { version = "1", default-features = false, features = ["fs", "std"] }
+# idp's own CA for the internal address (inside.rs).
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+# Asks other services who somebody is (upstream/oidc.rs), with the same rustls.
+reqwest = { version = "0.13", default-features = false, features = ["form", "rustls"] }
+# Mail over SMTP with STARTTLS, on the same rustls and aws-lc-rs as the rest.
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls", "aws-lc-rs", "rustls-native-certs"] }
+sqlx = { version = "0.9", default-features = false, features = ["macros", "migrate", "postgres", "runtime-tokio", "time", "tls-rustls-aws-lc-rs-native-roots", "uuid"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+
+# A password hash takes half a second without optimisation.
+[profile.dev.package]
+argon2 = { opt-level = 3 }
+blake2 = { opt-level = 3 }
+salsa20 = { opt-level = 3 }
+scrypt = { opt-level = 3 }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

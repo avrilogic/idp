@@ -1,0 +1,236 @@
+syntax = "proto3";
+
+package idp.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// PeopleService is for administrators: the accounts of the tenant and their
+// groups. The account needs a passkey or an authenticator app, and must have
+// been signed in to with it within the last 15 minutes; otherwise a call
+// answers `permission_denied` with the header `idp-confirm`.
+//
+// SetAdmin and PlanReset have to be confirmed for themselves: they answer
+// `permission_denied` with the header `idp-act`, a number. After FactorService.ConfirmAct with that
+// number the very same call is made again with the number in the header
+// `idp-act`.
+service PeopleService {
+  // ListPeople returns people by name, at most 200.
+  rpc ListPeople(ListPeopleRequest) returns (ListPeopleResponse);
+  rpc GetPerson(GetPersonRequest) returns (GetPersonResponse);
+  // SuspendPerson signs them out everywhere, also in programs.
+  rpc SuspendPerson(SuspendPersonRequest) returns (SuspendPersonResponse);
+  rpc ResumePerson(ResumePersonRequest) returns (ResumePersonResponse);
+  // UnlockPassword lets a password count again after too many wrong ones.
+  rpc UnlockPassword(UnlockPasswordRequest) returns (UnlockPasswordResponse);
+  rpc SetUsername(SetUsernameRequest) returns (SetUsernameResponse);
+  // SetGroups puts somebody into these groups and no others. Where only a
+  // group let them in, they are signed out.
+  rpc SetGroups(SetGroupsRequest) returns (SetGroupsResponse);
+  // SetAdmin gives or takes the right to administer; nobody can do it to
+  // themselves. To be confirmed for itself.
+  rpc SetAdmin(SetAdminRequest) returns (SetAdminResponse);
+  // PlanReset takes away everything somebody signs in with, a day later, and
+  // the right to administer. They are told by mail and can stop it. To be
+  // confirmed for itself.
+  rpc PlanReset(PlanResetRequest) returns (PlanResetResponse);
+  rpc StopReset(StopResetRequest) returns (StopResetResponse);
+  // RemovePerson closes an account. After 30 days it is gone for good.
+  rpc RemovePerson(RemovePersonRequest) returns (RemovePersonResponse);
+  rpc BringBackPerson(BringBackPersonRequest) returns (BringBackPersonResponse);
+  // Invite sends a link to open an account; an older one for the address counts
+  // no more. `failed_precondition`: no mail can be sent.
+  rpc Invite(InviteRequest) returns (InviteResponse);
+  rpc ListInvitations(ListInvitationsRequest) returns (ListInvitationsResponse);
+  rpc WithdrawInvitation(WithdrawInvitationRequest) returns (WithdrawInvitationResponse);
+  rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse);
+  rpc AddGroup(AddGroupRequest) returns (AddGroupResponse);
+  rpc RenameGroup(RenameGroupRequest) returns (RenameGroupResponse);
+  rpc RemoveGroup(RemoveGroupRequest) returns (RemoveGroupResponse);
+}
+
+message Person {
+  string id = 1;
+  string name = 2;
+  // The primary address.
+  string email = 3;
+  // Empty if there is none.
+  string username = 4;
+  bool suspended = 5;
+  bool admin = 6;
+  // Whether there is a passkey or an app beside the password.
+  bool protected = 7;
+  repeated string group_ids = 8;
+  // Exact to a minute; empty if they are signed in nowhere.
+  google.protobuf.Timestamp seen_at = 9;
+  // They were removed and can still be brought back.
+  bool leaving = 10;
+}
+
+message ListPeopleRequest {
+  // Part of a name, username or address; empty for all.
+  string search = 1;
+}
+
+message ListPeopleResponse {
+  repeated Person people = 1;
+  // There are more than these.
+  bool more = 2;
+}
+
+message GetPersonRequest {
+  string id = 1;
+}
+
+message GetPersonResponse {
+  // Without seen_at.
+  Person person = 1;
+  // Goes with every change, which is refused if somebody else was faster.
+  int64 version = 2;
+  repeated string emails = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp password_set_at = 5;
+  int32 passkeys = 6;
+  bool app = 7;
+  int32 recovery_codes_left = 8;
+  // Since when they are leaving.
+  google.protobuf.Timestamp leaving_since = 9;
+  // When what they sign in with is taken away.
+  google.protobuf.Timestamp reset_at = 10;
+}
+
+message SuspendPersonRequest {
+  string id = 1;
+}
+
+message SuspendPersonResponse {}
+
+message ResumePersonRequest {
+  string id = 1;
+}
+
+message ResumePersonResponse {}
+
+message UnlockPasswordRequest {
+  string id = 1;
+}
+
+message UnlockPasswordResponse {}
+
+message SetUsernameRequest {
+  string id = 1;
+  int64 version = 2;
+  // Empty to take it away.
+  string username = 3;
+}
+
+message SetUsernameResponse {}
+
+message SetGroupsRequest {
+  string id = 1;
+  int64 version = 2;
+  repeated string group_ids = 3;
+  // For which state of rights the effect was read (RightsService).
+  int64 seen = 4;
+}
+
+message SetGroupsResponse {}
+
+message SetAdminRequest {
+  string id = 1;
+  int64 version = 2;
+  bool admin = 3;
+}
+
+message SetAdminResponse {}
+
+message PlanResetRequest {
+  string id = 1;
+  int64 version = 2;
+  // The address that is surely theirs: it stays, the others go.
+  string email = 3;
+}
+
+message PlanResetResponse {}
+
+message StopResetRequest {
+  string id = 1;
+}
+
+message StopResetResponse {}
+
+message RemovePersonRequest {
+  string id = 1;
+}
+
+message RemovePersonResponse {}
+
+message BringBackPersonRequest {
+  string id = 1;
+}
+
+message BringBackPersonResponse {}
+
+message InviteRequest {
+  string email = 1;
+  repeated string group_ids = 2;
+  // For which state of rights the effect was read (RightsService).
+  int64 seen = 3;
+}
+
+message InviteResponse {}
+
+message Invitation {
+  string id = 1;
+  string email = 2;
+  repeated string group_ids = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp expires_at = 5;
+}
+
+message ListInvitationsRequest {}
+
+message ListInvitationsResponse {
+  // The newest first.
+  repeated Invitation invitations = 1;
+}
+
+message WithdrawInvitationRequest {
+  string id = 1;
+}
+
+message WithdrawInvitationResponse {}
+
+message Group {
+  string id = 1;
+  string name = 2;
+  int64 members = 3;
+}
+
+message ListGroupsRequest {}
+
+message ListGroupsResponse {
+  repeated Group groups = 1;
+}
+
+message AddGroupRequest {
+  string name = 1;
+}
+
+message AddGroupResponse {
+  string id = 1;
+}
+
+message RenameGroupRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message RenameGroupResponse {}
+
+message RemoveGroupRequest {
+  string id = 1;
+  // For which state of rights the effect was read (RightsService).
+  int64 seen = 2;
+}
+
+message RemoveGroupResponse {}

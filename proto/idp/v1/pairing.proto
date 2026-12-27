@@ -1,0 +1,148 @@
+syntax = "proto3";
+
+package idp.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// PairingService is for administrators: programs that connect themselves
+// (specs/012-pairing). An administrator makes a line and puts it into the
+// program; the program does the rest. Or a program asks without a line made for
+// it, shows a code, and an administrator types that.
+service PairingService {
+  // NewKey makes a key that works once and returns the line that holds it.
+  // Nobody can read it again. To be confirmed.
+  rpc NewKey(NewKeyRequest) returns (NewKeyResponse);
+  // GetPairing says what became of a key; it is there for a day after its end.
+  rpc GetPairing(GetPairingRequest) returns (GetPairingResponse);
+  // ListPairings lists the keys that are open.
+  rpc ListPairings(ListPairingsRequest) returns (ListPairingsResponse);
+  rpc Withdraw(WithdrawRequest) returns (WithdrawResponse);
+  // LookAtCode says which program waits with a code. Only the program shows its
+  // code; idp's lists never do.
+  rpc LookAtCode(LookAtCodeRequest) returns (LookAtCodeResponse);
+  // Approve connects the program that waits with a code. Nobody may use it yet.
+  // To be confirmed.
+  rpc Approve(ApproveRequest) returns (ApproveResponse);
+  // Refuse says no to a program that waits. It hears that and stops asking.
+  rpc Refuse(RefuseRequest) returns (RefuseResponse);
+}
+
+enum PairingState {
+  PAIRING_STATE_UNSPECIFIED = 0;
+  PAIRING_STATE_OPEN = 1;
+  // A program has connected with it.
+  PAIRING_STATE_USED = 2;
+  PAIRING_STATE_WITHDRAWN = 3;
+  // Nobody used it in time.
+  PAIRING_STATE_OVER = 4;
+}
+
+message Pairing {
+  string id = 1;
+  // Empty: the program is called as it calls itself.
+  string name = 2;
+  // Where the program has to be. Empty: anywhere.
+  string host = 3;
+  // The program that gets a new key by it. Empty: it adds one.
+  string renews = 4;
+  google.protobuf.Timestamp made_at = 5;
+  google.protobuf.Timestamp ends_at = 6;
+  PairingState state = 7;
+  // The program that has connected.
+  string program_id = 8;
+  // When a program was refused with it first: it is at another host, or came
+  // too late.
+  google.protobuf.Timestamp refused_at = 9;
+}
+
+message NewKeyRequest {
+  string name = 1;
+  // The address of the program or its host; may be empty.
+  string host = 2;
+  // How long it works: 5 minutes to 7 days.
+  int32 minutes = 3;
+  // A program that is there already: it gets a new key, and what it had before
+  // does not count any more as soon as the line is used.
+  string renews = 4;
+}
+
+message NewKeyResponse {
+  // Shown once.
+  string line = 1;
+  Pairing pairing = 2;
+}
+
+message GetPairingRequest {
+  string id = 1;
+}
+
+message GetPairingResponse {
+  Pairing pairing = 1;
+}
+
+message ListPairingsRequest {}
+
+message ListPairingsResponse {
+  repeated Pairing pairings = 1;
+  // idp has an internal address, where programs connect. Without one there are
+  // no lines.
+  bool possible = 2;
+  // The programs that wait for an administrator.
+  repeated Asking askings = 3;
+  // The line without a key: the same for every program, and no secret. A program
+  // that gets it asks. Empty if programs may not ask.
+  string asking_line = 4;
+}
+
+// Asking is a program that waits to be connected. What it says about itself,
+// nobody has checked, but it can answer only at its host.
+message Asking {
+  string id = 1;
+  string name = 2;
+  // Where all its addresses are.
+  string host = 3;
+  // Where people come back to.
+  repeated string redirects = 4;
+  string software = 5;
+  string software_version = 6;
+  // The network address it asks from.
+  string from = 7;
+  google.protobuf.Timestamp asked_at = 8;
+  google.protobuf.Timestamp ends_at = 9;
+}
+
+message LookAtCodeRequest {
+  string code = 1;
+}
+
+message LookAtCodeResponse {
+  Asking asking = 1;
+  // Programs that are at its host already. Then it can only be connected in
+  // place of one of them.
+  repeated string program_ids = 2;
+}
+
+message ApproveRequest {
+  string code = 1;
+  // What it shall be called; empty: as it calls itself.
+  string name = 2;
+  // The program that it is connected in place of. Its settings and who may use
+  // it stay; whatever it proved itself with before does not count any more.
+  string renews = 3;
+}
+
+message ApproveResponse {
+  string program_id = 1;
+}
+
+message RefuseRequest {
+  string id = 1;
+}
+
+message RefuseResponse {}
+
+message WithdrawRequest {
+  string id = 1;
+}
+
+message WithdrawResponse {}

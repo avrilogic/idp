@@ -1,0 +1,44 @@
+# Two instances: what is added to compose.yml, on both machines. Steps:
+# docu/deployment.md, "A second instance". In .env:
+#   COMPOSE_FILE=compose.yml:compose.second.yml
+services:
+  db:
+    command:
+      - postgres
+      - -c
+      - cluster_name=idp_${IDP_INSTANCE:?1 or 2, in .env}
+      - -c
+      - hba_file=/secrets/pg_hba.conf
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/secrets/instance.pem
+      - -c
+      - ssl_key_file=/secrets/instance.pem
+      - -c
+      - ssl_ca_file=/secrets/other.pem
+      # The copy says every second how far it is, and notices a broken line soon.
+      - -c
+      - wal_receiver_status_interval=1
+      - -c
+      - wal_receiver_timeout=10s
+      - -c
+      - wal_sender_timeout=10s
+      # A copy that is gone must not fill the disk. If it is further behind, follow.sh.
+      - -c
+      - max_slot_wal_keep_size=2GB
+    volumes:
+      - ./two:/two:ro
+    ports:
+      # For the other machine only; pg_hba.conf lets nobody else in.
+      - "${IDP_LISTEN_PEER:?address of this machine for the other one, in .env}:5432:5432"
+  idp:
+    environment:
+      IDP_INSTANCE: ${IDP_INSTANCE}
+      IDP_OTHER: "${IDP_OTHER_HOST:?address of the other machine, in .env}:8862"
+      IDP_OTHER_CERT_FILE: /secrets/other.pem
+      IDP_INSTANCE_KEY_FILE: /secrets/instance.pem
+      IDP_WITNESS: ${IDP_WITNESS:-}
+      IDP_WITNESS_CERT_FILE: ${IDP_WITNESS:+/secrets/witness.pem}
+    ports:
+      - "${IDP_LISTEN_PEER}:8862:8862"

@@ -1,0 +1,348 @@
+/* Ring: a ring around the person. Each part of it is one protection; while an
+   account is opened, it closes step by step. */
+[data-look='ring'] {
+	--head: 'Figtree Variable', 'Inter Variable', sans-serif;
+	--radius: 1rem;
+	--ground: var(--muted);
+}
+.dark[data-look='ring'],
+.dark [data-look='ring'] {
+	--ground: var(--background);
+}
+[data-look='ring'] body {
+	background: var(--ground);
+}
+[data-look='ring'] .logo {
+	font-weight: 700;
+}
+[data-look='ring'] .logo svg {
+	color: var(--primary);
+}
+.halo {
+	position: relative;
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: var(--halo);
+	height: var(--halo);
+}
+.halo > svg {
+	position: absolute;
+	inset: 0;
+	transform: rotate(-90deg);
+}
+.halo > svg circle {
+	fill: none;
+	stroke-linecap: round;
+	stroke: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+.halo > svg .on {
+	stroke: var(--primary);
+}
+.halo > svg .low {
+	stroke: var(--warning);
+}
+
+.r-door {
+	position: relative;
+	display: grid;
+	grid-template-rows: 1fr auto;
+	place-items: center;
+	min-height: 100vh;
+	padding: 24px;
+}
+.r-door::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: radial-gradient(color-mix(in oklab, var(--foreground) 22%, transparent) 1px, transparent 1.4px) 0 0 / 22px 22px;
+	mask: radial-gradient(closest-side, #000, #0000);
+}
+.r-door .logo {
+	position: absolute;
+	left: 28px;
+	top: 26px;
+}
+.r-card {
+	position: relative;
+	display: grid;
+	gap: 18px;
+	width: 100%;
+	max-width: 440px;
+	min-width: 0;
+	padding: 32px;
+	border-radius: 28px;
+	background: var(--card);
+	box-shadow: var(--lift);
+}
+.r-card .door-head {
+	text-align: center;
+}
+.r-card .door-head h1 {
+	font-size: 32px;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+}
+.r-door .host {
+	position: relative;
+	padding-top: 16px;
+}
+/* The way leads from the ring to the program. */
+.r-way {
+	display: grid;
+	grid-template-columns: 72px 1fr 36px 1fr 72px;
+	align-items: center;
+	justify-items: center;
+	row-gap: 6px;
+	width: 100%;
+	max-width: 330px;
+	margin: 0 auto;
+}
+.r-way .line {
+	width: 100%;
+	height: 5px;
+	background: linear-gradient(90deg, var(--way) 50%, transparent 50%) 0 0 / 16px 100%;
+}
+.r-way .line.on {
+	background: var(--way);
+}
+.r-way .line:not(.on) {
+	animation: go 1s linear 4;
+}
+.r-way .middle svg {
+	color: var(--primary);
+}
+.r-way small {
+	grid-row: 2;
+	font-size: 13px;
+	line-height: 1.3;
+	text-align: center;
+	color: var(--muted-foreground);
+	overflow-wrap: anywhere;
+}
+.r-way small:nth-of-type(1) {
+	grid-column: 1;
+}
+.r-way small:nth-of-type(2) {
+	grid-column: 2 / span 3;
+}
+.r-way small:nth-of-type(3) {
+	grid-column: 5;
+	width: 96px;
+	font-weight: 600;
+	color: var(--foreground);
+}
+.r-alone {
+	justify-self: center;
+}
+
+[data-look='ring'] .account {
+	gap: 16px;
+}
+[data-look='ring'] :is(.two, .two > div) {
+	gap: 16px;
+}
+[data-look='ring'] :is(.section, .r-hero) {
+	padding: 22px 26px;
+	border-radius: 26px;
+	background: var(--card);
+	box-shadow: var(--lift);
+}
+[data-look='ring'] .section h2 {
+	font-size: 17px;
+	font-weight: 650;
+}
+[data-look='ring'] .rows {
+	--lead: 38px;
+}
+[data-look='ring'] .rows > li.below {
+	margin-left: 52px;
+}
+[data-look='ring'] .row-icon {
+	width: 38px;
+	height: 38px;
+	border-radius: 12px;
+	background: var(--tint);
+}
+.r-hero {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	gap: 32px;
+	align-items: center;
+}
+.r-hero h1 {
+	font-size: 32px;
+	line-height: 1.15;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+.r-hero p {
+	margin-top: 6px;
+	font-size: 17px;
+	color: var(--muted-foreground);
+}
+.r-hero ul {
+	display: grid;
+	gap: 9px;
+	font-weight: 550;
+}
+.r-hero li {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.r-hero li svg {
+	width: 18px;
+	flex: none;
+}
+.r-hero .on svg {
+	color: var(--success);
+}
+.r-hero .low {
+	color: var(--warning);
+}
+.r-hero .off {
+	color: var(--muted-foreground);
+	font-weight: 450;
+}
+
+[data-look='ring'] :is(.admin-page, .admin .two, .admin .two > div) {
+	gap: 16px;
+}
+[data-look='ring'] .page-head {
+	padding: 6px 6px 8px;
+}
+[data-look='ring'] .admin-nav a {
+	border-radius: 99px;
+	padding-inline: 16px;
+}
+[data-look='ring'] .admin-nav a[aria-current] {
+	background: var(--card);
+	box-shadow: var(--lift);
+}
+[data-look='ring'] .cards > li {
+	border-color: transparent;
+	border-radius: 24px;
+	box-shadow: var(--lift);
+}
+[data-look='ring'] .cards > li:hover {
+	border-color: var(--primary);
+}
+.r-board {
+	gap: 28px;
+}
+.r-hero .r-place {
+	margin: 0 0 4px;
+	font-size: 14.5px;
+	overflow-wrap: anywhere;
+}
+.r-sign {
+	color: var(--primary);
+}
+.r-sign.low {
+	color: var(--warning);
+}
+.r-board li a {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	min-height: 28px;
+}
+.r-board li b {
+	min-width: 1.4em;
+	font: 700 22px/1.2 var(--head);
+	text-align: right;
+}
+.r-board li a:hover span {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+/* The sign has a ring of its own. */
+[data-look='ring'] .cn-toast[data-sonner-toast][data-styled='true'] {
+	border-radius: 30px;
+}
+[data-look='ring'] .cn-toast[data-sonner-toast][data-styled='true'] [data-icon] {
+	border-radius: 50%;
+	border: 3.5px solid var(--tone);
+	background: none;
+}
+[data-look='ring'] .cn-toast[data-sonner-toast][data-styled='true'] [data-icon] svg {
+	width: 17px;
+	height: 17px;
+}
+
+@media (max-width: 760px) {
+	.r-door {
+		grid-template-rows: auto 1fr auto;
+		padding: 12px 8px;
+	}
+	.r-door .logo {
+		position: relative;
+		left: auto;
+		top: auto;
+		padding: 6px 0 14px;
+	}
+	.r-card {
+		align-self: start;
+		gap: 16px;
+		padding: 24px 20px;
+		border-radius: 26px;
+	}
+	.r-card .door-head h1,
+	.r-hero h1 {
+		font-size: 28px;
+	}
+	[data-look='ring'] .account {
+		gap: 12px;
+		margin-inline: -4px;
+	}
+	[data-look='ring'] :is(.two, .two > div) {
+		gap: 12px;
+	}
+	[data-look='ring'] :is(.section, .r-hero) {
+		padding: 18px 16px;
+		border-radius: 24px;
+	}
+	.r-hero {
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: 16px 18px;
+	}
+	.r-hero .halo {
+		--halo: 112px !important;
+	}
+	.r-hero .halo .person {
+		--size: 87px !important;
+	}
+	.r-hero p {
+		font-size: 15px;
+	}
+	.r-hero ul {
+		grid-column: 1 / -1;
+		grid-template-columns: 1fr 1fr;
+		font-size: 14.5px;
+	}
+	[data-look='ring'] :is(.admin-page, .admin .two, .admin .two > div) {
+		gap: 12px;
+	}
+	[data-look='ring'] .admin-page {
+		margin-inline: -4px;
+	}
+	.r-hero.r-board ul {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 20px;
+	}
+	.r-board li b {
+		min-width: 0;
+		font-size: 19px;
+	}
+	.r-hero.r-board .halo {
+		--halo: 92px !important;
+	}
+	.r-sign svg {
+		width: 36px;
+	}
+}

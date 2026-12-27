@@ -1,0 +1,57 @@
+# Builds the image to see that it can be built, and throws it away. A release is
+# built and signed on the computer of whoever makes it (scripts/release.mjs), so
+# that whoever has got hold of the CI cannot become idp (threat T35). That is why
+# there is no registry token here.
+name: image
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'backend/Cargo.lock'
+      - 'webui/package-lock.json'
+      - '.gitea/workflows/image.yml'
+  workflow_dispatch:
+
+# The runner takes one job at a time: a newer push makes the older one pointless.
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOCKER_CLI_VERSION: '29.10.2'
+  BUILDX_VERSION: 'v0.39.1'
+  # sha256 of buildx-${BUILDX_VERSION}.linux-amd64 from the release's checksums.txt
+  BUILDX_SHA256: '903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4'
+
+jobs:
+  image:
+    name: Build image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install docker CLI
+        run: |
+          set -eux
+          curl -fsSL "https://download.docker.com/linux/static/stable/x86_64/docker-${DOCKER_CLI_VERSION}.tgz" \
+            | tar -xz -C /usr/local/bin --strip-components=1 docker/docker
+          plugin=/usr/local/lib/docker/cli-plugins/docker-buildx
+          mkdir -p "$(dirname "$plugin")"
+          curl -fsSL -o "$plugin" \
+            "https://github.com/docker/buildx/releases/download/${BUILDX_VERSION}/buildx-${BUILDX_VERSION}.linux-amd64"
+          echo "${BUILDX_SHA256}  ${plugin}" | sha256sum -c -
+          chmod +x "$plugin"
+          docker info --format 'Daemon: {{.ServerVersion}} on {{.OperatingSystem}}'
+
+      - name: Build
+        run: docker build -t "idp:ci-${{ gitea.run_id }}" .
+
+      - name: It starts
+        run: docker run --rm "idp:ci-${{ gitea.run_id }}" seal new-key > /dev/null
+
+      - name: Clean up
+        if: always()
+        run: docker rmi "idp:ci-${{ gitea.run_id }}" || true

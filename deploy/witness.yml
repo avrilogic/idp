@@ -1,0 +1,30 @@
+# The witness of two instances, at a third place: a machine whose failure has
+# nothing to do with theirs. It keeps one line in one file, no data of idp.
+#   docker compose -f witness.yml up -d
+# Next to this file: .env with IDP_IMAGE, IDP_WITNESS_LISTEN; secrets/ with
+# instance.pem (idp instance new-key), first.pem and second.pem (the
+# certificates of instance 1 and 2); all for user 65532, and so is witness/.
+name: idp-witness
+services:
+  witness:
+    image: ${IDP_IMAGE:?name the image by its digest in .env}
+    command: ["witness"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "/idp", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+    mem_limit: 64m
+    ports:
+      - "${IDP_WITNESS_LISTEN:?address for the two instances, in .env}:8862:8862"
+    environment:
+      IDP_INSTANCE_KEY_FILE: /secrets/instance.pem
+      IDP_FIRST_CERT_FILE: /secrets/first.pem
+      IDP_SECOND_CERT_FILE: /secrets/second.pem
+      IDP_WITNESS_FILE: /witness/line.json
+    volumes:
+      - ./secrets:/secrets:ro
+      - ./witness:/witness

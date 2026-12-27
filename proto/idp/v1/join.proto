@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+package idp.v1;
+
+// JoinService opens accounts: for who was invited, and for everybody if the
+// tenant is open. No call needs a session. An account begins with a code that
+// was sent to its address; before, there is none.
+service JoinService {
+  // LookAtInvitation tells whom a link was sent to. It uses nothing up.
+  rpc LookAtInvitation(LookAtInvitationRequest) returns (LookAtInvitationResponse);
+  // AskJoinCode sends a code by mail. It does not say whether the address has
+  // an account. `failed_precondition`: no mail can be sent;
+  // `resource_exhausted`: too many were.
+  rpc AskJoinCode(AskJoinCodeRequest) returns (AskJoinCodeResponse);
+  // CheckJoinCode says whether a code is right, before somebody thinks of a
+  // password. It does not use the code up; a wrong one counts as with Join, with
+  // the same answers.
+  rpc CheckJoinCode(CheckJoinCodeRequest) returns (CheckJoinCodeResponse);
+  // Join opens the account. `invalid_argument`: the code is wrong; `aborted`:
+  // it counts no more, ask for a new one; `already_exists`: the address has an
+  // account. Signing in is the next step, except with `attempt`: then the
+  // session cookie is set.
+  rpc Join(JoinRequest) returns (JoinResponse);
+}
+
+message LookAtInvitationRequest {
+  string token = 1;
+}
+
+message LookAtInvitationResponse {
+  string tenant_name = 1;
+  string email = 2;
+}
+
+message AskJoinCodeRequest {
+  // The token of an invitation; empty for somebody who was not invited.
+  string token = 1;
+  // Only without an invitation.
+  string email = 2;
+}
+
+message AskJoinCodeResponse {
+  // The number of the code, for Join.
+  string code_id = 1;
+}
+
+message CheckJoinCodeRequest {
+  string code_id = 1;
+  string code = 2;
+}
+
+message CheckJoinCodeResponse {}
+
+message JoinRequest {
+  string code_id = 1;
+  string code = 2;
+  string name = 3;
+  // One of the two.
+  string password = 4;
+  // The attempt in which another service said who it is (TryUpstream). If it
+  // speaks for the address, `code_id` and `code` stay empty.
+  string attempt = 5;
+}
+
+message JoinResponse {
+  string email = 1;
+}

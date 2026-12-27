@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+package idp.v1;
+
+// SettingsService is for administrators: the settings of the tenant. The same
+// rules as for PeopleService.
+service SettingsService {
+  rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
+  rpc ChangeSettings(ChangeSettingsRequest) returns (ChangeSettingsResponse);
+}
+
+// MailService is for administrators, too.
+service MailService {
+  rpc GetMailSettings(GetMailSettingsRequest) returns (GetMailSettingsResponse);
+  // SendTestMail sends one right now and answers with what the mail server
+  // says, if it does not take it.
+  rpc SendTestMail(SendTestMailRequest) returns (SendTestMailResponse);
+}
+
+message TenantSettings {
+  // Whom people sign in to; in mails and on the sign-in page.
+  string name = 1;
+  // Whether anybody may open an account, or only who was invited.
+  bool open_sign_up = 2;
+  // Whether programs may ask to be connected, or only connect with a line that
+  // an administrator made.
+  bool programs_may_ask = 3;
+}
+
+message GetSettingsRequest {}
+
+message GetSettingsResponse {
+  TenantSettings settings = 1;
+  // Where people and programs find it. Set on the command line.
+  string host = 2;
+  // Where its own services ask; empty if there is none.
+  string internal_host = 3;
+}
+
+message ChangeSettingsRequest {
+  TenantSettings settings = 1;
+}
+
+message ChangeSettingsResponse {}
+
+message GetMailSettingsRequest {}
+
+message GetMailSettingsResponse {
+  // The mail server with its port; empty if none is set.
+  string server = 1;
+  string from = 2;
+}
+
+message SendTestMailRequest {
+  string to = 1;
+}
+
+message SendTestMailResponse {}

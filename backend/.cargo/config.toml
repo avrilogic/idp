@@ -1,0 +1,4 @@
+# Where idp-kit and idp-rights come from; Cargo.lock holds their checksums
+# (docu/versions.md).
+[registries.gitea]
+index = "sparse+https://code.jeanavril.com/api/packages/jean/cargo/"

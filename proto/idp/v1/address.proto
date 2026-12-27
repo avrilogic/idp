@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package idp.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// AddressService is for the signed-in person: the addresses of their account.
+// The calls that change something need a sign-in within the last 15 minutes;
+// otherwise they answer `permission_denied` with the header `idp-confirm`.
+service AddressService {
+  rpc ListAddresses(ListAddressesRequest) returns (ListAddressesResponse);
+  // AskAddress sends a code to a new address. It is no part of the account
+  // before ConfirmAddress.
+  rpc AskAddress(AskAddressRequest) returns (AskAddressResponse);
+  // ConfirmAddress adds it. `invalid_argument`: the code is wrong; `aborted`: it
+  // counts no more; `already_exists`: it belongs to another account.
+  rpc ConfirmAddress(ConfirmAddressRequest) returns (ConfirmAddressResponse);
+  // SetPrimaryAddress chooses the one that programs are told.
+  rpc SetPrimaryAddress(SetPrimaryAddressRequest) returns (SetPrimaryAddressResponse);
+  // RemoveAddress takes one away. If it is older than the primary one, it
+  // opens the way back for 7 days more.
+  rpc RemoveAddress(RemoveAddressRequest) returns (RemoveAddressResponse);
+}
+
+message Address {
+  string id = 1;
+  string email = 2;
+  bool primary = 3;
+  // Set if it was removed and still opens the way back.
+  google.protobuf.Timestamp recovery_until = 4;
+}
+
+message ListAddressesRequest {}
+
+message ListAddressesResponse {
+  repeated Address addresses = 1;
+}
+
+message AskAddressRequest {
+  string email = 1;
+}
+
+message AskAddressResponse {
+  string code_id = 1;
+}
+
+message ConfirmAddressRequest {
+  string code_id = 1;
+  string code = 2;
+}
+
+message ConfirmAddressResponse {}
+
+message SetPrimaryAddressRequest {
+  string id = 1;
+}
+
+message SetPrimaryAddressResponse {}
+
+message RemoveAddressRequest {
+  string id = 1;
+}
+
+message RemoveAddressResponse {}

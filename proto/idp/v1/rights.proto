@@ -1,0 +1,550 @@
+syntax = "proto3";
+
+package idp.v1;
+
+import "google/protobuf/timestamp.proto";
+import "idp/v1/people.proto";
+import "idp/v1/program.proto";
+
+// RightsService is for administrators: what people may do inside programs
+// (docu/permissions.md).
+//
+// Whatever changes rights is weighed first, by comparing who can do what before
+// and after. If somebody gets more that manages, the call has to be confirmed
+// for itself (`idp-act`). `seen` is the number of the state for which the
+// administrator read the effect; if rights were changed since, the call is
+// refused (`aborted`). 0: they read none.
+service RightsService {
+  // ListRights says what can be done in programs, and who has which role.
+  rpc ListRights(ListRightsRequest) returns (ListRightsResponse);
+  // GetHolderRights says what somebody can do in every program, and by what.
+  rpc GetHolderRights(GetHolderRightsRequest) returns (GetHolderRightsResponse);
+  // Weigh says what a change would do. It changes nothing.
+  rpc Weigh(WeighRequest) returns (WeighResponse);
+  // GiveRole gives a role. Whoever has it already has it as said now.
+  rpc GiveRole(GiveRoleRequest) returns (GiveRoleResponse);
+  // TakeRole ends a grant at once.
+  rpc TakeRole(TakeRoleRequest) returns (TakeRoleResponse);
+  // SetOwnRole makes a role out of chosen actions, or changes one.
+  rpc SetOwnRole(SetOwnRoleRequest) returns (SetOwnRoleResponse);
+  // RemoveOwnRole takes it from everybody, too.
+  rpc RemoveOwnRole(RemoveOwnRoleRequest) returns (RemoveOwnRoleResponse);
+  // DecideManifest lets a new manifest count, or leaves it waiting.
+  rpc DecideManifest(DecideManifestRequest) returns (DecideManifestResponse);
+  // WhyNot says step by step why somebody can or cannot do something.
+  rpc WhyNot(WhyNotRequest) returns (WhyNotResponse);
+  // ListRules says what rules take away again, and what networks they name.
+  rpc ListRules(ListRulesRequest) returns (ListRulesResponse);
+  // SetRule makes a rule, or changes one.
+  rpc SetRule(SetRuleRequest) returns (SetRuleResponse);
+  // RemoveRule ends one at once.
+  rpc RemoveRule(RemoveRuleRequest) returns (RemoveRuleResponse);
+  // SetNetwork gives addresses a name, or changes one.
+  rpc SetNetwork(SetNetworkRequest) returns (SetNetworkResponse);
+  // RemoveNetwork forgets a network that no rule names.
+  rpc RemoveNetwork(RemoveNetworkRequest) returns (RemoveNetworkResponse);
+  // SetKnowsWhere says that a program knows where people are. Without that no
+  // network counts there: a program behind a proxy may take the address of the
+  // proxy for that of everybody.
+  rpc SetKnowsWhere(SetKnowsWhereRequest) returns (SetKnowsWhereResponse);
+}
+
+enum Level {
+  LEVEL_UNSPECIFIED = 0;
+  LEVEL_READ = 1;
+  LEVEL_CHANGE = 2;
+  LEVEL_MANAGE = 3;
+}
+
+// How somebody shows that it is them, each including the one before it.
+enum Needed {
+  NEEDED_UNSPECIFIED = 0;
+  // Signed in within the last 15 minutes.
+  NEEDED_AGAIN = 1;
+  // With a second factor. As the proof of an action: within 15 minutes, too.
+  NEEDED_SECOND_FACTOR = 2;
+  NEEDED_PASSKEY = 3;
+}
+
+message Action {
+  // `page.edit`
+  string name = 1;
+  string title = 2;
+  string help = 3;
+  Level level = 4;
+  // Never by a key or an agent.
+  bool person_only = 5;
+  // It is gone from the manifest, and works for older images for a while.
+  bool gone = 6;
+  // The version of the manifest with which it came.
+  int64 came_with = 7;
+  // What it asks for besides the right.
+  Needed proof = 8;
+}
+
+message Role {
+  // Its name in the program, or `own:<id>`.
+  string id = 1;
+  string title = 2;
+  string help = 3;
+  // With those of the roles that it includes.
+  repeated string actions = 4;
+  // Whoever may use the program has it.
+  bool everyone = 5;
+  // An administrator made it.
+  bool own = 6;
+  // For own ones: the version of the manifest when its actions were chosen.
+  int64 made_with = 7;
+}
+
+message Holder {
+  oneof who {
+    string account_id = 1;
+    string group_id = 2;
+    // Everybody who has an account.
+    bool everybody = 3;
+  }
+}
+
+message Grant {
+  string id = 1;
+  string role = 2;
+  Holder holder = 3;
+  google.protobuf.Timestamp until = 4;
+  string why = 5;
+  // The account of whoever gave it; empty: on the command line.
+  string given_by = 6;
+  google.protobuf.Timestamp given_at = 7;
+}
+
+// Whom a change concerns.
+message Somebody {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_PERSON = 1;
+    // They cannot sign in now, but may again some day.
+    KIND_SUSPENDED = 2;
+    // They have an invitation.
+    KIND_INVITED = 3;
+    // Whoever opens an account from now on.
+    KIND_NEWCOMER = 4;
+  }
+  Kind kind = 1;
+  // Of the account.
+  string id = 2;
+  string name = 3;
+}
+
+// An action, and who can do it from now on, or no more.
+message Shift {
+  Action action = 1;
+  repeated Somebody people = 2;
+}
+
+message ProgramEffect {
+  string program_id = 1;
+  string program_name = 2;
+  repeated Somebody let_in = 3;
+  repeated Somebody shut_out = 4;
+  repeated Shift gains = 5;
+  repeated Shift loses = 6;
+  // These actions protect themselves less than before; who can do them.
+  repeated Shift no_longer_manage = 7;
+  repeated Shift no_longer_in_person = 8;
+  // Somebody gets more that manages.
+  bool manages = 9;
+  // They can do it before and after, but the end is another one.
+  repeated Shift longer = 10;
+  repeated Shift shorter = 11;
+  // They can do it before and after, but in more or in fewer cases: from
+  // elsewhere, signed in otherwise, or by a key.
+  repeated Shift freer = 12;
+  repeated Shift stricter = 13;
+  // Somebody could manage something here, and nobody can any more.
+  bool nobody_manages = 14;
+}
+
+message Effect {
+  // Those where something is different.
+  repeated ProgramEffect programs = 1;
+}
+
+message ListRightsRequest {
+  // Empty: all programs.
+  string program_id = 1;
+}
+
+message ListRightsResponse {
+  repeated ProgramRights programs = 1;
+}
+
+message ProgramRights {
+  string program_id = 1;
+  // The manifest that counts; 0: it has sent none yet.
+  int64 version = 2;
+  string title = 3;
+  repeated Action actions = 4;
+  // In the order of the program, then those of the administrators.
+  repeated Role roles = 5;
+  repeated Grant grants = 6;
+  Waiting waiting = 7;
+  Failed failed = 8;
+  Heard heard = 9;
+  // An administrator has said that it knows where people are.
+  bool knows_where = 10;
+}
+
+// A manifest by which somebody would get more.
+message Waiting {
+  int64 version = 1;
+  google.protobuf.Timestamp since = 2;
+  // Somebody has seen it and said: not now.
+  bool put_off = 3;
+  Effect effect = 4;
+  // Actions that the one that counts does not have, and the other way round.
+  repeated Action adds = 5;
+  repeated Action drops = 6;
+}
+
+// The last manifest was refused; the one before goes on.
+message Failed {
+  google.protobuf.Timestamp at = 1;
+  repeated Mistake mistakes = 2;
+}
+
+message Mistake {
+  // `/roles/editor/actions/0`
+  string at = 1;
+  string says = 2;
+}
+
+// When the program last asked for its rights.
+message Heard {
+  google.protobuf.Timestamp at = 1;
+  // It has them as they are now.
+  bool arrived = 2;
+  // Its own roles count still; its log says where idp would differ.
+  bool compares = 3;
+  // It says where people are when it asks what they may do.
+  bool tells_where = 4;
+}
+
+message GetHolderRightsRequest {
+  oneof who {
+    string account_id = 1;
+    string group_id = 2;
+  }
+}
+
+message GetHolderRightsResponse {
+  // Those that they may use.
+  repeated HolderRights programs = 1;
+}
+
+message HolderRights {
+  string program_id = 1;
+  string program_name = 2;
+  // Through what they may use it.
+  repeated Holder let_in = 3;
+  repeated Through roles = 4;
+  // What they can do in one case or another.
+  repeated Action actions = 5;
+  repeated Limit limits = 6;
+}
+
+// What of somebody's roles a rule stands in the way of.
+message Limit {
+  string rule_id = 1;
+  repeated Action actions = 2;
+}
+
+// A role, and how somebody comes to have it.
+message Through {
+  string role = 1;
+  string title = 2;
+  // Whom it was given to; none: it comes with the program, for everyone.
+  Holder holder = 3;
+  google.protobuf.Timestamp until = 4;
+  string why = 5;
+}
+
+message WeighRequest {
+  // The call as it would be made.
+  oneof change {
+    GiveRoleRequest give_role = 1;
+    TakeRoleRequest take_role = 2;
+    SetOwnRoleRequest set_own_role = 3;
+    RemoveOwnRoleRequest remove_own_role = 4;
+    DecideManifestRequest decide_manifest = 5;
+    SetGroupsRequest set_groups = 6;
+    RemoveGroupRequest remove_group = 7;
+    InviteRequest invite = 8;
+    SetAccessRequest set_access = 9;
+    SetRuleRequest set_rule = 10;
+    RemoveRuleRequest remove_rule = 11;
+    SetNetworkRequest set_network = 12;
+    RemoveNetworkRequest remove_network = 13;
+    SetKnowsWhereRequest set_knows_where = 14;
+  }
+}
+
+message WeighResponse {
+  // The number of the state for which this is true.
+  int64 seen = 1;
+  Effect effect = 2;
+  // The call has to be confirmed.
+  bool confirm = 3;
+  // What people can do anyway, by something else that they have.
+  repeated Stay stays = 4;
+  // What the administrator who asks could do no more at once, from where they
+  // are and as they signed in.
+  repeated FromHere from_here = 5;
+}
+
+message FromHere {
+  string program_id = 1;
+  string program_name = 2;
+  repeated Action actions = 3;
+  // It works again once they have signed in like this. Unset: not from here.
+  Needed needs = 4;
+}
+
+message Stay {
+  Somebody who = 1;
+  Action action = 2;
+  Through by = 3;
+}
+
+message GiveRoleRequest {
+  string program_id = 1;
+  string role = 2;
+  Holder holder = 3;
+  // Unset: without end.
+  google.protobuf.Timestamp until = 4;
+  string why = 5;
+  int64 seen = 6;
+}
+
+message GiveRoleResponse {}
+
+message TakeRoleRequest {
+  string grant_id = 1;
+  int64 seen = 2;
+}
+
+message TakeRoleResponse {}
+
+message SetOwnRoleRequest {
+  string program_id = 1;
+  // `own:<id>`; empty: a new one.
+  string role = 2;
+  string name = 3;
+  repeated string actions = 4;
+  int64 seen = 5;
+}
+
+message SetOwnRoleResponse {}
+
+message RemoveOwnRoleRequest {
+  // `own:<id>`
+  string role = 1;
+  int64 seen = 2;
+}
+
+message RemoveOwnRoleResponse {}
+
+message DecideManifestRequest {
+  string program_id = 1;
+  int64 version = 2;
+  // False: not now.
+  bool accept = 3;
+  int64 seen = 4;
+}
+
+message DecideManifestResponse {}
+
+message WhyNotRequest {
+  string program_id = 1;
+  string account_id = 2;
+  string action = 3;
+  // By a key that has all rights of its owner, and not in person.
+  bool by_key = 4;
+  // From this network; empty: from somewhere in none.
+  string network_id = 5;
+  // Signed in with this; unset: with a password only.
+  Needed with = 6;
+  // Signed in within the last 15 minutes.
+  bool lately = 7;
+}
+
+message WhyNotResponse {
+  bool yes = 1;
+  // In the order in which the program asks; it ends with the first no.
+  repeated Fact facts = 2;
+  // The roles that contain the action.
+  repeated Role roles = 3;
+  // What they had until lately, and would have done.
+  repeated Had had = 4;
+  // Not yes, but so once they have signed in like this.
+  Needed needs = 5;
+}
+
+message Fact {
+  enum Step {
+    STEP_UNSPECIFIED = 0;
+    // The program has heard from idp lately enough.
+    STEP_FRESH = 1;
+    // The program knows the action.
+    STEP_KNOWN = 2;
+    // They may use the program.
+    STEP_LET_IN = 3;
+    // The action takes a person, and it is one.
+    STEP_IN_PERSON = 4;
+    // One of their roles contains it.
+    STEP_HAS = 5;
+    // This rule concerns them, and one of its conditions is met.
+    STEP_RULE = 6;
+    // The action asks for a proof, and it is there.
+    STEP_PROOF = 7;
+  }
+  Step step = 1;
+  bool ok = 2;
+  // STEP_FRESH: when.
+  google.protobuf.Timestamp heard = 3;
+  // STEP_LET_IN: through what.
+  repeated Holder let_in = 4;
+  // STEP_HAS: which.
+  Through through = 5;
+  // STEP_RULE: which, and its conditions in its order.
+  string rule_id = 6;
+  repeated Condition conditions = 7;
+  // STEP_PROOF: which.
+  Needed proof = 8;
+}
+
+message Condition {
+  oneof is {
+    string network_id = 1;
+    Needed with = 2;
+    bool lately = 3;
+  }
+  bool met = 4;
+}
+
+message Had {
+  Through role = 1;
+  google.protobuf.Timestamp ended_at = 2;
+  // The account of whoever took it; empty: it ended by itself.
+  string taken_by = 3;
+}
+
+// One sentence: whom it concerns may not do that there, unless one of the
+// conditions is met. Rules only take away; no role lifts one.
+message Rule {
+  enum Who {
+    WHO_UNSPECIFIED = 0;
+    // In person or by a key.
+    WHO_EVERYBODY = 1;
+    // The people and groups in `these`.
+    WHO_THESE = 2;
+    // Keys and agents, not their owners in person.
+    WHO_KEYS = 3;
+  }
+  // Empty in a call: a new one.
+  string id = 1;
+  string name = 2;
+  Who who = 3;
+  repeated Holder these = 4;
+  // Actions of this level and above, so LEVEL_READ is everything. Unset: those
+  // in `actions`, which are of one program.
+  Level level = 5;
+  repeated string actions = 6;
+  // Also those that come later.
+  bool all_programs = 7;
+  repeated string program_ids = 8;
+  // The conditions; without any the rule says "never".
+  repeated string network_ids = 9;
+  // NEEDED_SECOND_FACTOR or NEEDED_PASSKEY.
+  Needed with = 10;
+  // Signed in within the last 15 minutes.
+  bool lately = 11;
+}
+
+message Network {
+  // Empty in a call: a new one.
+  string id = 1;
+  string name = 2;
+  // `192.168.0.0/16`, or one address.
+  repeated string ranges = 3;
+}
+
+message ListRulesRequest {}
+
+message ListRulesResponse {
+  repeated ListedRule rules = 1;
+  repeated Network networks = 2;
+  // All programs, and whether rules hold there.
+  repeated Obeys programs = 3;
+  // The networks in which the administrator is who asks, and their address.
+  repeated string here = 4;
+  string address = 5;
+}
+
+message ListedRule {
+  Rule rule = 1;
+  // Whom it takes something from today, in person: whoever has a role with
+  // something that it concerns.
+  repeated string concerns = 2;
+  // The account of whoever made it; empty: on the command line.
+  string made_by = 3;
+  google.protobuf.Timestamp made_at = 4;
+}
+
+// Whether a program does what rules say.
+message Obeys {
+  string program_id = 1;
+  string program_name = 2;
+  // It has said what can be done in it. Without that idp gives it no rights.
+  bool connected = 3;
+  // It decides by the rights as they are now.
+  bool holds = 4;
+  // Its own roles count still.
+  bool compares = 5;
+  bool knows_where = 6;
+}
+
+message SetRuleRequest {
+  Rule rule = 1;
+  int64 seen = 2;
+}
+
+message SetRuleResponse {}
+
+message RemoveRuleRequest {
+  string id = 1;
+  int64 seen = 2;
+}
+
+message RemoveRuleResponse {}
+
+message SetNetworkRequest {
+  Network network = 1;
+  int64 seen = 2;
+}
+
+message SetNetworkResponse {}
+
+message RemoveNetworkRequest {
+  string id = 1;
+  int64 seen = 2;
+}
+
+message RemoveNetworkResponse {}
+
+message SetKnowsWhereRequest {
+  string program_id = 1;
+  bool yes = 2;
+  int64 seen = 3;
+}
+
+message SetKnowsWhereResponse {}

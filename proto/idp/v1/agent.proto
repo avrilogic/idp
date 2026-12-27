@@ -1,0 +1,228 @@
+syntax = "proto3";
+
+package idp.v1;
+
+import "google/protobuf/timestamp.proto";
+import "idp/v1/rights.proto";
+
+// AgentService is about what works in place of people: keys for scripts and
+// agents, and apps that connect themselves over OAuth (docu/accounts.md). A key
+// never does more than its owner may do.
+//
+// Whatever opens something needs a sign-in of the last 15 minutes
+// (`permission_denied` with `idp-confirm`), and is told by mail. Closing never
+// does.
+service AgentService {
+  // ListKeys returns those of whoever is signed in, with the programs that
+  // understand keys and what agents ask for.
+  rpc ListKeys(ListKeysRequest) returns (ListKeysResponse);
+  // MakeKey returns the key; nobody can read it again.
+  rpc MakeKey(MakeKeyRequest) returns (MakeKeyResponse);
+  // ChangeKey replaces name, end and limits.
+  rpc ChangeKey(ChangeKeyRequest) returns (ChangeKeyResponse);
+  // NewKeySecret gives a key another secret. Not for apps: they do it
+  // themselves.
+  rpc NewKeySecret(NewKeySecretRequest) returns (NewKeySecretResponse);
+  rpc EndKey(EndKeyRequest) returns (EndKeyResponse);
+  // GrantWish lets a key do what its agent has asked for.
+  rpc GrantWish(GrantWishRequest) returns (GrantWishResponse);
+  // RefuseWish: the agent cannot ask for it again for 30 days.
+  rpc RefuseWish(RefuseWishRequest) returns (RefuseWishResponse);
+
+  // LookAtApp tells which app has sent this browser here, and what for.
+  // `not_found`: it is over, or another browser's; `failed_precondition`: the
+  // app cannot be checked.
+  rpc LookAtApp(LookAtAppRequest) returns (LookAtAppResponse);
+  // ConnectApp says yes and returns where the browser goes on.
+  rpc ConnectApp(ConnectAppRequest) returns (ConnectAppResponse);
+  // RefuseApp says no, and returns the same.
+  rpc RefuseApp(RefuseAppRequest) returns (RefuseAppResponse);
+
+  // For administrators: the keys of somebody, or those for a program.
+  rpc ListKeysOf(ListKeysOfRequest) returns (ListKeysOfResponse);
+  rpc EndKeyOf(EndKeyOfRequest) returns (EndKeyOfResponse);
+}
+
+// What a key may do in one program at most.
+message KeyLimit {
+  string program_id = 1;
+  // LEVEL_READ, or LEVEL_CHANGE, which includes reading. Unspecified: only the
+  // chosen actions.
+  Level level = 2;
+  // Beside the level, by name.
+  repeated string actions = 3;
+  // Answers only.
+  google.protobuf.Timestamp used_at = 4;
+}
+
+message Key {
+  string id = 1;
+  string name = 2;
+  // It decides by itself what it does; otherwise it is a script.
+  bool agent = 3;
+  // The host where an app says what it is. Empty: somebody made the key.
+  string app = 4;
+  google.protobuf.Timestamp created_at = 5;
+  // Unset: it has no end.
+  google.protobuf.Timestamp until = 6;
+  bool ended = 7;
+  repeated KeyLimit limits = 8;
+  // Until then the secret before works, too.
+  google.protobuf.Timestamp old_secret_until = 9;
+  // Goes with every change, which is refused if there was another one.
+  int64 version = 10;
+}
+
+// An action that a key can do at all.
+message KeyAction {
+  string name = 1;
+  string title = 2;
+  Level level = 3;
+  // Whoever is signed in can do it now, so their key can, too.
+  bool mine = 4;
+  // The titles of the roles that contain it.
+  repeated string roles = 5;
+}
+
+// A program that lets somebody in and understands keys.
+message KeyProgram {
+  string id = 1;
+  string name = 2;
+  // As in Settings of ProgramService.
+  string icon = 3;
+  repeated KeyAction actions = 4;
+  // Who can give a role.
+  repeated string help = 5;
+}
+
+message Wish {
+  string id = 1;
+  string key_id = 2;
+  string program_id = 3;
+  string action = 4;
+  // The words of the agent.
+  string why = 5;
+  google.protobuf.Timestamp asked_at = 6;
+}
+
+message ListKeysRequest {}
+
+message ListKeysResponse {
+  repeated Key keys = 1;
+  repeated KeyProgram programs = 2;
+  repeated Wish wishes = 3;
+}
+
+message MakeKeyRequest {
+  string name = 1;
+  bool agent = 2;
+  google.protobuf.Timestamp until = 3;
+  repeated KeyLimit limits = 4;
+}
+
+message MakeKeyResponse {
+  string key = 1;
+}
+
+message ChangeKeyRequest {
+  string id = 1;
+  int64 version = 2;
+  string name = 3;
+  google.protobuf.Timestamp until = 4;
+  repeated KeyLimit limits = 5;
+}
+
+message ChangeKeyResponse {}
+
+message NewKeySecretRequest {
+  string id = 1;
+  int64 version = 2;
+  // The one before works for another day.
+  bool keep = 3;
+}
+
+message NewKeySecretResponse {
+  string key = 1;
+}
+
+message EndKeyRequest {
+  string id = 1;
+}
+
+message EndKeyResponse {}
+
+message GrantWishRequest {
+  string id = 1;
+}
+
+message GrantWishResponse {}
+
+message RefuseWishRequest {
+  string id = 1;
+}
+
+message RefuseWishResponse {}
+
+message LookAtAppRequest {
+  string request = 1;
+}
+
+message LookAtAppResponse {
+  // What the app calls itself. Anybody can write anything there.
+  string app = 1;
+  // Where it says so, and where the answer goes: nobody can choose these.
+  string host = 2;
+  string back = 3;
+  // `back` is a program on the computer of whoever looks.
+  bool on_this_computer = 4;
+  // Unset: there cannot be a yes; `trouble` says why.
+  KeyProgram program = 5;
+  string trouble = 6;
+  // What the app asks for.
+  Level level = 7;
+  // A name that no other key has.
+  string name = 8;
+}
+
+message ConnectAppRequest {
+  string request = 1;
+  string name = 2;
+  google.protobuf.Timestamp until = 3;
+  KeyLimit limit = 4;
+}
+
+message ConnectAppResponse {
+  string address = 1;
+}
+
+message RefuseAppRequest {
+  string request = 1;
+}
+
+message RefuseAppResponse {
+  string address = 1;
+}
+
+message ListKeysOfRequest {
+  oneof of {
+    string account_id = 1;
+    string program_id = 2;
+  }
+}
+
+message ListKeysOfResponse {
+  repeated OwnedKey keys = 1;
+}
+
+message OwnedKey {
+  Key key = 1;
+  string owner_id = 2;
+  // Only in the list of a program.
+  string owner_name = 3;
+}
+
+message EndKeyOfRequest {
+  string id = 1;
+}
+
+message EndKeyOfResponse {}

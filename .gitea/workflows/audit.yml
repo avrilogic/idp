@@ -1,0 +1,53 @@
+# Looks for known vulnerabilities every night and whenever a lock file changes
+# on master. What it finds goes into one issue of this repo, which closes
+# itself once everything is clean (scripts/deps.mjs, docu/updates.md).
+name: audit
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  push:
+    branches: [master]
+    paths:
+      - '**/package-lock.json'
+      - '**/Cargo.lock'
+      - '.gitea/workflows/audit.yml'
+      - 'scripts/deps.mjs'
+  workflow_dispatch:
+
+# The runner takes one job at a time: a newer push makes the older one pointless.
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_DENY_VERSION: '0.22.3'
+  CARGO_DENY_SHA256: 'f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c'
+  RUST_VERSION: '1.100.1'
+
+jobs:
+  audit:
+    name: Known vulnerabilities
+    runs-on: ubuntu-latest
+    container: node:26-bookworm
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install cargo and cargo-deny
+        run: |
+          set -eu
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain "$RUST_VERSION"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          name="cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl"
+          curl -fsSL -o /tmp/deny.tar.gz \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/${name}.tar.gz"
+          echo "${CARGO_DENY_SHA256}  /tmp/deny.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/deny.tar.gz -C "$HOME/.cargo/bin" --strip-components=1 "${name}/cargo-deny"
+      - run: npm ci
+        working-directory: webui
+      - run: node scripts/deps.mjs audit
+        env:
+          AUDIT_ISSUE: '1'
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,148 @@
+syntax = "proto3";
+
+package idp.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// SignInService signs people in, step by step. An attempt lives on the server
+// for 15 minutes and belongs to the browser that began it, by a cookie. No
+// call needs a session.
+service SignInService {
+  // BeginAttempt starts signing in. A browser that is new gets its cookie.
+  rpc BeginAttempt(BeginAttemptRequest) returns (BeginAttemptResponse);
+  // TryPassword checks address and password. A plain account is signed in then:
+  // the session cookie is set. A protected one needs TryCode or TryPasskey
+  // more. An unknown address, a wrong password and a password that rests after
+  // too many wrong ones get the same answer. `aborted` means: begin a new
+  // attempt.
+  rpc TryPassword(TryPasswordRequest) returns (TryPasswordResponse);
+  // TryCode checks a code of the authenticator app or a recovery code and sets
+  // the session cookie. It comes after the password; whoever is signed in here
+  // and only confirms that it is them needs none.
+  rpc TryCode(TryCodeRequest) returns (TryCodeResponse);
+  // AskPasskey returns what to ask the browser for any passkey of this site.
+  rpc AskPasskey(AskPasskeyRequest) returns (AskPasskeyResponse);
+  // TryPasskey checks the browser's answer and sets the session cookie. It
+  // needs no password and works also while that rests.
+  rpc TryPasskey(TryPasskeyRequest) returns (TryPasskeyResponse);
+  // AskUpstream returns where to send the browser to sign in with another
+  // service, e.g. Google. It comes back to /upstream/callback with `code` and
+  // the attempt as `state`.
+  rpc AskUpstream(AskUpstreamRequest) returns (AskUpstreamResponse);
+  // TryUpstream takes the code that the browser came back with. It stands for
+  // the password: a protected account needs TryCode or TryPasskey more.
+  // `invalid_argument`: the service says something else; `aborted`: begin
+  // anew.
+  rpc TryUpstream(TryUpstreamRequest) returns (TryUpstreamResponse);
+  // TryEmergencyLink takes the token of a link that somebody made on the
+  // machine (`idp emergency sign-in`) and signs an administrator in. It opens
+  // the ways to sign in, not administration.
+  rpc TryEmergencyLink(TryEmergencyLinkRequest) returns (TryEmergencyLinkResponse);
+  // SignOut ends the session of this browser, if there is one.
+  rpc SignOut(SignOutRequest) returns (SignOutResponse);
+}
+
+message BeginAttemptRequest {}
+
+message BeginAttemptResponse {
+  string attempt = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  // Whom people sign in to, e.g. "jeanavril.com".
+  string tenant_name = 3;
+  // Whether anybody may open an account here.
+  bool open_sign_up = 4;
+  // Other services to sign in with.
+  repeated Upstream upstreams = 5;
+}
+
+// Another service that says who somebody is.
+message Upstream {
+  string id = 1;
+  // E.g. "Google".
+  string name = 2;
+}
+
+message AskUpstreamRequest {
+  string attempt = 1;
+  // The id of an Upstream.
+  string upstream = 2;
+}
+
+message AskUpstreamResponse {
+  string address = 1;
+}
+
+message TryUpstreamRequest {
+  string attempt = 1;
+  string code = 2;
+}
+
+message TryUpstreamResponse {
+  // Both empty: signed in, the session cookie is set.
+  Missing missing = 1;
+  // No account is linked to it.
+  Stranger stranger = 2;
+}
+
+// Somebody whom another service knows, but nobody here.
+message Stranger {
+  // What they are called there; may be empty.
+  string name = 1;
+  string email = 2;
+  // The service speaks for the address: JoinService wants no code for it.
+  bool certain = 3;
+  // Whether they may open an account with that address.
+  bool may_join = 4;
+}
+
+message TryPasswordRequest {
+  string attempt = 1;
+  string email = 2;
+  string password = 3;
+}
+
+message TryPasswordResponse {
+  // Set if the password is right, but does not open the account alone.
+  Missing missing = 1;
+}
+
+// What the account has besides the first step. A recovery code does, too.
+message Missing {
+  bool app = 1;
+  bool passkey = 2;
+}
+
+message TryCodeRequest {
+  string attempt = 1;
+  string code = 2;
+}
+
+message TryCodeResponse {}
+
+message AskPasskeyRequest {
+  string attempt = 1;
+}
+
+message AskPasskeyResponse {
+  // PublicKeyCredentialRequestOptions as JSON.
+  string options = 1;
+}
+
+message TryPasskeyRequest {
+  string attempt = 1;
+  // The PublicKeyCredential as JSON.
+  string answer = 2;
+}
+
+message TryPasskeyResponse {}
+
+message TryEmergencyLinkRequest {
+  string attempt = 1;
+  string token = 2;
+}
+
+message TryEmergencyLinkResponse {}
+
+message SignOutRequest {}
+
+message SignOutResponse {}

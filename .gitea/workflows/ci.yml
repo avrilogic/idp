@@ -1,0 +1,111 @@
+# The checks of CLAUDE.md on every push and pull request. One job
+# at a time is enough: each does all it can in one place.
+# The image is built separately (image.yml) and does not wait for this run.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# The runner takes one job at a time: a newer push makes the older one pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_VERSION: '1.100.1'
+  CARGO_TERM_COLOR: never
+  POSTGRES_PASSWORD: postgres
+
+jobs:
+  web:
+    name: Contract and web app
+    runs-on: ubuntu-latest
+    # The lock file is written by npm 11; the runner's own image has npm 10.
+    container: node:26-bookworm
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+        working-directory: webui
+      - run: node --test 'scripts/*.test.mjs'
+      - name: buf lint and generate
+        run: npm run gen
+        working-directory: webui
+      - name: Generated code is checked in
+        run: |
+          git config --global --add safe.directory "$PWD"
+          changes=$(git status --porcelain)
+          if [ -n "$changes" ]; then
+            echo "::error::npm run gen changed checked-in files"
+            echo "$changes"
+            exit 1
+          fi
+      - run: npm run check
+        working-directory: webui
+      - run: npm test
+        working-directory: webui
+      - run: npm run build
+        working-directory: webui
+
+  backend:
+    name: Rust backend
+    runs-on: ubuntu-latest
+    container: node:26-bookworm
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_PASSWORD: ${{ env.POSTGRES_PASSWORD }}
+      mail:
+        image: axllent/mailpit:v1.35
+    env:
+      IDP_TEST_DATABASE_URL: postgres://idp:idp@postgres:5432/idp_test?sslmode=disable
+      IDP_TEST_REQUIRE_DB: '1'
+      IDP_TEST_SMTP_HOST: mail:1025
+      IDP_TEST_MAILBOX_URL: http://mail:8025
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust
+        run: |
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal \
+            -c clippy -c rustfmt --default-toolchain "$RUST_VERSION"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            backend/target
+          key: cargo-${{ env.RUST_VERSION }}-${{ hashFiles('backend/Cargo.lock') }}
+          restore-keys: cargo-${{ env.RUST_VERSION }}-
+      # idp refuses a superuser, so the tests need a user of their own, as
+      # compose.yml makes it.
+      - name: Make the database
+        env:
+          PGPASSWORD: ${{ env.POSTGRES_PASSWORD }}
+        run: |
+          # Of PostgreSQL itself: the test of two instances starts its own servers.
+          apt-get update -qq && apt-get install -y -qq postgresql-common
+          /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          mkdir -p /etc/postgresql-common/createcluster.d
+          echo 'create_main_cluster = false' > /etc/postgresql-common/createcluster.d/ci.conf
+          apt-get install -y -qq postgresql-19
+          psql -h postgres -U postgres -v ON_ERROR_STOP=1 -f docker/initdb/01-databases.sql
+      - run: cargo fmt --all --check
+        working-directory: backend
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        working-directory: backend
+      - run: cargo test --workspace --locked
+        working-directory: backend
+      - run: cargo build --locked
+        working-directory: backend
+      - run: npm ci
+        working-directory: webui
+      - name: API tests against the built service
+        working-directory: webui
+        env:
+          IDP_BIN: ../backend/target/debug/idp
+        run: npm run test:api
+      - name: Two instances, from end to end
+        env:
+          IDP_BIN: backend/target/debug/idp
+        run: node --test scripts/two/two.test.mjs

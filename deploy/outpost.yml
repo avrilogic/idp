@@ -1,0 +1,32 @@
+# An outpost: signs people in to apps without a login of their own. It stands
+# beside the reverse proxy that ends TLS for them, and asks idp for everything.
+#   docker compose -f outpost.yml up -d --wait
+# Next to this file: .env with IDP_IMAGE and IDP_OUTPOST_LINE, the line from
+# Administration, Outposts, in single quotes. It works once: take it out of .env
+# when the outpost has joined. The folder outpost/ belongs to user 65532, mode 700.
+# The rest, also for the proxy: docu/outposts.md.
+name: idp-outpost
+services:
+  outpost:
+    image: ${IDP_IMAGE:?name the image by its digest in .env}
+    command: ["outpost"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "/idp", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+    mem_limit: 128m
+    ports:
+      # Only for the proxy on this machine: whoever reaches it can ask in the name
+      # of any proxy. For one in a container, give both a network of their own
+      # instead.
+      - "127.0.0.1:8870:8870"
+    environment:
+      IDP_OUTPOST_ADDR: ":8870"
+      IDP_OUTPOST_FILE: /outpost/outpost.json
+      IDP_OUTPOST_LINE: ${IDP_OUTPOST_LINE:-}
+    volumes:
+      - ./outpost:/outpost

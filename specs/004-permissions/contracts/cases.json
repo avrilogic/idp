@@ -1,0 +1,47 @@
+{
+  "about": "Questions about the bundle in http.md. time 1800000000 = 2027-01-15; heard = seconds since idp was last heard from",
+  "now": { "time": 1800000000, "heard": 5, "from": "203.0.113.7", "signed_in": 60, "with": "password" },
+  "cases": [
+    { "says": "a role gives what it names", "who": "ada", "action": "page.edit", "thing": ["page:7", "notebook:42"], "is": "yes:g1" },
+    { "says": "a role for everyone", "who": "dan", "action": "notebook.read", "thing": ["notebook:42"], "is": "yes:reader" },
+    { "says": "nothing said is a no", "who": "dan", "action": "page.edit", "thing": ["page:7", "notebook:42"], "is": "no:missing" },
+    { "says": "whoever is not let in has not even that", "who": "eve", "action": "notebook.read", "thing": ["notebook:42"], "is": "no:not_let_in" },
+    { "says": "no such action", "who": "ada", "action": "page.print", "is": "no:unknown" },
+
+    { "says": "a grant on one thing holds for what lies in it", "who": "cleo", "action": "page.edit", "thing": ["page:7", "notebook:42"], "is": "yes:g3" },
+    { "says": "and for nothing else", "who": "cleo", "action": "page.edit", "thing": ["page:8", "notebook:43"], "is": "no:missing" },
+    { "says": "a page that does not say where it lies", "who": "cleo", "action": "page.edit", "thing": ["page:7"], "is": "no:mistake" },
+    { "says": "an action on things, asked without one", "who": "ada", "action": "page.edit", "is": "no:mistake" },
+    { "says": "an action for the whole program, asked with a thing", "who": "ada", "action": "people.manage", "thing": ["notebook:42"], "is": "no:mistake" },
+
+    { "says": "until the last second", "who": "bob", "action": "page.edit", "thing": ["notebook:42"], "now": { "time": 1814313599 }, "is": "yes:g2" },
+    { "says": "and not one longer", "who": "bob", "action": "page.edit", "thing": ["notebook:42"], "now": { "time": 1814313600 }, "is": "no:missing" },
+
+    { "says": "a rule stops an administrator outside", "who": "ada", "action": "people.manage", "is": "needs:passkey:r1" },
+    { "says": "from home it is satisfied", "who": "ada", "action": "people.manage", "now": { "from": "192.168.1.4" }, "is": "yes:g1" },
+    { "says": "from the second of two networks as well", "who": "ada", "action": "people.manage", "now": { "from": "10.20.30.40" }, "is": "yes:g1" },
+    { "says": "outside with a passkey", "who": "ada", "action": "people.manage", "now": { "with": "passkey" }, "is": "yes:g1" },
+    { "says": "an address that is not known is not home", "who": "ada", "action": "people.manage", "now": { "from": null }, "is": "needs:passkey:r1" },
+    { "says": "a rule never gives anything", "who": "bob", "action": "people.manage", "now": { "from": "192.168.1.4" }, "is": "no:missing" },
+    { "says": "a missing role comes before a rule", "who": "bob", "action": "people.manage", "is": "no:missing" },
+    { "says": "a rule for one person and one action", "who": "dan", "action": "notebook.read", "thing": ["notebook:42"], "now": { "signed_in": 901 }, "is": "needs:again:r2" },
+
+    { "says": "proof: signed in long ago", "who": "ada", "action": "notebook.delete", "thing": ["notebook:42"], "now": { "signed_in": 901 }, "is": "needs:again" },
+    { "says": "proof: lately", "who": "ada", "action": "notebook.delete", "thing": ["notebook:42"], "is": "yes:g1" },
+    { "says": "proof: lately, but a password is not enough", "who": "ada", "action": "everything.export", "is": "needs:second_factor" },
+    { "says": "proof: a passkey is a second factor", "who": "ada", "action": "everything.export", "now": { "with": "passkey" }, "is": "yes:g1" },
+    { "says": "proof: with a passkey, but long ago", "who": "ada", "action": "everything.export", "now": { "with": "passkey", "signed_in": 901 }, "is": "needs:second_factor" },
+    { "says": "proof: when they signed in is not known", "who": "ada", "action": "notebook.delete", "thing": ["notebook:42"], "now": { "signed_in": null }, "is": "needs:again" },
+
+    { "says": "a key can do what its list and its owner have", "who": "ada", "key": ["page.edit"], "action": "page.edit", "thing": ["notebook:42"], "now": { "from": "192.168.1.4" }, "is": "yes:g1" },
+    { "says": "a rule for keys: this one works at home only, and nobody can sign in again for it", "who": "ada", "key": ["page.edit"], "action": "page.edit", "thing": ["notebook:42"], "is": "no:rule:r3" },
+    { "says": "a key without it in its list", "who": "ada", "key": ["notebook.read"], "action": "page.edit", "thing": ["notebook:42"], "is": "no:key" },
+    { "says": "a key can never do more than its owner", "who": "dan", "key": ["page.edit"], "action": "page.edit", "thing": ["notebook:42"], "is": "no:missing" },
+    { "says": "never by a key", "who": "ada", "key": "all", "action": "people.manage", "now": { "from": "192.168.1.4" }, "is": "no:person_only" },
+    { "says": "a key proves nothing, although its owner signed in a minute ago", "who": "ada", "key": "all", "action": "notebook.delete", "thing": ["notebook:42"], "now": { "from": "192.168.1.4" }, "is": "no:proof" },
+
+    { "says": "15 minutes without idp: managing stops", "who": "ada", "action": "people.manage", "now": { "from": "192.168.1.4", "heard": 901 }, "is": "no:away" },
+    { "says": "the rest goes on", "who": "ada", "action": "page.edit", "thing": ["notebook:42"], "now": { "heard": 901 }, "is": "yes:g1" },
+    { "says": "24 hours without idp: everything stops", "who": "ada", "action": "notebook.read", "thing": ["notebook:42"], "now": { "heard": 86401 }, "is": "no:away" }
+  ]
+}

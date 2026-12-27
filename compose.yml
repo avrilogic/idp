@@ -1,0 +1,26 @@
+# PostgreSQL for development and tests on localhost:5440. The database
+# "idp" is for development, "idp_test" for the tests. Mailpit catches
+# every mail: SMTP on localhost:1025, the mails on http://localhost:8025.
+services:
+  db:
+    image: postgres:19-alpine
+    environment:
+      # The administrator. idp itself signs in as "idp" (docker/initdb).
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5440:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U idp -d idp_test -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  mail:
+    image: axllent/mailpit:v1.35
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+volumes:
+  pgdata:

@@ -1,0 +1,135 @@
+syntax = "proto3";
+
+package idp.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// OutpostService is for administrators: idp in another role, beside a reverse
+// proxy, that signs people in to apps without a login of their own
+// (specs/005-outposts). Each host that one guards is a program; who may use it
+// is said with ProgramService.
+service OutpostService {
+  // ListOutposts lists them with their hosts, by name.
+  rpc ListOutposts(ListOutpostsRequest) returns (ListOutpostsResponse);
+  // AddOutpost returns the line that joins it. Nobody can read it again. To be
+  // confirmed.
+  rpc AddOutpost(AddOutpostRequest) returns (AddOutpostResponse);
+  // NewLine makes another line. Whoever uses it is the outpost from then on, and
+  // what it was before is out. To be confirmed.
+  rpc NewLine(NewLineRequest) returns (NewLineResponse);
+  // RemoveOutpost removes it with its hosts, and signs everybody out there.
+  rpc RemoveOutpost(RemoveOutpostRequest) returns (RemoveOutpostResponse);
+  // AddHost lets an outpost guard a host. Nobody may use it yet. To be
+  // confirmed.
+  rpc AddHost(AddHostRequest) returns (AddHostResponse);
+  // ChangeHost changes how a host is guarded. To be confirmed.
+  rpc ChangeHost(ChangeHostRequest) returns (ChangeHostResponse);
+  // RemoveHost removes the program that the host is, and signs everybody out
+  // there.
+  rpc RemoveHost(RemoveHostRequest) returns (RemoveHostResponse);
+}
+
+message Outpost {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp made_at = 3;
+  // Until when its line works. Missing: there is none that does.
+  google.protobuf.Timestamp line_ends_at = 4;
+  // Missing: it has not joined yet, and can guard nothing.
+  google.protobuf.Timestamp joined_at = 5;
+  // When it asked for its hosts last. It does so all the time.
+  google.protobuf.Timestamp asked_at = 6;
+  // Which idp it runs, as it says itself.
+  string software_version = 7;
+  repeated GuardedHost hosts = 8;
+  // Goes with every change of its hosts, which is refused if somebody else was
+  // faster.
+  int64 version = 9;
+}
+
+message GuardedHost {
+  // The program that it is.
+  string program_id = 1;
+  string name = 2;
+  // As browsers write it, with a port only if it is an unusual one.
+  string host = 3;
+  Guarding guarding = 4;
+}
+
+// How a host is guarded.
+message Guarding {
+  // Paths that are open to everybody: /health alone, or /api/* for everything
+  // below.
+  repeated string free_paths = 1;
+  // Names of headers that the app reads, one more for each beside X-Idp-User and
+  // so on. May be empty.
+  string user_header = 2;
+  string name_header = 3;
+  string email_header = 4;
+  string groups_header = 5;
+  // Closes after a quarter of an hour without idp, not after a day.
+  bool sensitive = 6;
+}
+
+message ListOutpostsRequest {}
+
+message ListOutpostsResponse {
+  repeated Outpost outposts = 1;
+  // idp has an internal address, where outposts join. Without one there are no
+  // lines.
+  bool possible = 2;
+}
+
+message AddOutpostRequest {
+  string name = 1;
+}
+
+message AddOutpostResponse {
+  // Shown once.
+  string line = 1;
+  string id = 2;
+}
+
+message NewLineRequest {
+  string id = 1;
+}
+
+message NewLineResponse {
+  // Shown once.
+  string line = 1;
+}
+
+message RemoveOutpostRequest {
+  string id = 1;
+}
+
+message RemoveOutpostResponse {}
+
+message AddHostRequest {
+  string outpost_id = 1;
+  string name = 2;
+  // The host of the app, or its address.
+  string host = 3;
+  Guarding guarding = 4;
+}
+
+message AddHostResponse {
+  string program_id = 1;
+}
+
+message ChangeHostRequest {
+  string outpost_id = 1;
+  // The one that was read.
+  int64 version = 2;
+  string program_id = 3;
+  Guarding guarding = 4;
+}
+
+message ChangeHostResponse {}
+
+message RemoveHostRequest {
+  string outpost_id = 1;
+  string program_id = 2;
+}
+
+message RemoveHostResponse {}

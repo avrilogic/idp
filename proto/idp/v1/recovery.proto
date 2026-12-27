@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package idp.v1;
+
+// RecoveryService is for people who cannot sign in. No call needs a session.
+service RecoveryService {
+  // AskLink sends a link to an address, if it belongs to an account that can
+  // be opened so. The answer is the same if not.
+  rpc AskLink(AskLinkRequest) returns (AskLinkResponse);
+  // LookAtLink tells what a link opens. It does not use it up.
+  rpc LookAtLink(LookAtLinkRequest) returns (LookAtLinkResponse);
+  // SetPasswordByLink sets a new password and ends every session. The link
+  // works once. `invalid_argument`: the code is wrong.
+  rpc SetPasswordByLink(SetPasswordByLinkRequest) returns (SetPasswordByLinkResponse);
+}
+
+message AskLinkRequest {
+  string email = 1;
+}
+
+message AskLinkResponse {}
+
+message LookAtLinkRequest {
+  string token = 1;
+}
+
+message LookAtLinkResponse {
+  string email = 1;
+  // The account is protected: a recovery code or one of the app is needed.
+  bool needs_code = 2;
+}
+
+message SetPasswordByLinkRequest {
+  string token = 1;
+  // Only if the account needs one.
+  string code = 2;
+  string password = 3;
+}
+
+message SetPasswordByLinkResponse {}

@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package idp.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// HealthService says whether idp does its work, for administrators.
+service HealthService {
+  rpc GetHealth(GetHealthRequest) returns (GetHealthResponse);
+}
+
+message GetHealthRequest {}
+
+message GetHealthResponse {
+  repeated HealthItem items = 1;
+  // Of the program, e.g. "sha-abc1234".
+  string version = 2;
+  // Empty if there is one instance. Else both, the one that writes first.
+  repeated Instance instances = 3;
+}
+
+// One of two instances (docu/instances.md).
+message Instance {
+  // 1 or 2.
+  int32 number = 1;
+  // People are answered here.
+  bool writes = 2;
+  // It follows the one that writes and could take over.
+  bool ready = 3;
+  // Empty if it does not answer.
+  string version = 4;
+  // Why it could not take over; for people.
+  string problem = 5;
+}
+
+enum HealthState {
+  HEALTH_STATE_UNSPECIFIED = 0;
+  HEALTH_STATE_GOOD = 1;
+  // Somebody should look at it.
+  HEALTH_STATE_LATE = 2;
+  // It is not set up.
+  HEALTH_STATE_OFF = 3;
+}
+
+// One thing that is watched. What `at` and `count` mean depends on it.
+message HealthItem {
+  // "backup": the last one, and how many there are.
+  // "journal": the oldest entry that is not in it yet, and how many are not.
+  // "disk": how full the one is that the backups lie on, in per cent.
+  // "mail": letters that wait.
+  // "keys": when the signing keys change next, and how many there are.
+  // "logouts": programs that have not heard yet of a sign-out.
+  // "events": programs that no longer ask for theirs, and the one that has
+  // been silent for the longest.
+  // "passwords": password checks that wait for their turn.
+  // "refused": sign-ins that failed in the last hour, up to 1000.
+  // Only with two instances:
+  // "copy": since when the writer has no copy, and 1 if it has one.
+  // "witness": when it answered last, if it does not now.
+  // "stranger": when somebody else wanted to be the other instance.
+  string name = 1;
+  HealthState state = 2;
+  google.protobuf.Timestamp at = 3;
+  int64 count = 4;
+}

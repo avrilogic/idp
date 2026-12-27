@@ -1,0 +1,515 @@
+/* Lines: a map like that of a tram. Every browser is a line, every program a
+   station. Signing in and opening an account are short rides. */
+[data-look='lines'] {
+	--head: 'Geist Variable', 'Inter Variable', sans-serif;
+	font-family: var(--head);
+}
+[data-look='lines'] .logo svg {
+	color: var(--primary);
+}
+.l-door {
+	position: relative;
+	overflow: hidden;
+	display: grid;
+	grid-template-rows: auto 1fr;
+	min-height: 100vh;
+}
+.l-net {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.l-net path {
+	fill: none;
+	stroke: color-mix(in oklab, var(--foreground) 9%, var(--background));
+	stroke-width: 9;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.l-net circle {
+	fill: var(--background);
+	stroke: color-mix(in oklab, var(--foreground) 9%, var(--background));
+	stroke-width: 5;
+}
+.l-bar {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 16px;
+	padding: 24px 32px;
+}
+.l-bar > * {
+	border-radius: 4px;
+	background: var(--background);
+	box-shadow: 0 0 0 8px var(--background);
+}
+.l-card {
+	position: relative;
+	display: grid;
+	gap: 17px;
+	min-width: 0;
+	padding: 30px;
+	border: 1px solid var(--border);
+	border-radius: 16px;
+	background: var(--card);
+	box-shadow: var(--lift);
+}
+.l-card .door-head h1 {
+	font-size: 32px;
+	letter-spacing: -0.028em;
+}
+.l-alone {
+	position: relative;
+	place-self: center;
+	width: 100%;
+	max-width: 460px;
+	padding: 0 16px 48px;
+}
+/* A ride: from the browser through the card to the program. */
+.l-ride {
+	position: relative;
+	align-self: center;
+	display: grid;
+	grid-template-columns: 1fr minmax(0, 420px) 1fr;
+	align-items: center;
+	padding-bottom: 48px;
+}
+.l-half {
+	position: relative;
+	height: 12px;
+}
+.l-half.from {
+	background: linear-gradient(90deg, transparent 38%, var(--primary) 38%);
+}
+.l-half.to {
+	margin-right: 38%;
+	background: repeating-linear-gradient(90deg, var(--primary) 0 14px, transparent 14px 28px);
+}
+.l-half::after {
+	content: '';
+	position: absolute;
+	left: 100%;
+	top: 50%;
+	width: 30px;
+	height: 30px;
+	border-radius: 50%;
+	border: 7px solid var(--primary);
+	background: var(--card);
+	transform: translate(-50%, -50%);
+}
+.l-half.from::after {
+	left: 38%;
+}
+.l-half > span {
+	position: absolute;
+	left: 100%;
+	bottom: 34px;
+	display: grid;
+	justify-items: center;
+	gap: 8px;
+	width: max-content;
+	max-width: 180px;
+	text-align: center;
+	font-size: 17px;
+	line-height: 1.3;
+	font-weight: 600;
+	transform: translateX(-50%);
+	overflow-wrap: anywhere;
+}
+.l-half.from > span {
+	left: 38%;
+	top: 34px;
+	bottom: auto;
+	gap: 2px;
+}
+.l-half small {
+	font-size: 14px;
+	font-weight: 400;
+	color: var(--muted-foreground);
+}
+/* A trip: the steps are stops, one below the other. */
+.l-trip {
+	position: relative;
+	place-self: center;
+	width: 100%;
+	max-width: 560px;
+	padding: 0 24px 40px;
+}
+.l-trip::before {
+	content: '';
+	position: absolute;
+	inset: -6px 0 18px;
+	border-radius: 30px;
+	background: var(--background);
+	box-shadow: 0 0 24px 18px var(--background);
+}
+.l-stop {
+	position: relative;
+	display: grid;
+	grid-template-columns: 30px minmax(0, 1fr);
+	gap: 20px;
+}
+.l-stop:not(:last-child)::before {
+	content: '';
+	position: absolute;
+	left: 10px;
+	width: 10px;
+	top: 15px;
+	bottom: -15px;
+	background: repeating-linear-gradient(var(--primary) 0 10px, transparent 10px 20px);
+}
+.l-stop.done::before {
+	background: var(--primary) !important;
+}
+.l-dot {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	border-radius: 50%;
+	border: 7px solid var(--primary);
+	background: var(--card);
+}
+.l-dot svg {
+	width: 18px;
+}
+.done .l-dot {
+	border: 0;
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+.next .l-dot {
+	width: 22px;
+	height: 22px;
+	margin: 4px;
+	border-width: 4px;
+}
+.l-stop > div {
+	min-width: 0;
+	padding: 3px 0 28px;
+	overflow-wrap: anywhere;
+}
+.l-stop.next > div {
+	color: var(--muted-foreground);
+}
+.l-stop.done > div {
+	font-weight: 550;
+}
+.l-stop small {
+	display: block;
+	font-size: 14px;
+	font-weight: 400;
+	color: var(--muted-foreground);
+}
+.l-stop .l-card {
+	margin: -20px 0 26px;
+}
+.l-stop.end > div {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 40px;
+	margin-top: -5px;
+	padding: 0;
+	font-size: 18px;
+	font-weight: 620;
+	color: var(--foreground);
+}
+
+.l-hero {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 20px;
+}
+.l-hero > div:not(.l-state) {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	min-width: 0;
+}
+.l-hero h1 {
+	font-size: 32px;
+	line-height: 1.15;
+	font-weight: 640;
+	letter-spacing: -0.028em;
+	overflow-wrap: anywhere;
+}
+.l-hero h1 + p {
+	margin-top: 4px;
+	font-size: 16px;
+	color: var(--muted-foreground);
+	overflow-wrap: anywhere;
+}
+.l-state {
+	display: grid;
+	grid-template-columns: 26px 1fr;
+	gap: 12px;
+	align-items: center;
+	padding: 12px 18px 12px 14px;
+	border-radius: 14px;
+	font-size: 14.5px;
+	line-height: 1.4;
+	background: color-mix(in oklab, var(--success) 13%, var(--card));
+}
+.l-state svg {
+	color: var(--success);
+}
+.l-state.todo {
+	background: color-mix(in oklab, var(--warning) 13%, var(--card));
+}
+.l-state.todo svg {
+	color: var(--warning);
+}
+.l-state b {
+	display: block;
+	font-size: 16px;
+	font-weight: 620;
+	color: var(--foreground);
+}
+[data-look='lines'] :is(.account, .two, .two > div) {
+	gap: 24px;
+}
+[data-look='lines'] .section {
+	padding: 18px 24px 22px;
+	border: 1px solid var(--border);
+	border-radius: 16px;
+	background: var(--card);
+}
+[data-look='lines'] .section h2 {
+	font-size: 18px;
+	letter-spacing: -0.012em;
+}
+
+[data-look='lines'] :is(.admin-page, .admin .two, .admin .two > div) {
+	gap: 24px;
+}
+[data-look='lines'] .page-title h1 {
+	letter-spacing: -0.028em;
+}
+[data-look='lines'] .cards > li {
+	border-radius: 16px;
+}
+/* A line comes in and stops. */
+[data-look='lines'] .cn-toast[data-sonner-toast][data-styled='true'] {
+	overflow: hidden;
+	padding-left: 30px;
+	background: linear-gradient(var(--tone), var(--tone)) 0 50% / 40px 9px no-repeat, var(--toast-ground);
+}
+[data-look='lines'] .cn-toast[data-sonner-toast][data-styled='true'] [data-icon] {
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	border: 5px solid var(--popover-foreground);
+	color: var(--popover-foreground);
+	background: var(--toast-ground);
+}
+[data-look='lines'] .cn-toast[data-sonner-toast][data-styled='true'] [data-icon] svg {
+	width: 14px;
+	height: 14px;
+}
+
+/* The parts are stops, one below the other. */
+@media (min-width: 961px) {
+	[data-look='lines'] .admin-nav {
+		gap: 0;
+		margin-left: 0;
+	}
+	[data-look='lines'] .admin-nav a {
+		position: relative;
+		gap: 16px;
+		padding-inline: 0 10px;
+		background: none;
+	}
+	[data-look='lines'] .admin-nav svg {
+		display: none;
+	}
+	[data-look='lines'] .admin-nav a::before {
+		content: '';
+		position: relative;
+		z-index: 1;
+		flex: none;
+		width: 14px;
+		height: 14px;
+		margin-inline: 5px;
+		border-radius: 50%;
+		border: 3.5px solid var(--primary);
+		background: var(--background);
+	}
+	[data-look='lines'] .admin-nav a:hover::before {
+		background: var(--primary);
+	}
+	[data-look='lines'] .admin-nav a[aria-current]::before {
+		width: 24px;
+		height: 24px;
+		margin-inline: 0;
+		border: 6px solid var(--foreground);
+		background: var(--background);
+	}
+	[data-look='lines'] .admin-nav a:not(:last-child)::after {
+		content: '';
+		position: absolute;
+		left: 8px;
+		top: 50%;
+		width: 8px;
+		height: 100%;
+		background: var(--primary);
+	}
+}
+.l-hero > .l-figures {
+	flex-basis: 100%;
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+}
+.l-figures li {
+	position: relative;
+}
+.l-figures li::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 46px;
+	height: 10px;
+	background: var(--primary);
+}
+.l-figures li:first-child::before {
+	border-radius: 5px 0 0 5px;
+}
+.l-figures li:last-child::before {
+	right: calc(100% - 38px);
+}
+.l-figures a {
+	position: relative;
+	display: grid;
+	justify-items: start;
+	gap: 6px;
+	padding-left: 12px;
+	font-weight: 550;
+}
+.l-figures b {
+	min-width: 26px;
+	font: 640 26px/1.2 var(--head);
+	letter-spacing: -0.02em;
+	text-align: center;
+}
+.l-figures i {
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	border: 6px solid var(--foreground);
+	background: var(--card);
+}
+.l-figures a:hover i {
+	background: var(--primary);
+}
+.l-figures a:hover span {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+@media (max-width: 1000px) {
+	.l-net {
+		display: none;
+	}
+	.l-ride {
+		align-self: start;
+		justify-self: center;
+		align-items: stretch;
+		grid-template-columns: 30px minmax(0, 440px);
+		grid-template-rows: 54px auto 78px;
+		padding: 0 16px 20px;
+	}
+	.l-half {
+		width: 10px;
+		height: auto;
+		margin-left: 10px;
+	}
+	.l-half.from {
+		grid-area: 1 / 1 / span 2;
+		background: var(--primary);
+	}
+	.l-half.to {
+		grid-area: 3 / 1;
+		height: 50px;
+		margin-right: 0;
+		background: repeating-linear-gradient(var(--primary) 0 10px, transparent 10px 20px);
+	}
+	.l-half.from::after {
+		left: 50%;
+		top: 15px;
+	}
+	.l-half.to::after {
+		left: 50%;
+		top: 100%;
+	}
+	.l-half > span,
+	.l-half.from > span {
+		left: 34px;
+		top: 3px;
+		bottom: auto;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		max-width: 260px;
+		text-align: left;
+		font-size: 16px;
+		transform: none;
+	}
+	.l-half.to > span {
+		top: 30px;
+	}
+	.l-ride .l-card {
+		grid-area: 2 / 2;
+		margin-left: 14px;
+	}
+}
+@media (max-width: 760px) {
+	.l-bar {
+		padding: 14px 16px;
+	}
+	.l-card {
+		gap: 14px;
+		padding: 20px 18px;
+	}
+	.l-card .door-head h1,
+	.l-hero h1 {
+		font-size: 27px;
+	}
+	.l-alone,
+	.l-trip {
+		align-self: start;
+		padding: 4px 16px 20px;
+	}
+	.l-stop {
+		gap: 14px;
+	}
+	.l-stop .l-card {
+		margin: -8px 0 22px;
+	}
+	.l-state {
+		width: 100%;
+	}
+	[data-look='lines'] .account {
+		gap: 16px;
+		margin-inline: -4px;
+	}
+	[data-look='lines'] :is(.two, .two > div) {
+		gap: 16px;
+	}
+	[data-look='lines'] .section {
+		padding: 14px 16px 18px;
+	}
+	[data-look='lines'] :is(.admin-page, .admin .two, .admin .two > div) {
+		gap: 16px;
+	}
+	[data-look='lines'] .admin-page {
+		margin-inline: -4px;
+	}
+}

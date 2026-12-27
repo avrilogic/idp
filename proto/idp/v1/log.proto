@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+package idp.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// LogService shows what happened.
+service LogService {
+  // ListEntries is for administrators, with the same rules as PeopleService.
+  rpc ListEntries(ListEntriesRequest) returns (ListEntriesResponse);
+  // ListOwnEntries returns what the signed-in person did and what was done to
+  // their account.
+  rpc ListOwnEntries(ListOwnEntriesRequest) returns (ListOwnEntriesResponse);
+}
+
+message Entry {
+  int64 number = 1;
+  google.protobuf.Timestamp at = 2;
+  oneof by {
+    // The id of an account.
+    string person = 3;
+    // On the machine itself.
+    bool command = 4;
+    // Somebody who was not signed in.
+    bool stranger = 5;
+    // idp itself, when something was due.
+    bool clockwork = 6;
+  }
+  // The name of that account now; empty if it is gone.
+  string by_name = 7;
+  // The network address. Empty for what somebody else did to one's account.
+  string address = 8;
+  // E.g. "account.suspend".
+  string action = 9;
+  // What it was done to, as "kind:id"; may be empty.
+  string object = 10;
+  // The name of the object now, if it is an account.
+  string object_name = 11;
+  // The old and the new value of a setting. Secrets, names and addresses of
+  // people never appear.
+  string before = 12;
+  string after = 13;
+  // The name now of the program it was about, if it was about one.
+  string program_name = 14;
+}
+
+message ListEntriesRequest {
+  // Only what this account did or what was done to it; empty for all.
+  string account_id = 1;
+  // Only actions that begin so, e.g. "session."; empty for all.
+  string action = 2;
+  // Only entries before this number; 0 for the newest.
+  int64 before = 3;
+}
+
+message ListEntriesResponse {
+  // The newest first, at most 100.
+  repeated Entry entries = 1;
+  bool more = 2;
+}
+
+message ListOwnEntriesRequest {
+  int64 before = 1;
+}
+
+message ListOwnEntriesResponse {
+  repeated Entry entries = 1;
+  bool more = 2;
+}
