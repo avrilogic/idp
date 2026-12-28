@@ -84,11 +84,11 @@ impl Interceptor for Guard {
             .accounts
             .cookie(head.headers(), SESSION)
             .unwrap_or_default();
-        let me = self
-            .accounts
-            .service
-            .authenticate(tenant, token, &client)
-            .await;
+        let service = &self.accounts.service;
+        let me = match access::BY_ITSELF.contains(&head.path()) {
+            true => service.recognise(tenant, token).await,
+            false => service.authenticate(tenant, token, &client).await,
+        };
         let me = me.map_err(to_connect)?;
         if matches!(access, Access::Admin | Access::Weighed) {
             let admin = self

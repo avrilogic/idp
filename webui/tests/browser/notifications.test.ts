@@ -1,0 +1,108 @@
+// The bell, the page with everything, and what comes on which way
+// (specs/015-notifications), in every look.
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, expect, inject, it } from 'vitest';
+import { looks } from '../../src/lib/look/looks.js';
+import { fieldNotes, inDays, reading } from '../api/agent.js';
+import { fromMail, idp, newAccount, signedIn } from '../api/client.js';
+import { Chrome } from './chrome.js';
+import { looker } from './looker.js';
+
+const site = inject('otherUrl');
+let b: Chrome;
+const { size, whole, wear, check } = looker(() => b);
+beforeAll(async () => {
+	b = await Chrome.start();
+});
+afterAll(() => b?.close());
+
+it('shows what is new, and lets people choose how it comes', async () => {
+	const mark = randomUUID().slice(0, 4);
+	const [notes, ada] = await Promise.all([fieldNotes(site), newAccount({ name: 'Ada Example', email: `ada.${mark}@example.test` }, site)]);
+	await notes.lets(ada.email);
+	const there = await signedIn(ada, site);
+	const second = `ada.${mark}@mail.example.test`;
+	const { codeId } = await there.address.askAddress({ email: second });
+	await there.address.confirmAddress({ codeId, code: await fromMail(second) });
+	const limits = [reading(notes.id)];
+	const { key } = await there.agent.makeKey({ name: 'Homework helper', agent: true, until: inDays(90), limits });
+	for (const name of ['Backup script', 'Weather station']) await there.agent.makeKey({ name, agent: false, limits });
+	const wish = { program: notes.id, action: 'page.edit', why: 'to correct three typos' };
+	const asked = await fetch(`${site}/agents/wish`, { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: JSON.stringify(wish) });
+	expect(asked.status).toBe(202);
+	await idp('account give-admin', { email: ada.email }, site);
+
+	await size(1280);
+	await b.open(`${site}/account`);
+	await b.fill('E-mail', ada.email);
+	await b.fill('Password', ada.password);
+	await b.click('Sign in');
+	await b.sees('Where you are signed in');
+	const wrong: string[] = [];
+	const count = () => b.run<string>(`document.querySelector('header .bell-count')?.textContent ?? ''`);
+	// The address, three keys, the right to administer, this browser, and the wish.
+	await b.until('the number at the bell', async () => (await count()) === '7');
+	for (const { id } of looks) {
+		// So high that nothing of the panel is out of sight.
+		await size(1280, 2000);
+		await wear(id, `${site}/account`, 'Where you are signed in');
+		await b.click('Notifications, 7 new');
+		await b.sees('Homework helper asks you for something');
+		await b.sees('3 times');
+		// It comes in growing.
+		await b.run(`Promise.all(document.querySelector('[data-slot=popover-content]').getAnimations().map((a) => a.finished)).then(() => null)`);
+		wrong.push(...(await check(`${id}, bell`, '[data-slot=popover-content]')));
+		await b.picture(`notifications-bell-${id}`);
+		for (const [name, until] of [
+			['notifications', 'Kept for 90 days'],
+			['account/notifications', 'Always by mail, at once']
+		] as const) {
+			await wear(id, `${site}/${name}`, until);
+			for (const width of [1280, 360]) {
+				await size(width);
+				wrong.push(...(await check(`${id}, ${name}, ${width}`)));
+				await whole(`${name.replace('/', '-')}-${id}-${width}`, width);
+			}
+		}
+	}
+	await wear('pass', `${site}/notifications`, 'Kept for 90 days', 'dark');
+	await whole('notifications-dark', 1280);
+	await wear('pass', `${site}/account/notifications`, 'Always by mail', 'light');
+	expect(wrong).toEqual([]);
+
+	// One kind to another address, less by mail, and mails to the second one.
+	await size(1280);
+	await b.click('Keys and apps, to which address');
+	await b.choose(second);
+	const ways = async () => (await there.notification.getWays({})).ways;
+	const { addresses } = await there.address.listAddresses({});
+	const other = addresses.find((a) => a.email === second)!.id;
+	await b.until('the address of the keys', async () => (await ways())[0]!.addressId === other);
+	await b.click('Answers to your reports, by mail');
+	await b.choose('Never');
+	await b.until('no mails with answers', async () => (await ways())[2]!.mail === 3);
+	await b.click('Where mails go');
+	await b.choose(second);
+	await b.sees('Mails go there from now on');
+	expect((await there.address.listAddresses({})).addresses.find((a) => a.mails)!.email).toBe(second);
+
+	// Seen, one by one and all at once. The wish waits for its answer.
+	await b.open(`${site}/account`);
+	await b.click('Notifications, 8 new');
+	await b.click('That was me');
+	await b.until('one less', async () => (await count()) === '7');
+	await b.click('Mark all as read');
+	await b.until('the wish alone', async () => (await count()) === '1');
+	await b.click('Say no');
+	await b.until('nothing new', async () => (await count()) === '');
+	await b.open(`${site}/account`);
+	await b.sees('Where you are signed in');
+	await b.click('Notifications');
+	await b.sees('Nothing new');
+	await b.picture('notifications-nothing');
+	await b.click('Show what you have read');
+	await b.at('/notifications');
+	await b.click('Show all 3: A key was made for your account');
+	await b.sees('Weather station');
+	expect(b.complaints).toEqual([]);
+}, 120_000);

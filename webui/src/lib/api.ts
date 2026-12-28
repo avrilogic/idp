@@ -10,6 +10,7 @@ import { JoinService } from './gen/idp/v1/join_pb.js';
 import { LogService } from './gen/idp/v1/log_pb.js';
 import { MeService } from './gen/idp/v1/me_pb.js';
 import { MoveService } from './gen/idp/v1/move_pb.js';
+import { NotificationService } from './gen/idp/v1/notification_pb.js';
 import { OutpostService } from './gen/idp/v1/outpost_pb.js';
 import { PairingService } from './gen/idp/v1/pairing_pb.js';
 import { PeopleService } from './gen/idp/v1/people_pb.js';
@@ -29,7 +30,9 @@ const signInAgain: Interceptor = (next) => async (req) => {
 	} catch (err) {
 		// These say it of a password.
 		const signingIn = req.service === SignInService || req.service === MoveService;
-		if (ConnectError.from(err).code === Code.Unauthenticated && !signingIn && location.pathname !== '/signin') {
+		// The page asks this by itself, maybe while somebody fills in a form.
+		const byItself = req.method === NotificationService.method.lookAtBell;
+		if (ConnectError.from(err).code === Code.Unauthenticated && !signingIn && !byItself && location.pathname !== '/signin') {
 			await goto('/signin?next=' + encodeURIComponent(location.pathname + location.search));
 		}
 		throw err;
@@ -61,6 +64,7 @@ export const upstream = createClient(UpstreamService, transport);
 export const visit = createClient(VisitService, transport);
 export const agent = createClient(AgentService, transport);
 export const report = createClient(ReportService, transport);
+export const notification = createClient(NotificationService, transport);
 
 /** The message of a failed call, for a toast or an alert. */
 export function errorText(err: unknown): string {

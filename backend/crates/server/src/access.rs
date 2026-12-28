@@ -16,6 +16,10 @@ pub enum Access {
     Weighed,
 }
 
+/// What an open page asks by itself, again and again. It is no use of the
+/// session, which would otherwise go on as long as a window is open.
+pub const BY_ITSELF: &[&str] = &["/idp.v1.NotificationService/LookAtBell"];
+
 const PUBLIC: &[&str] = &[
     "/idp.v1.SignInService/BeginAttempt",
     "/idp.v1.SignInService/TryPassword",
@@ -218,6 +222,9 @@ mod tests {
         let once: BTreeSet<String> = listed.iter().map(|s| (*s).to_owned()).collect();
         assert_eq!(once.len(), listed.len(), "one place each");
         assert_eq!(contract, once);
+        for path in BY_ITSELF {
+            assert!(SIGNED_IN.contains(path), "{path}: it only looks");
+        }
         assert_eq!(of("/idp.v1.MeService/Nothing"), None);
     }
 

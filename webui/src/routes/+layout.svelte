@@ -10,6 +10,7 @@
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
 	import ThemePicker from '#lib/components/ThemePicker.svelte';
+	import Bell from '#lib/notifications/Bell.svelte';
 	import Logo from '#lib/look/Logo.svelte';
 	import ConfirmDialog from '#lib/account/ConfirmDialog.svelte';
 	import ReportDialog from '#lib/report/ReportDialog.svelte';
@@ -23,7 +24,7 @@
 	// session and without the app's frame.
 	const outside = ['/signin', '/signout', '/denied', '/problem', '/join', '/move', '/recover', '/emergency', '/connect', '/upstream/callback'];
 	const framed = $derived(!outside.includes(page.url.pathname));
-	const wide = $derived(/^\/(account|admin)(\/|$)/.test(page.url.pathname));
+	const wide = $derived(/^\/(account|admin|notifications)(\/|$)/.test(page.url.pathname));
 	const width = $derived(wide ? 'wide' : 'mx-auto max-w-5xl px-4');
 	let failed = $state('');
 	let reporting = $state(false);
@@ -70,6 +71,7 @@
 			<a href="/"><Logo /></a>
 			<div class="ml-auto flex items-center gap-1">
 				<ThemePicker />
+				<Bell />
 				<DropdownMenu.Root>
 					<DropdownMenu.Trigger class={buttonVariants({ variant: 'ghost', size: 'sm' })} aria-label="Account">
 						<CircleUser class="sm:hidden" />

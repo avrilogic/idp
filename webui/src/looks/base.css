@@ -1526,6 +1526,249 @@
 	outline: 2px solid var(--ring);
 	outline-offset: 2px;
 }
+/* Notifications: the bell, its panel, the page with everything. */
+.bell-count {
+	position: absolute;
+	top: 0;
+	right: -2px;
+	min-width: 18px;
+	padding-inline: 4px;
+	border-radius: 9px;
+	font-size: 11px;
+	line-height: 18px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+	color: var(--primary-foreground);
+	background: var(--primary);
+}
+.news li {
+	grid-template-columns: 40px minmax(0, 1fr) auto;
+	padding-block: 13px;
+}
+.news .row-icon {
+	width: 40px;
+	height: 40px;
+}
+.news .row-icon svg {
+	width: 20px;
+	height: 20px;
+}
+.news p {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 3px 8px;
+	font-size: 15px;
+	font-weight: 500;
+}
+.news .new p {
+	font-weight: 640;
+}
+.news p a {
+	display: flex;
+	align-items: center;
+	min-height: 24px;
+}
+.news p a:hover {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.news .chip {
+	min-height: 25px;
+	font-weight: 560;
+	cursor: pointer;
+}
+.news small {
+	line-height: 1.45;
+}
+.news small + small {
+	margin-top: 2px;
+}
+.news-acts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 10px;
+}
+.news-acts [data-slot='button'] {
+	height: auto;
+	min-height: 36px;
+	padding-inline: 14px;
+	font-weight: 600;
+}
+/* Small to look at, large enough to hit. */
+.news-dot {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	margin: -9px -14px 0 -10px;
+	border-radius: 12px;
+	cursor: pointer;
+}
+.news-dot::before {
+	content: '';
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--primary);
+}
+.news-dot:hover {
+	background: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+.news-all {
+	display: grid;
+	place-items: center;
+	min-height: 48px;
+	border-top: 1px solid var(--border);
+	border-radius: 0 0 16px 16px;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--tint-ink);
+}
+.news-all:hover {
+	background: color-mix(in oklab, var(--foreground) 4%, transparent);
+}
+:is(.news a, .news-dot, .news .chip, .news-all):focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+.nothing {
+	display: grid;
+	justify-items: center;
+	gap: 8px;
+	padding: 20px 44px 36px;
+	text-align: center;
+}
+.nothing .logo {
+	width: 64px;
+	overflow: hidden;
+	opacity: 0.6;
+}
+.nothing h3 {
+	font-family: var(--head);
+	font-size: 18px;
+	font-weight: 640;
+}
+.nothing p {
+	max-width: 42ch;
+	font-size: 14.5px;
+	line-height: 1.5;
+	color: var(--muted-foreground);
+}
+.account:is(.news-page, .ways-page) {
+	width: 100%;
+	max-width: 760px;
+	margin-inline: auto;
+	gap: 22px;
+}
+.account.ways-page {
+	gap: 32px;
+}
+:is(.page-acts, .news-head) [data-slot='button'].act {
+	color: var(--tint-ink);
+}
+.news-page .page-acts {
+	flex-wrap: wrap;
+	gap: 0 22px;
+}
+/* Their words line up with the edge, and nothing sticks out. */
+.news-page .page-acts [data-slot='button'].act {
+	padding-inline: 0;
+	background: none;
+}
+.news-page .page-acts [data-slot='button'].act:hover {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+/* What comes, and how. */
+.ways-presets {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 10px;
+}
+.ways-preset {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 10px;
+	padding: 14px;
+	border: 1px solid var(--border);
+	border-radius: 14px;
+	background: var(--card);
+	cursor: pointer;
+}
+.ways-preset [data-slot='radio-group-item'] {
+	margin-top: 3px;
+}
+.ways-preset:hover {
+	border-color: color-mix(in oklab, var(--primary) 55%, var(--border));
+}
+.ways-preset:has([data-state='checked']) {
+	border-color: var(--primary);
+	background: var(--tint);
+}
+.ways-preset b {
+	display: block;
+	font-size: 15px;
+	font-weight: 600;
+}
+:is(.ways, .ways-preset) small {
+	display: block;
+	margin-top: 2px;
+	font-size: 13.5px;
+	line-height: 1.45;
+	color: var(--muted-foreground);
+}
+.ways-preset:has([data-state='checked']) small {
+	color: color-mix(in oklab, var(--foreground) 74%, var(--card));
+}
+.ways-head,
+.ways li {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) 56px 232px;
+	gap: 14px;
+	align-items: center;
+}
+.ways-head {
+	grid-template-columns: minmax(0, 1fr) 56px 232px;
+	padding-bottom: 6px;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--muted-foreground);
+}
+.ways li {
+	padding-block: 13px;
+	border-top: 1px solid var(--border);
+}
+.ways b {
+	font-weight: 560;
+}
+.ways-switch > span {
+	display: none;
+}
+.ways-mail {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 6px;
+}
+.ways-always {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+	gap: 9px 26px;
+	font-size: 14.5px;
+	line-height: 1.45;
+}
+.ways-always li {
+	display: grid;
+	grid-template-columns: 18px minmax(0, 1fr);
+	gap: 10px;
+}
+.ways-always svg {
+	width: 18px;
+	margin-top: -1px;
+	color: var(--success);
+}
 /* What has just been done, or was refused. Sonner sets `--lift` for itself. */
 .toaster {
 	--width: 384px !important;
@@ -1602,6 +1845,31 @@
 }
 
 @media (max-width: 760px) {
+	.ways-presets {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.ways-head {
+		display: none;
+	}
+	.ways li {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+	.ways li > :nth-child(n + 3) {
+		grid-column: 2;
+	}
+	.ways-switch {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		font-size: 14px;
+	}
+	.ways-switch > span {
+		display: inline;
+	}
+	.ways li:first-child {
+		border-top: 0;
+		padding-top: 4px;
+	}
 	.door-head h1 {
 		font-size: 28px;
 	}

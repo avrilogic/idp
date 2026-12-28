@@ -1,6 +1,7 @@
 import type { Component } from 'svelte';
 import AppWindow from '@lucide/svelte/icons/app-window';
 import AtSign from '@lucide/svelte/icons/at-sign';
+import Bell from '@lucide/svelte/icons/bell';
 import Bot from '@lucide/svelte/icons/bot';
 import KeyRound from '@lucide/svelte/icons/key-round';
 import LifeBuoy from '@lucide/svelte/icons/life-buoy';
@@ -35,6 +36,7 @@ const kinds: Record<string, Component> = {
 	key: KeyRound,
 	manifest: ListChecks,
 	network: Network,
+	notifications: Bell,
 	outpost: DoorClosedLocked,
 	own_role: ListChecks,
 	pairing: Plug,

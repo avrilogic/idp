@@ -354,7 +354,8 @@ pub fn write(news: &News) -> Sheet {
                 "The key \"{name}\" works in your place from now on, in the programs and with the limits that were \
                  chosen for it."
             ),
-        ),
+        )
+        .brief(format!("\"{name}\" works in your place from now on.")),
         News::KeyWidened(name) => key(
             "A key may do more now",
             format!("The key \"{name}\", which works in your place, may do more than before, or for longer."),
@@ -365,14 +366,16 @@ pub fn write(news: &News) -> Sheet {
                 "The key \"{name}\", which works in your place, has a new secret. Whoever has the one before can use \
                  it for another day at most."
             ),
-        ),
+        )
+        .brief(format!("\"{name}\". The one before works for another day at most.")),
         News::AppConnected(name, host) => key(
             "An app was connected with your account",
             format!(
                 "The app from {host} works in your place from now on, in one program and with the limit that was \
                  chosen for it. Under Account it is called \"{name}\"."
             ),
-        ),
+        )
+        .brief(format!("\"{name}\", from {host}, works in your place from now on.")),
         // Whoever has the copy of a secret is somebody else, so nobody can
         // switch this off.
         News::AppCutOff(name) => account(

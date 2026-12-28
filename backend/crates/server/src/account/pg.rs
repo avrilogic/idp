@@ -2484,6 +2484,35 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_open_window_keeps_nobody_signed_in() {
+        testdb::with(async |db| {
+            let w = World::fast(db).await;
+            let t = testdb::tenant(&w.db, "house").await;
+            w.person(t, EMAIL).await;
+            let here = from("here");
+            let token = w.sign_in(t, PASSWORD, &here).await.unwrap();
+            let recent = "SELECT count(*) FROM sessions WHERE used_at > now() - interval '1 day'";
+            w.run(
+                t,
+                "UPDATE sessions SET used_at = now() - interval '13 days'",
+            )
+            .await;
+            w.service.recognise(t, &token).await.unwrap();
+            assert_eq!(w.number(t, recent).await, 0, "the page asked by itself");
+            w.service.authenticate(t, &token, &here).await.unwrap();
+            assert_eq!(w.number(t, recent).await, 1, "somebody is there");
+            w.run(
+                t,
+                "UPDATE sessions SET used_at = now() - interval '15 days'",
+            )
+            .await;
+            let late = w.service.recognise(t, &token).await;
+            assert_eq!(kind(late), Some(Kind::Unauthenticated));
+        })
+        .await;
+    }
+
+    #[tokio::test]
     async fn no_method_reaches_into_another_tenant() {
         testdb::with(async |db| {
             let w = World::fast(db).await;

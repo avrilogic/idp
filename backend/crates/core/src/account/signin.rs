@@ -561,23 +561,30 @@ impl Service {
         Ok(right)
     }
 
-    /// Returns who a session token belongs to.
+    /// Returns who a session token belongs to, and notes that it was used.
     pub async fn authenticate(
         &self,
         t: TenantId,
         token: &str,
         client: &Client,
     ) -> Result<SignedIn> {
-        let found = self.store.by_token(t, &self.secrets.hash(token)).await?;
-        let (mut session, account) = found.ok_or_else(sign_in_first)?;
-        let now = (self.now)();
-        if !session.alive(now) || account.check_open().is_err() {
-            return Err(sign_in_first());
-        }
+        let mut me = self.recognise(t, token).await?;
+        let (session, now) = (&mut me.session, (self.now)());
         if session.stale(now) {
             session.used_at = now;
             session.address.clone_from(&client.address);
-            self.store.used(&session).await?;
+            self.store.used(session).await?;
+        }
+        Ok(me)
+    }
+
+    /// The same for what a page asks by itself. A window that stands open is
+    /// nobody who is there, and the session ends as if it were closed.
+    pub async fn recognise(&self, t: TenantId, token: &str) -> Result<SignedIn> {
+        let found = self.store.by_token(t, &self.secrets.hash(token)).await?;
+        let (session, account) = found.ok_or_else(sign_in_first)?;
+        if !session.alive((self.now)()) || account.check_open().is_err() {
+            return Err(sign_in_first());
         }
         Ok(SignedIn { account, session })
     }

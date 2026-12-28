@@ -1,6 +1,7 @@
 <script lang="ts">
 	// What people say about themselves: a photo, their name and their addresses.
 	// A new address counts after its code was typed in.
+	import Bell from '@lucide/svelte/icons/bell';
 	import Camera from '@lucide/svelte/icons/camera';
 	import Mail from '@lucide/svelte/icons/mail';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -31,6 +32,8 @@
 	let { overview }: { overview: Overview } = $props();
 
 	let addresses = $state<Address[]>([]);
+	/** Where mails go, if there is a choice. */
+	const mailed = $derived(addresses.length > 1 ? addresses.find((a) => a.mails)?.email : '');
 	let busy = $state(false);
 	let adding = $state(false);
 	let sent = $state<{ codeId: string; email: string } | null>(null);
@@ -138,7 +141,9 @@
 					? `Removed. Until ${when(a.recoveryUntil)} it can still open the way back`
 					: a.primary
 						? 'Programs know you by this one'
-						: 'You can sign in with it, too'}
+						: a.mails
+							? 'You can sign in with it, too, and mails go there'
+							: 'You can sign in with it, too'}
 			>
 				{#snippet mark()}{#if a.primary}<Badge variant="secondary">Primary</Badge>{/if}{/snippet}
 				{#snippet acts()}
@@ -155,6 +160,9 @@
 				{/snippet}
 			</Row>
 		{/each}
+		<Row icon={Bell} title="What you are told" text="In idp and by mail{mailed ? `. Mails go to ${mailed}` : ''}">
+			{#snippet acts()}<Button variant="ghost" size="sm" class="act" href="/account/notifications" aria-label="Change what you are told">Change</Button>{/snippet}
+		</Row>
 	</ul>
 	<input bind:this={file} type="file" accept="image/*" class="hidden" tabindex="-1" aria-hidden="true" onchange={chosen} {...noFill()} />
 </Section>
