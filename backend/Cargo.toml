@@ -15,9 +15,9 @@ publish = false
 idp-api = { path = "crates/api" }
 idp-core = { path = "crates/core" }
 # May they? The same code answers in the programs.
-idp-rights = { version = "0.6", registry = "gitea" }
+idp-rights = { version = "1.2", registry = "gitea" }
 # An outpost signs people in like any other program.
-idp-kit = { version = "0.6", registry = "gitea" }
+idp-kit = { version = "1.2", registry = "gitea" }
 
 # The contract: Connect on axum; buffa is its protobuf runtime.
 connectrpc = { version = "0.10", features = ["axum", "server", "server-tls"] }

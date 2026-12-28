@@ -14,9 +14,10 @@ const { at } = names(some);
 let bob = '';
 let groups: Record<string, string> = {};
 let rule = '';
+let digest = '';
 
 beforeAll(async () => {
-	({ bob, groups, rule } = await furnish(site, some));
+	({ bob, groups, rule, digest } = await furnish(site, some));
 }, 60_000);
 
 /** A browser of its own for each look, all at the same time. */
@@ -41,9 +42,12 @@ it.concurrent.each(looks)('$name: every page is legible, wide and narrow', async
 		['program', `/programs/katalab-${some}`, 'Enter this in the program'],
 		['roles', `/programs/field-notes-${some}`, 'What the roles contain'],
 		['give', `/programs/field-notes-${some}/give?to=group:${groups['Reading circle']}&role=admin`, 'Somebody gets more to manage'],
+		['give-program', `/programs/field-notes-${some}/give?to=program:${digest}&role=editor`, 'Digest can now'],
+		['itself', `/programs/${digest}`, 'What it may do elsewhere'],
 		['role', `/programs/field-notes-${some}/role`, 'Save the role'],
 		['manifest', `/programs/field-notes-${some}/manifest`, 'can now'],
 		['why', `/why?person=${bob}&program=field-notes-${some}&action=page.edit&key=true`, 'A role contains it'],
+		['why-program', `/why?asking=${digest}&program=field-notes-${some}&action=people.manage`, 'A program can never do this.'],
 		['rules', '/rules', 'Exports stay in the house'],
 		['rule', `/rules/rule?rule=${rule}`, 'Nobody can do more or less by this.'],
 		['group', `/groups/${groups['Family']}`, 'What it gives'],
@@ -163,6 +167,46 @@ it('gives a role and takes it, says why not, and accepts more', async () => {
 	await b.sees('Administrator, given to them');
 	await b.click(`Family ${some}`, true);
 	await b.sees('Bob Muster can do this for a shorter time');
+	expect(b.complaints).toEqual([]);
+}, 60_000);
+
+it('gives a role to a program, and says what that opens (specs/016)', async () => {
+	const b = await admin('Nora Voorbeeld');
+	const { size } = looker(() => b);
+	await size(1280);
+	const notes = `/admin/programs/field-notes-${some}`;
+	await b.open(site + notes);
+	await b.sees('last used: Today');
+	await b.click('Take “Reader” from Digest');
+	await b.sees('Digest can no longer');
+	await b.click('Take away');
+	await b.sees('Digest no longer has “Reader”');
+
+	await b.open(`${site}/admin/why?asking=${digest}&program=field-notes-${some}&action=notebook.read`);
+	await b.sees('Digest may not use Field Notes');
+	await b.sees('Until lately it had Reader, given to it');
+	await b.click('Give “Reader”');
+	await b.at(`${notes}/give`);
+	await b.sees('may see there what it reads here');
+	await b.click('Choose somebody else than Digest');
+	await b.fill('Who', 'car');
+	await b.sees('Connects with a password.');
+	await b.fill('Who', 'dig');
+	await b.until('the program', () => b.run<boolean>(`{ const e = [...document.querySelectorAll('[aria-label="To choose from"] button:not(:disabled)')].find((e) => e.textContent.includes('Digest')); e?.click(); !!e }`));
+	await b.sees('Digest can now');
+	await b.picture('programs-1-give');
+	await b.click('Give the role');
+	await b.at(notes);
+	await b.sees('for itself · by Nora Voorbeeld');
+	await b.sees('not used yet');
+	await b.picture('programs-2-roles');
+
+	// Whoever connects it anew hands all this on (US3.2).
+	await b.open(`${site}/admin/programs/${digest}`);
+	await b.sees('What it may do elsewhere');
+	await b.click('Connect anew');
+	await b.sees('Digest is Reader in Field Notes.');
+	await b.picture('programs-3-anew');
 	expect(b.complaints).toEqual([]);
 }, 60_000);
 

@@ -7,7 +7,9 @@
 	import Ask, { type Question } from '#lib/components/Ask.svelte';
 	import KeysOf from '#lib/admin/KeysOf.svelte';
 	import { Loaded } from '#lib/admin/loaded.svelte.js';
+	import MayDo from '#lib/admin/MayDo.svelte';
 	import Page from '#lib/admin/Page.svelte';
+	import { elsewhere } from '#lib/admin/effect.js';
 	import { fromHolder, read } from '#lib/admin/holder.js';
 	import { groupNames, namesOf } from '#lib/admin/names.js';
 	import ProgramRules from '#lib/admin/ProgramRules.svelte';
@@ -26,13 +28,15 @@
 
 	const id = page.params.id!;
 	const loaded = new Loaded(async () => {
-		const [answer, { groups }, { programs }, all, { outposts }, { keys }] = await Promise.all([
+		const [answer, { groups }, { programs }, all, { outposts }, { keys }, { programs: every }, { programs: may }] = await Promise.all([
 			program.getProgram({ id }),
 			people.listGroups({}),
 			rights.listRights({ programId: id }),
 			rights.listRules({}),
 			outpost.listOutposts({}),
-			agent.listKeysOf({ of: { case: 'programId', value: id } })
+			agent.listKeysOf({ of: { case: 'programId', value: id } }),
+			program.listPrograms({}),
+			rights.getHolderRights({ who: { case: 'programId', value: id } })
 		]);
 		const its = programs[0]!;
 		const guard = outposts.find((o) => o.hosts.some((h) => h.programId === id));
@@ -49,7 +53,8 @@
 		const names = await namesOf([...about, ...ruled], persons);
 		const actions = new Map(its.actions.map((a) => [`${id} ${a.name}`, a.title]));
 		const counts = { connected: Number(answer.connected), keptThere: answer.keptThere === undefined ? undefined : Number(answer.keptThere) };
-		return { ...p, ...counts, guard, access: p.access!, groups, people: persons, rights: its, keys, names, rules, about: { ...namesIn(all), groups: groupNames(groups), people: names, actions } };
+		const others = new Map(every.map((p) => [p.id, { name: p.settings?.name ?? p.id, icon: p.settings?.icon ?? '' }]));
+		return { ...p, ...counts, may, others, guard, access: p.access!, groups, people: persons, rights: its, keys, names, rules, rulesOfAll: all.rules.map((r) => [r.rule!.id, r.rule!.name] as const), about: { ...namesIn(all), groups: groupNames(groups), people: names, actions } };
 	});
 	const about = () => ({ id, version: loaded.value!.version });
 	const name = () => loaded.value!.settings!.name;
@@ -85,7 +90,7 @@
 	const remove = () =>
 		(question = {
 			title: `Remove ${name()}?`,
-			text: 'Everybody is signed out there, and nobody can sign in to it with their account here any more.',
+			text: `Everybody is signed out there, and nobody can sign in to it with their account here any more.${loaded.value!.may.length ? ` It is not ${elsewhere(loaded.value!.may)} any more, either.` : ''}`,
 			button: 'Remove',
 			go: async () => {
 				const removed = await loaded.act(() => program.removeProgram({ id }).then(() => goto('/admin/programs')), 'Program removed');
@@ -111,7 +116,7 @@
 			{/key}
 			<div>
 				{#if p.proof !== Proof.NOTHING}
-					{#key p.version}<Connection program={p} {loaded} />{/key}
+					{#key p.version}<Connection program={p} may={p.may} {loaded} />{/key}
 				{/if}
 				{#if p.guard}
 					<Section id="guard" title="An outpost guards it" text="The app has no login of its own. The outpost signs people in, and tells it who they are.">
@@ -149,8 +154,20 @@
 		</div>
 
 		{#if p.rights.version || p.rights.waiting || p.rights.failed}
-			<Roles rights={p.rights} program={name()} groups={groupNames(p.groups)} people={p.names} {loaded} />
+			<Roles rights={p.rights} program={name()} groups={groupNames(p.groups)} people={p.names} others={p.others} {loaded} />
 			{#if p.rights.version}<ProgramRules rights={p.rights} program={name()} rules={p.rules} names={p.about} {loaded} />{/if}
+		{/if}
+
+		{#if p.may.length}
+			<MayDo
+				title="What it may do elsewhere"
+				text="By itself, with nobody in front of it."
+				programs={p.may}
+				icons={new Map([...p.others].map(([id, { icon }]) => [id, icon]))}
+				groups={groupNames(p.groups)}
+				rules={new Map(p.rulesOfAll)}
+				itself={id}
+			/>
 		{/if}
 
 		{#if p.keys.length}

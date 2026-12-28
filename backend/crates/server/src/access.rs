@@ -283,6 +283,9 @@ mod tests {
             "permission/pg.rs save",
             "permission/pg.rs save_own_role",
             "permission/pg.rs save_grant",
+            "permission/pg.rs save_program_grant",
+            // Notes when a program last used its role.
+            "permission/pg.rs used",
             "permission/pg.rs save_program",
             "permission/pg.rs save_rule",
             "permission/pg.rs save_network",
@@ -298,6 +301,7 @@ mod tests {
             "catalogues",
             "own_roles",
             "grants",
+            "program_grants",
             "rules",
             "networks",
         ];

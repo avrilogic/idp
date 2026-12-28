@@ -10,8 +10,8 @@ use std::collections::BTreeSet;
 use idp_core::kernel::{Kind, Note, Result, TenantId, Time, Uuid, async_trait, refusal};
 use idp_core::permission::{
     self, Access, At, Bundle, Catalogue, Factor, Grant, Group, Heard, Holder, Key, KeyLimit, Level,
-    Made, Mode, Network, OwnRole, Person, Program, RETIRED_LENGTH, RoleName, Rule, Sentence, State,
-    Told, Unless, What, Whom,
+    Made, Mode, Network, OwnRole, Person, Program, PublicKey, RETIRED_LENGTH, RoleName, Rule,
+    Sentence, State, Told, Unless, What, Whom,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -57,6 +57,9 @@ SELECT t.rights_state, \
       'catalogue', (SELECT content::text FROM catalogues k WHERE k.tenant_id = t.id AND k.client_id = c.id), \
       'knows_where', EXISTS (SELECT FROM catalogues k WHERE k.tenant_id = t.id AND k.client_id = c.id \
                              AND k.knows_where), \
+      'keys', ARRAY(SELECT key FROM client_secrets s WHERE s.tenant_id = t.id AND s.client_id = c.id \
+                    AND key IS NOT NULL AND NOT EXISTS (SELECT FROM outpost_hosts h \
+                        WHERE h.tenant_id = t.id AND h.client_id = c.id)), \
       'heard', (SELECT json_build_object('at', (extract(epoch FROM asked_at) * micros.n)::bigint, \
                     'has_epoch', has_epoch, 'has_version', has_version, 'epoch', epoch.epoch, \
                     'version', version, 'hash', encode(hash, 'hex'), 'mode', mode, \
@@ -69,11 +72,17 @@ SELECT t.rights_state, \
       'gone_at', (extract(epoch FROM gone_at) * micros.n)::bigint) ORDER BY lower(name), id), '[]')::text \
    FROM own_roles, micros WHERE tenant_id = t.id AND coalesce(gone_at > $2, true)) AS own_roles, \
   (SELECT coalesce(json_agg(json_build_object('id', id, 'program', client_id, 'role', role, \
-      'own_role', own_role, 'account', account_id, 'group', group_id, \
+      'own_role', own_role, 'account', account_id, 'group', group_id, 'holder', program_id, \
+      'used_at', (extract(epoch FROM used_at) * micros.n)::bigint, \
       'until', (extract(epoch FROM until) * micros.n)::bigint, 'why', why, 'given_by', given_by, \
       'given_at', (extract(epoch FROM given_at) * micros.n)::bigint, 'taken_by', taken_by, \
       'taken_at', (extract(epoch FROM taken_at) * micros.n)::bigint) ORDER BY given_at, id), '[]')::text \
-   FROM grants, micros WHERE tenant_id = t.id AND coalesce(taken_at > $2, true) \
+   FROM (SELECT tenant_id, id, client_id, role, own_role, account_id, group_id, NULL AS program_id, \
+             until, why, given_by, given_at, taken_by, taken_at, NULL::timestamptz AS used_at FROM grants \
+         UNION ALL \
+         SELECT tenant_id, id, client_id, role, own_role, NULL, NULL, program_id, \
+             until, why, given_by, given_at, taken_by, taken_at, used_at FROM program_grants) g, micros \
+   WHERE tenant_id = t.id AND coalesce(taken_at > $2, true) \
      AND coalesce(until > $2, true)) AS grants, \
   (SELECT coalesce(json_agg(json_build_object('id', id, 'name', name, 'who', who, 'accounts', accounts, \
       'groups', groups, 'level', level, 'actions', actions, 'programs', programs, 'networks', networks, \
@@ -141,6 +150,7 @@ struct ProgramRow {
     groups: Vec<Id>,
     catalogue: Option<String>,
     knows_where: bool,
+    keys: Vec<String>,
     heard: Option<HeardRow>,
 }
 
@@ -175,6 +185,9 @@ struct GrantRow {
     own_role: Option<Id>,
     account: Option<Id>,
     group: Option<Id>,
+    /// Another program.
+    holder: Option<String>,
+    used_at: Option<Micros>,
     until: Option<Micros>,
     why: String,
     given_by: Option<Id>,
@@ -310,6 +323,7 @@ impl ProgramRow {
             let read = node.as_ref().and_then(Catalogue::restore);
             read.ok_or_else(|| broken("a catalogue"))
         });
+        let points = self.keys.iter().filter_map(|key| crate::sign::point(key));
         Ok(Program {
             id: self.id,
             name: self.name,
@@ -323,6 +337,7 @@ impl ProgramRow {
             grants: vec![],
             knows_where: self.knows_where,
             heard: self.heard.map(HeardRow::heard).transpose()?,
+            proves_with: points.map(|(x, y)| PublicKey { x, y }).collect(),
         })
     }
 }
@@ -336,10 +351,11 @@ impl GrantRow {
                 (None, Some(id)) => RoleName::Own(id.0),
                 (None, None) => return Err(broken("a grant")),
             },
-            to: match (self.account, self.group) {
-                (Some(id), _) => Holder::Person(id.0),
-                (None, Some(id)) => Holder::Group(id.0),
-                (None, None) => Holder::Everybody,
+            to: match (self.account, self.group, self.holder) {
+                (Some(id), ..) => Holder::Person(id.0),
+                (None, Some(id), _) => Holder::Group(id.0),
+                (None, None, Some(id)) => Holder::Program(id),
+                (None, None, None) => Holder::Everybody,
             },
             until: time(self.until)?,
             why: self.why,
@@ -347,6 +363,7 @@ impl GrantRow {
             given_at: self.given_at.time()?,
             taken_by: self.taken_by.map(|id| id.0),
             taken_at: time(self.taken_at)?,
+            used_at: time(self.used_at)?,
         })
     }
 }
@@ -487,10 +504,11 @@ async fn save_grant(tx: &mut Tx, program: &str, g: &Grant) -> Result<()> {
         RoleName::Program(name) => (Some(name), None),
         RoleName::Own(id) => (None, Some(*id)),
     };
-    let (account, group) = match g.to {
-        Holder::Person(id) => (Some(id), None),
-        Holder::Group(id) => (None, Some(id)),
+    let (account, group) = match &g.to {
+        Holder::Person(id) => (Some(*id), None),
+        Holder::Group(id) => (None, Some(*id)),
         Holder::Everybody => (None, None),
+        Holder::Program(id) => return save_program_grant(tx, program, g, id).await,
     };
     // One that is there changes in one way only: it is taken.
     sqlx::query(
@@ -518,6 +536,37 @@ async fn save_grant(tx: &mut Tx, program: &str, g: &Grant) -> Result<()> {
     Ok(())
 }
 
+/// The same for one that another program has. It has a table of its own, where
+/// the version before this one does not take it for everybody's.
+async fn save_program_grant(tx: &mut Tx, program: &str, g: &Grant, to: &str) -> Result<()> {
+    let (role, own_role) = match &g.role {
+        RoleName::Program(name) => (Some(name), None),
+        RoleName::Own(id) => (None, Some(*id)),
+    };
+    sqlx::query(
+        "INSERT INTO program_grants (tenant_id, id, client_id, role, own_role, program_id, until, why, \
+                                     given_by, given_at, taken_by, taken_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) \
+         ON CONFLICT (tenant_id, id) DO UPDATE SET taken_by = $11, taken_at = $12 \
+         WHERE program_grants.client_id = $3 AND program_grants.taken_at IS NULL",
+    )
+    .bind(tx.tenant().0)
+    .bind(g.id)
+    .bind(program)
+    .bind(role)
+    .bind(own_role)
+    .bind(to)
+    .bind(g.until)
+    .bind(&g.why)
+    .bind(g.given_by)
+    .bind(g.given_at)
+    .bind(g.taken_by)
+    .bind(g.taken_at)
+    .execute(tx.on())
+    .await?;
+    Ok(())
+}
+
 async fn save_rule(tx: &mut Tx, r: &Rule) -> Result<()> {
     let (mut accounts, mut groups) = (vec![], vec![]);
     let who = match &r.is.who {
@@ -528,7 +577,7 @@ async fn save_rule(tx: &mut Tx, r: &Rule) -> Result<()> {
                 match one {
                     Holder::Person(id) => accounts.push(*id),
                     Holder::Group(id) => groups.push(*id),
-                    Holder::Everybody => {}
+                    Holder::Everybody | Holder::Program(_) => {}
                 }
             }
             "these"
@@ -732,6 +781,21 @@ impl permission::Store for Store {
         Ok(Some((At { epoch, version }, bundle)))
     }
 
+    async fn used(&self, t: TenantId, program: &str, by: &[&str], now: Time) -> Result<()> {
+        let mut tx = self.0.tenant(t).await?;
+        sqlx::query(
+            "UPDATE program_grants SET used_at = $4 WHERE tenant_id = $1 AND client_id = $2 \
+             AND program_id = ANY($3) AND taken_at IS NULL AND coalesce(until > $4, true)",
+        )
+        .bind(t.0)
+        .bind(program)
+        .bind(by)
+        .bind(now)
+        .execute(tx.on())
+        .await?;
+        tx.commit().await
+    }
+
     async fn end_what_is_over(&self, t: TenantId, since: Time, now: Time) -> Result<()> {
         let mut tx = self.0.tenant(t).await?;
         sqlx::query(
@@ -765,6 +829,8 @@ mod tests {
                    "people.manage":{"title":"Manage people","level":"manage"}},
         "roles":{"reader":{"title":"Reader","actions":["page.read"],"everyone":true},
                  "admin":{"title":"Administrator","includes":["reader"],"actions":["people.manage"]}}}"#;
+
+    const ISSUER: &str = "https://id.example.org";
 
     /// Real time: the database decides by its own whether a role has ended.
     fn now() -> Time {
@@ -1007,7 +1073,7 @@ mod tests {
                 tells_where: true,
                 reads: 1,
             };
-            let Fetched::New(text) = s.fetch(t, "notes", told).await.unwrap() else {
+            let Fetched::New(text) = s.fetch((t, ISSUER), "notes", told).await.unwrap() else {
                 panic!("nothing new");
             };
             for part in [
@@ -1107,7 +1173,7 @@ mod tests {
                 run(&db, t, "INSERT INTO group_members (tenant_id, group_id, account_id) VALUES ($1, $2, $3)", &[g, ada]).await;
                 let agree = async |expected: bool| {
                     let state = s.state(t).await.unwrap();
-                    let core = state.let_in(&state.programs[0], ada, now()).next().is_some();
+                    let core = state.let_in(&state.programs[0], &ada.into(), now()).next().is_some();
                     let program = programs.client(t, "notes").await.unwrap().unwrap();
                     let its = program.may_use(&idp_core::provider::Person {
                         id: ada,
@@ -1128,10 +1194,10 @@ mod tests {
                 let there = "SELECT count(*) FROM service_sessions";
                 agree(false).await;
                 let to = to.unwrap_or(Holder::Person(ada));
-                s.change(t, &me, &give("admin", to, until)).await.unwrap();
+                s.change(t, &me, &give("admin", to.clone(), until)).await.unwrap();
                 agree(true).await;
                 // Another role as well: one may go.
-                s.change(t, &me, &give("reader", to, until)).await.unwrap();
+                s.change(t, &me, &give("reader", to.clone(), until)).await.unwrap();
                 let ids = async || {
                     let state = s.state(t).await.unwrap();
                     let all = state.programs[0].grants.iter().filter(|g| g.holds(now()));
@@ -1148,7 +1214,7 @@ mod tests {
                     agree(true).await;
                     assert_eq!(one::<i64>(&db, t, there).await, 1, "{what}");
                     // Given anew: taken and given in one.
-                    let again = give(if all.len() == 2 { "reader" } else { "admin" }, to, None);
+                    let again = give(if all.len() == 2 { "reader" } else { "admin" }, to.clone(), None);
                     s.change(t, &me, &again).await.unwrap();
                     assert_eq!(one::<i64>(&db, t, there).await, 1, "{what}: still there");
                     for id in ids().await {
@@ -1178,12 +1244,12 @@ mod tests {
                 reads: 1,
             };
             assert_eq!(
-                s.fetch(t, "notes", told(None)).await.unwrap(),
+                s.fetch((t, ISSUER), "notes", told(None)).await.unwrap(),
                 Fetched::Nothing
             );
             let notes = json::read(NOTES.as_bytes()).unwrap();
             s.receive(t, ("notes", ""), &notes).await.unwrap();
-            let fetch = async |has| match s.fetch(t, "notes", told(has)).await.unwrap() {
+            let fetch = async |has| match s.fetch((t, ISSUER), "notes", told(has)).await.unwrap() {
                 Fetched::New(text) => {
                     let node = json::read(text.as_bytes()).unwrap();
                     let number = |name| node.get(name).and_then(Node::as_number).unwrap();
@@ -1267,7 +1333,7 @@ mod tests {
                     tells_where: false,
                     reads,
                 };
-                match s.fetch(t, "notes", told).await.unwrap() {
+                match s.fetch((t, ISSUER), "notes", told).await.unwrap() {
                     Fetched::New(text) => text,
                     other => panic!("{other:?}"),
                 }
@@ -1354,6 +1420,123 @@ mod tests {
         .await;
     }
 
+    /// FR-1605, FR-1611: a role of another program comes back as it was saved, and
+    /// it and its key reach the program.
+    #[tokio::test]
+    async fn programs() {
+        testdb::with(async |db| {
+            let sql = "INSERT INTO installation (proof) VALUES ('')";
+            sqlx::query(sql).execute(db.no_tenant()).await.unwrap();
+            let (s, t) = (service(&db), tenant(&db, "a").await);
+            let notes = json::read(NOTES.as_bytes()).unwrap();
+            s.receive(t, ("notes", ""), &notes).await.unwrap();
+            for sql in [
+                "INSERT INTO clients (tenant_id, id, version, name, redirects, after_logout, everybody, \
+                                      algorithm, proof, pkce_optional, created_at, icon) \
+                 VALUES ($1, 'digest', 1, 'Digest', '{}', '{}', false, 'ES256', 'key', false, now(), '')",
+                // One that is no point in the only way of writing, and one of another kind.
+                "INSERT INTO client_secrets (tenant_id, id, client_id, key, created_at) \
+                 VALUES ($1, gen_random_uuid(), 'digest', '{\"kty\":\"EC\",\"crv\":\"P-256\",\"x\":\"AA\",\"y\":\"AA\"}', now()), \
+                        ($1, gen_random_uuid(), 'digest', '{\"kty\":\"RSA\",\"n\":\"AQAB\",\"e\":\"AQAB\"}', now())",
+            ] {
+                run(&db, t, sql, &[]).await;
+            }
+            let state = async || s.state(t).await.unwrap();
+            let me = Origin::command();
+            let to = || Holder::Program("digest".into());
+            let fetch = async |reads| {
+                let told = Told {
+                    has: None,
+                    mode: Mode::Idp,
+                    tells_where: false,
+                    reads,
+                };
+                match s.fetch((t, ISSUER), "notes", told).await.unwrap() {
+                    Fetched::New(text) => text,
+                    other => panic!("{other:?}"),
+                }
+            };
+            let old = fetch(2).await;
+            let early = s.change(t, &me, &give("reader", to(), None)).await;
+            assert_eq!(kind(early), Some(Kind::Precondition));
+            assert!(fetch(3).await.ends_with(
+                r#""audience":"https://id.example.org/programs/notes","programs":{}}"#
+            ));
+            assert!(!state().await.program("digest").unwrap().proves_itself());
+
+            // A key of its own, as pairing keeps it.
+            let point = "A".repeat(43);
+            let mut ear = db.listen("rights").await.unwrap();
+            // The other tests ring the same bell.
+            let mut rings = async || {
+                let ours = async { while ear.next().await.unwrap() != t.0.to_string() {} };
+                let heard = tokio::time::timeout(std::time::Duration::from_secs(5), ours).await;
+                heard.expect("at once");
+            };
+            let new_key = "INSERT INTO client_secrets (tenant_id, id, client_id, key, created_at) \
+                 VALUES ($1, $2, 'digest', '{\"kty\":\"EC\",\"crv\":\"P-256\",\"x\":\"' || repeat('A', 43) || \
+                         '\",\"y\":\"' || repeat('A', 43) || '\"}', now())";
+            let first = Uuid::now_v7();
+            run(&db, t, new_key, &[first]).await;
+            assert!(state().await.program("digest").unwrap().proves_itself());
+
+            let until = now() + Duration::days(3);
+            for until in [None, Some(until)] {
+                let before = state().await.number;
+                s.change(t, &me, &give("reader", to(), until)).await.unwrap();
+                rings().await;
+                assert_eq!(state().await.number, before + 1);
+            }
+            let given = state().await;
+            let all = &given.programs.iter().find(|p| p.id == "notes").unwrap().grants;
+            let holds: Vec<_> = all.iter().filter(|g| g.holds(now())).collect();
+            assert_eq!((all.len(), holds.len()), (2, 1));
+            assert_eq!((&holds[0].to, holds[0].used_at), (&to(), None));
+            assert_eq!(holds[0].until.unwrap().unix_timestamp(), until.unix_timestamp());
+            // Nobody else reads it as a role for everybody.
+            assert_eq!(one::<i64>(&db, t, "SELECT count(*) FROM grants").await, 0);
+            let nobody = "SELECT may_use(id, 'notes', gen_random_uuid()) FROM tenants WHERE name = 'a'";
+            assert!(!one::<bool>(&db, t, nobody).await);
+
+            let text = fetch(3).await;
+            let part = format!(
+                r#""programs":{{"digest":{{"name":"Digest","keys":[{{"crv":"P-256","kty":"EC","x":"{point}","y":"{point}"}}],"roles":[{{"id":"{}","role":"reader","until":{}}}]}}}}"#,
+                holds[0].id,
+                until.unix_timestamp()
+            );
+            assert!(text.contains(&part), "{part} in {text}");
+            let same = old.replace(r#""version":1,"manifest""#, r#""version":2,"manifest""#);
+            assert_eq!(fetch(2).await, same, "as before");
+            fetch(3).await;
+
+            // Another key rings and is no change of rights; that a role was used is
+            // neither.
+            let sql = "DELETE FROM client_secrets WHERE tenant_id = $1 AND id = $2";
+            run(&db, t, sql, &[first]).await;
+            rings().await;
+            assert!(fetch(3).await.ends_with(r#""programs":{}}"#), "no key, no entry");
+            run(&db, t, new_key, &[Uuid::now_v7()]).await;
+            rings().await;
+            assert!(fetch(3).await.contains(&part));
+            s.used(t, "notes", &["digest", "nobody"]).await.unwrap();
+            s.used(t, "digest", &["digest"]).await.unwrap();
+            let after = state().await;
+            assert_eq!(after.number, given.number);
+            let used = |s: &State| {
+                let p = s.programs.iter().find(|p| p.id == "notes").unwrap();
+                p.grants.iter().map(|g| g.used_at.is_some()).collect::<Vec<_>>()
+            };
+            assert_eq!(used(&after), [false, true], "only the one that counts");
+
+            // It goes with either program.
+            run(&db, t, "DELETE FROM clients WHERE tenant_id = $1 AND id = 'digest'", &[]).await;
+            rings().await;
+            assert_eq!(one::<i64>(&db, t, "SELECT count(*) FROM program_grants").await, 0);
+            assert!(fetch(3).await.ends_with(r#""programs":{}}"#));
+        })
+        .await;
+    }
+
     /// T24: nothing of another tenant, by any method.
     #[tokio::test]
     async fn another_tenant() {
@@ -1375,7 +1558,10 @@ mod tests {
                 tells_where: false,
                 reads: 1,
             };
-            assert_eq!(kind(s.fetch(b, "notes", told).await), Some(Kind::NotFound));
+            assert_eq!(
+                kind(s.fetch((b, ISSUER), "notes", told).await),
+                Some(Kind::NotFound)
+            );
             assert_eq!(
                 kind(s.receive(b, ("notes", ""), &notes).await),
                 Some(Kind::NotFound)

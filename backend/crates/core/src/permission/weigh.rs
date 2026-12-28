@@ -4,10 +4,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use idp_rights::{
-    Answer, By, Condition, Factor, Key, Level, Needed, Network, Now, Rights, Rule, Step, Who, Whom,
+    Answer, By, Condition, Factor, Grant, Key, Level, Needed, Network, Now, Rights, Rule, Step,
+    Who, Whom,
 };
 
-use super::state::State;
+use super::state::{Program, State, Subject};
 use crate::kernel::{Time, Uuid};
 
 /// What a change does.
@@ -18,12 +19,12 @@ pub struct Effect {
 }
 
 /// Somebody and an action.
-pub type Can = (Uuid, String);
+pub type Can = (Subject, String);
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct InProgram {
     pub program: String,
-    /// Whoever may use it from now on, or no more.
+    /// The people who may use it from now on, or no more.
     pub let_in: Vec<Uuid>,
     pub shut_out: Vec<Uuid>,
     /// Who can do what that they could not do before, wherever they were.
@@ -39,16 +40,17 @@ pub struct InProgram {
     pub weaker: Vec<Weaker>,
     /// Somebody gets more that manages.
     pub manages: bool,
-    /// Somebody could manage something here, and nobody can any more.
+    /// People could manage something here, and nobody can any more. A program
+    /// that still can does not help them.
     pub nobody_manages: bool,
 }
 
-/// An action protects itself less than before, and these people can do it.
+/// An action protects itself less than before, and these can do it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Weaker {
     pub action: String,
     pub what: Safeguard,
-    pub people: Vec<Uuid>,
+    pub who: Vec<Subject>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,15 +98,23 @@ impl Effect {
         let all = self.programs.iter().map(|p| {
             let mut words = vec![];
             let who = |all: Vec<&Can>| {
-                let people: BTreeSet<_> = all.iter().map(|(who, _)| who).collect();
+                let who: BTreeSet<_> = all.iter().map(|(who, _)| who).collect();
                 let actions: BTreeSet<_> = all.iter().map(|(_, a)| a.as_str()).collect();
                 let actions: Vec<_> = actions.into_iter().collect();
-                let word = if people.len() == 1 {
-                    "person"
-                } else {
-                    "people"
+                let (people, programs): (Vec<_>, Vec<_>) = who
+                    .into_iter()
+                    .partition(|who| matches!(who, Subject::Person(_)));
+                let count = |n: usize, one: &str, many: &str| match n {
+                    0 => None,
+                    1 => Some(format!("1 {one}")),
+                    n => Some(format!("{n} {many}")),
                 };
-                format!("{} {word}: {}", people.len(), actions.join(" "))
+                let all = [
+                    count(people.len(), "person", "people"),
+                    count(programs.len(), "program", "programs"),
+                ];
+                let all: Vec<_> = all.into_iter().flatten().collect();
+                format!("{}: {}", all.join(" and "), actions.join(" "))
             };
             if !p.let_in.is_empty() {
                 words.push(format!("lets in {}", p.let_in.len()));
@@ -137,10 +147,112 @@ impl Effect {
     }
 }
 
-/// One way to stand before a program: somewhere, signed in somehow, or a key.
+/// All that counts in a program: what people have there, and what other programs.
+#[derive(Debug, Default, PartialEq)]
+pub(super) struct All {
+    pub rights: Rights,
+    pub programs: BTreeMap<String, Vec<Grant>>,
+}
+
+/// Whoever asks, by the name that they have in the rights.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Asks<'a> {
+    Person(&'a str),
+    /// One that may do whatever its owner may.
+    Key(&'a str),
+    Program(&'a str),
+}
+
+impl All {
+    pub fn of(state: &State, p: &Program, now: Time) -> All {
+        All {
+            rights: state.rights(p, now),
+            programs: state.programs_in(p, now),
+        }
+    }
+
+    fn given(&self, program: &str) -> Option<&[Grant]> {
+        self.programs.get(program).map(Vec::as_slice)
+    }
+
+    /// The code of the kit, for each of them.
+    pub fn explain<'a>(
+        &'a self,
+        who: Asks<'_>,
+        action: &'a str,
+        now: &Now,
+        tell: &mut dyn FnMut(Step<'a>),
+    ) -> Answer {
+        let who = match who {
+            Asks::Person(sub) => Who::person(sub),
+            Asks::Key(owner) => Who::key(owner, Key::All),
+            Asks::Program(id) => {
+                let program = self.rights.for_program(self.given(id));
+                return program.explain(action, &[], now, tell);
+            }
+        };
+        self.rights.explain(&who, action, &[], now, tell)
+    }
+
+    /// Until when somebody has an action, whatever rules say: not at all, until
+    /// then, without end.
+    fn end(&self, who: Asks<'_>, action: &str, time: i64) -> Option<i64> {
+        let (given, grants) = match who {
+            Asks::Person(sub) | Asks::Key(sub) => (
+                self.rights.people.get(sub).map(Vec::as_slice),
+                self.rights.grants(sub, action, time),
+            ),
+            Asks::Program(id) => {
+                let given = self.given(id);
+                (given, self.rights.for_program(given).grants(action, time))
+            }
+        };
+        let ends = grants.map(|(by, _)| match by {
+            By::Everyone(_) => i64::MAX,
+            By::Grant(id) => {
+                let grant = given.into_iter().flatten().find(|g| g.id == id);
+                grant.and_then(|g| g.until).unwrap_or(i64::MAX)
+            }
+        });
+        ends.max()
+    }
+
+    /// Whether somebody can do something at all, in one case or another.
+    pub fn ever(&self, who: Asks<'_>, action: &str, time: i64) -> bool {
+        let cases = cases(&[&self.rights], time);
+        Reach::new(self, &cases).of(who, action).0.is_some()
+    }
+
+    /// The rules that stand between somebody and what a role of theirs contains:
+    /// a person as they are in person, a program as it is.
+    pub fn limits<'a>(&'a self, who: Asks<'_>, action: &'a str, time: i64) -> Vec<&'a Rule> {
+        let now = Now {
+            time,
+            ..Now::default()
+        };
+        let mut found = vec![];
+        self.explain(who, action, &now, &mut |step| {
+            if let Step::Rule(rule, _) = step {
+                found.push(rule);
+            }
+        });
+        found
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Way {
+    InPerson,
+    ByKey,
+    /// A program, for itself. It signs in nowhere.
+    ForItself,
+}
+
+/// One way to stand before a program: somewhere, and signed in somehow if it is
+/// somebody in person.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Case {
-    key: bool,
+    way: Way,
     now: Now,
 }
 
@@ -154,7 +266,9 @@ fn cases(all: &[&Rights], time: i64) -> Vec<Case> {
     let rules: Vec<&Rule> = all.iter().flat_map(|r| &r.rules).collect();
     let mut actions = all.iter().flat_map(|r| r.actions.values());
     if rules.is_empty() && actions.all(|a| a.proof.is_none()) {
-        return vec![Case { key: false, now }];
+        return [Way::InPerson, Way::ForItself]
+            .map(|way| Case { way, now })
+            .into();
     }
     let networks = rules
         .iter()
@@ -169,7 +283,7 @@ fn cases(all: &[&Rights], time: i64) -> Vec<Case> {
             for signed_in in [None, Some(0)] {
                 let with = Some(with);
                 cases.push(Case {
-                    key: false,
+                    way: Way::InPerson,
                     now: Now {
                         signed_in,
                         with,
@@ -178,7 +292,7 @@ fn cases(all: &[&Rights], time: i64) -> Vec<Case> {
                 });
             }
         }
-        cases.push(Case { key: true, now });
+        cases.extend([Way::ByKey, Way::ForItself].map(|way| Case { way, now }));
     }
     cases
 }
@@ -202,65 +316,55 @@ fn places(networks: &[&[Network]], now: Now) -> Vec<Now> {
     found.into_values().collect()
 }
 
-/// What people can do by these rights, case by case.
+/// What somebody can do by these rights, case by case.
 struct Reach<'a> {
-    rights: &'a Rights,
+    all: &'a All,
     cases: &'a [Case],
     /// In which cases an action is open for whoever has a role with it. That
-    /// depends on the rules alone, so it is the same for all whom the same
-    /// rules name.
-    open: BTreeMap<(&'a str, Vec<bool>), Vec<bool>>,
+    /// depends on the rules alone, so it is the same for all people whom the
+    /// same rules name, and for all programs (None): no rule names them.
+    open: BTreeMap<(&'a str, Option<Vec<bool>>), Vec<bool>>,
 }
 
 impl<'a> Reach<'a> {
-    fn new(rights: &'a Rights, cases: &'a [Case]) -> Reach<'a> {
+    fn new(all: &'a All, cases: &'a [Case]) -> Reach<'a> {
         Reach {
-            rights,
+            all,
             cases,
             open: BTreeMap::new(),
         }
     }
 
-    /// Until when somebody has an action, whatever rules say: not at all, until
-    /// then, without end.
-    fn end(&self, sub: &str, action: &str) -> Option<i64> {
-        let time = self.cases.first()?.now.time;
-        let ends = self
-            .rights
-            .grants(sub, action, time)
-            .map(|(by, _)| match by {
-                By::Everyone(_) => i64::MAX,
-                By::Grant(id) => {
-                    let grant = self.rights.people.get(sub).into_iter().flatten();
-                    let grant = grant.into_iter().find(|g| g.id == id);
-                    grant.and_then(|g| g.until).unwrap_or(i64::MAX)
-                }
-            });
-        ends.max()
-    }
-
     /// Until when, and in which cases.
-    fn of(&mut self, sub: &str, action: &'a str) -> (Option<i64>, Vec<bool>) {
+    fn of(&mut self, who: Asks<'_>, action: &'a str) -> (Option<i64>, Vec<bool>) {
         let nowhere = || (None, vec![false; self.cases.len()]);
-        let Some(end) = self.end(sub, action) else {
+        let time = self.cases.first().map_or(0, |c| c.now.time);
+        let Some(end) = self.all.end(who, action, time) else {
             return nowhere();
         };
-        let named = self.rights.rules.iter().map(|r| match &r.who {
-            Whom::People(people) => people.contains(sub),
-            _ => false,
-        });
-        let (rights, cases) = (self.rights, self.cases);
-        let open = self.open.entry((action, named.collect()));
+        let named = |sub: &str| {
+            let rules = self.all.rights.rules.iter();
+            let names = rules.map(|r| match &r.who {
+                Whom::People(people) => people.contains(sub),
+                _ => false,
+            });
+            names.collect()
+        };
+        let named = match who {
+            Asks::Person(sub) | Asks::Key(sub) => Some(named(sub)),
+            Asks::Program(_) => None,
+        };
+        let (all, cases) = (self.all, self.cases);
+        let open = self.open.entry((action, named));
         let open = open.or_insert_with(|| {
             // The one that decides says what is open.
             let yes = |c: &Case| {
-                let who = Who {
-                    sub,
-                    key: c.key.then_some(Key::All),
-                    // Nobody loses a right by choosing another role.
-                    chosen: None,
+                let who = match (who, c.way) {
+                    (Asks::Person(_), Way::InPerson) | (Asks::Program(_), Way::ForItself) => who,
+                    (Asks::Person(sub), Way::ByKey) => Asks::Key(sub),
+                    _ => return false,
                 };
-                rights.check(&who, action, &[], &c.now).is_yes()
+                all.explain(who, action, &c.now, &mut |_| ()).is_yes()
             };
             cases.iter().map(yes).collect()
         });
@@ -272,50 +376,21 @@ impl<'a> Reach<'a> {
     }
 }
 
-/// Whether somebody can do something at all, in one case or another.
-pub(super) fn ever(rights: &Rights, sub: &str, action: &str, time: i64) -> bool {
-    Reach::new(rights, &cases(&[rights], time))
-        .of(sub, action)
-        .0
-        .is_some()
-}
-
-/// The rules that stand between somebody in person and what a role of theirs
-/// contains.
-pub(super) fn limits<'a>(
-    rights: &'a Rights,
-    sub: &str,
-    action: &'a str,
-    time: i64,
-) -> Vec<&'a Rule> {
-    let now = Now {
-        time,
-        ..Now::default()
-    };
-    let mut found = vec![];
-    rights.explain(&Who::person(sub), action, &[], &now, &mut |step| {
-        if let Step::Rule(rule, _) = step {
-            found.push(rule);
-        }
-    });
-    found
-}
-
 /// Suspended people count as if they were not, and so does whoever will open an
 /// account: they come (back) without anybody weighing it again.
 pub(super) fn weigh(before: &State, after: &State, now: Time) -> Effect {
     let (before, after) = (before.widest(), after.widest());
-    let nothing = Rights::default();
+    let nothing = All::default();
     let seconds = now.unix_timestamp();
     let mut effect = Effect::default();
     for new in &after.programs {
         let old = before.programs.iter().find(|p| p.id == new.id);
-        let old = old.map(|p| before.rights(p, now));
-        let (old, new_rights) = (old.as_ref().unwrap_or(&nothing), after.rights(new, now));
-        if *old == new_rights {
+        let old = old.map(|p| All::of(&before, p, now));
+        let (old, new_all) = (old.as_ref().unwrap_or(&nothing), All::of(&after, new, now));
+        if *old == new_all {
             continue;
         }
-        let one = in_program(&new.id, old, &new_rights, seconds);
+        let one = in_program(&new.id, old, &new_all, seconds);
         if one != InProgram::default() {
             effect.programs.push(one);
         }
@@ -323,8 +398,9 @@ pub(super) fn weigh(before: &State, after: &State, now: Time) -> Effect {
     effect
 }
 
-fn in_program(id: &str, old: &Rights, new: &Rights, now: i64) -> InProgram {
+fn in_program(id: &str, was: &All, is: &All, now: i64) -> InProgram {
     let mut found = InProgram::default();
+    let (old, new) = (&was.rights, &is.rights);
     let level = |r: &Rights, a: &str| r.actions.get(a).map(|a| a.level);
     let manages = |a: &str| {
         [old, new]
@@ -333,10 +409,7 @@ fn in_program(id: &str, old: &Rights, new: &Rights, now: i64) -> InProgram {
     };
     let actions: BTreeSet<&String> = old.actions.keys().chain(new.actions.keys()).collect();
     let people: BTreeSet<&String> = old.people.keys().chain(new.people.keys()).collect();
-    let cases = cases(&[old, new], now);
-    let (mut before, mut after) = (Reach::new(old, &cases), Reach::new(new, &cases));
-    let mut have: Vec<(Uuid, &String)> = vec![];
-    let (mut managed, mut managing) = (false, false);
+    let mut all = vec![];
     for sub in people {
         let Ok(person) = Uuid::parse_str(sub) else {
             continue;
@@ -346,17 +419,28 @@ fn in_program(id: &str, old: &Rights, new: &Rights, now: i64) -> InProgram {
             (true, false) => found.shut_out.push(person),
             _ => {}
         }
+        all.push((Subject::Person(person), Asks::Person(sub)));
+    }
+    let programs: BTreeSet<&String> = was.programs.keys().chain(is.programs.keys()).collect();
+    let programs = programs.into_iter();
+    all.extend(programs.map(|id| (Subject::Program(id.clone()), Asks::Program(id))));
+    let cases = cases(&[old, new], now);
+    let (mut before, mut after) = (Reach::new(was, &cases), Reach::new(is, &cases));
+    let mut have: Vec<(Subject, &String)> = vec![];
+    let (mut managed, mut managing) = (false, false);
+    for (who, asks) in all {
         for action in &actions {
-            let ((had, was), (has, is)) = (before.of(sub, action), after.of(sub, action));
-            managed |= had.is_some() && level(old, action) == Some(Level::Manage);
-            managing |= has.is_some() && manages(action);
-            let one = || (person, (*action).clone());
+            let ((had, was), (has, is)) = (before.of(asks, action), after.of(asks, action));
+            let person = matches!(who, Subject::Person(_));
+            managed |= person && had.is_some() && level(old, action) == Some(Level::Manage);
+            managing |= person && has.is_some() && manages(action);
+            let one = || (who.clone(), (*action).clone());
             // Whether a key may do it at all is told for itself below.
             let person_only = |r: &Rights| r.actions.get(*action).is_some_and(|a| a.person_only);
             let same_for_keys = person_only(old) == person_only(new);
             let differs = |a: &[bool], b: &[bool]| {
                 let mut all = cases.iter().zip(a.iter().zip(b));
-                all.any(|(c, (a, b))| (same_for_keys || !c.key) && *a && !*b)
+                all.any(|(c, (a, b))| (same_for_keys || c.way != Way::ByKey) && *a && !*b)
             };
             let (freer, stricter) = (differs(&is, &was), differs(&was, &is));
             match (had, has) {
@@ -364,7 +448,7 @@ fn in_program(id: &str, old: &Rights, new: &Rights, now: i64) -> InProgram {
                 (None, Some(_)) => found.gains.push(one()),
                 (Some(_), None) => found.loses.push(one()),
                 (Some(had), Some(has)) => {
-                    have.push((person, action));
+                    have.push((who.clone(), action));
                     for (yes, list) in [
                         (has > had, &mut found.longer),
                         (has < had, &mut found.shorter),
@@ -383,20 +467,20 @@ fn in_program(id: &str, old: &Rights, new: &Rights, now: i64) -> InProgram {
         let (Some(was), Some(is)) = (old.actions.get(action), new.actions.get(action)) else {
             continue;
         };
-        let people = have.iter().filter(|(_, a)| *a == action);
-        let people: Vec<Uuid> = people.map(|(who, _)| *who).collect();
+        let who = have.iter().filter(|(_, a)| *a == action);
+        let who: Vec<Subject> = who.map(|(who, _)| who.clone()).collect();
         let level = was.level == Level::Manage && is.level < Level::Manage;
         let person_only = was.person_only && !is.person_only;
         for (weaker, what) in [
             (level, Safeguard::Level),
             (person_only, Safeguard::PersonOnly),
         ] {
-            if weaker && !people.is_empty() {
+            if weaker && !who.is_empty() {
                 found.manages |= manages(action);
                 found.weaker.push(Weaker {
                     action: action.clone(),
                     what,
-                    people: people.clone(),
+                    who: who.clone(),
                 });
             }
         }
@@ -417,19 +501,20 @@ pub(super) fn from_here(before: &State, after: &State, who: Uuid, here: &Now) ->
         let Ok(old) = before.program(&new.id) else {
             continue;
         };
-        let (old, new_rights) = (before.rights(old, now), after.rights(new, now));
+        let (old, all) = (before.rights(old, now), All::of(after, new, now));
+        let new_rights = &all.rights;
         if old.rules == new_rights.rules && old.actions == new_rights.actions {
             continue;
         }
         for action in new_rights.actions.keys() {
             let answer = |r: &Rights| r.check(&Who::person(&sub), action, &[], here);
-            let (was, is) = (answer(&old), answer(&new_rights));
+            let (was, is) = (answer(&old), answer(new_rights));
             let needs = match (&was, &is) {
                 (Answer::Yes(_), Answer::Needs { factor, .. }) => Some(*factor),
                 (Answer::Yes(_) | Answer::Needs { .. }, Answer::No(_)) => None,
                 _ => continue,
             };
-            if !ever(&new_rights, &sub, action, here.time) {
+            if !all.ever(Asks::Person(&sub), action, here.time) {
                 continue;
             }
             let same = |f: &&mut FromHere| f.program == new.id && f.needs == needs;

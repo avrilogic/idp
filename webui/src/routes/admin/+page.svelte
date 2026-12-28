@@ -9,7 +9,7 @@
 	import { count } from '#lib/admin/access.js';
 	import { endingSoon } from '#lib/admin/effect.js';
 	import { fromHolder, read } from '#lib/admin/holder.js';
-	import { groupNames, namesOf } from '#lib/admin/names.js';
+	import { groupNames, namesOf, programNames } from '#lib/admin/names.js';
 	import AccessMap from '#lib/admin/AccessMap.svelte';
 	import { Loaded } from '#lib/admin/loaded.svelte.js';
 	import Page from '#lib/admin/Page.svelte';
@@ -50,7 +50,7 @@
 				figure(groups.length, 'group', 'groups', '/admin/groups'),
 				figure(programs.length, 'program', 'programs', '/admin/programs')
 			],
-			state: stateOf(known, found.people, found.more, programs, { rights: its, names: new Map([...names, ...groupNames(groups)]) }, askings)
+			state: stateOf(known, found.people, found.more, programs, { rights: its, names: new Map([...names, ...groupNames(groups), ...programNames(programs)]) }, askings)
 		};
 	});
 </script>

@@ -170,9 +170,8 @@ pub(crate) fn proof(typ: &str, shown: &str, by: &Pair, claims: &Json) -> String 
     jsonwebtoken::encode(&header, claims, &key).unwrap()
 }
 
-/// An EC key on P-256 as RFC 7638 writes it, so that the same key is always the
-/// same text.
-fn plain(key: &Jwk) -> Option<String> {
+/// The two numbers of an EC key on P-256, each written in the only way.
+fn numbers(key: &Jwk) -> Option<(String, String)> {
     let AlgorithmParameters::EllipticCurve(p) = &key.algorithm else {
         return None;
     };
@@ -183,12 +182,30 @@ fn plain(key: &Jwk) -> Option<String> {
         let bytes = URL_SAFE_NO_PAD.decode(text).ok()?;
         (bytes.len() == 32).then(|| URL_SAFE_NO_PAD.encode(bytes))
     };
-    let (x, y) = (number(&p.x)?, number(&p.y)?);
+    Some((number(&p.x)?, number(&p.y)?))
+}
+
+/// The same for a key that `read_key` has read before. None: an RSA key.
+pub fn point(key: &str) -> Option<(String, String)> {
+    numbers(&serde_json::from_str(key).ok()?)
+}
+
+/// An EC key on P-256 as RFC 7638 writes it, so that the same key is always the
+/// same text.
+fn plain(key: &Jwk) -> Option<String> {
+    let (x, y) = numbers(key)?;
     // Not every pair of numbers is a point.
     DecodingKey::from_jwk(key).ok()?;
     Some(format!(
         r#"{{"crv":"P-256","kty":"EC","x":"{x}","y":"{y}"}}"#
     ))
+}
+
+/// Whether a token of this type is the proof of a program for another one
+/// (specs/016-service-identity/contracts/http.md).
+fn is_program_proof(typ: &str) -> bool {
+    let typ = typ.to_ascii_lowercase();
+    typ.strip_prefix("application/").unwrap_or(&typ) == "idp-program+jwt"
 }
 
 #[derive(Deserialize)]
@@ -314,6 +331,13 @@ impl idp_core::provider::Signer for Signer {
             exp: f64,
             jti: String,
         }
+        // With the same key a program proves itself to others. What it made out
+        // for them is no assertion, whatever it says (T62). One without a type
+        // is good, as RFC 10070 wants it.
+        let header = jsonwebtoken::decode_header(token).ok()?;
+        if header.typ.is_some_and(|typ| is_program_proof(&typ)) {
+            return None;
+        }
         let keys = keys.iter().filter_map(|k| serde_json::from_str(k).ok());
         let raw = keys.into_iter().find_map(|key| read::<Raw>(token, &key))?;
         Some(Assertion {
@@ -394,6 +418,29 @@ mod tests {
         let read = s.read_assertion(&pairs[1].1, &[&pairs[0].0, &pairs[1].0]);
         let read = read.unwrap();
         assert_eq!((read.audience, read.expires_at), (vec!["b".into()], 12));
+    }
+
+    /// T62: what a program made out for another one is nothing for idp, though the
+    /// key is the same.
+    #[test]
+    fn a_proof_for_a_program_is_no_assertion() {
+        let pair = make(kernel::Algorithm::Es256).unwrap();
+        let (algorithm, key) = signing(kernel::Algorithm::Es256, &pair.private).unwrap();
+        for (typ, good) in [
+            (None, true),
+            (Some("JWT"), true),
+            (Some("client-authentication+jwt"), true),
+            (Some("idp-program+jwt"), false),
+            (Some("application/IDP-program+jwt"), false),
+        ] {
+            let mut header = Header::new(algorithm);
+            header.typ = typ.map(str::to_owned);
+            let token = assertion(&header, &key);
+            let read = signer().read_assertion(&token, &[&pair.public]);
+            assert_eq!(read.is_some(), good, "{typ:?}");
+        }
+        let rsa = make(kernel::Algorithm::Rs256).unwrap();
+        assert!(point(&pair.public).is_some() && point(&rsa.public).is_none());
     }
 
     #[test]

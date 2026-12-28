@@ -82,7 +82,7 @@
 	const kinds = [
 		['everybody', 'Everybody'],
 		['these', 'These groups and people'],
-		['keys', 'Keys and agents']
+		['keys', 'Keys, agents and programs']
 	] as const;
 	const levels = [
 		['manage', 'Manage anything'],

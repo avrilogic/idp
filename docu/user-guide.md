@@ -95,7 +95,8 @@ administrator can administer everything; there are no smaller ones yet.
 ![The overview with the map of who may use what](images/overview.webp)
 
 The pass on top says whether something needs you, and *Worth a look* below says what: a backup that is late, a program that nobody may use, a role that ends soon. On
-the map each line is a group, and each stop a program it may use. Press a stop to change it, or a free place to let the group in.
+the map each line is a group, and each stop a program it may use. Press a stop to change it, or a free place to let the group in. The line *Programs* shows
+where programs work by themselves.
 
 ## People
 
@@ -138,6 +139,9 @@ it later. What a program brings can be put together anew in roles of your own.
 
 If a new version of a program gives somebody more than before, it waits for your yes. Until then the version before counts.
 
+**A program can have a role, too**, for what it does by itself, such as a summary every night: choose it under *Who*. It needs no key of a person for that. Its own page then says what it
+may do elsewhere, and when it last did. Remember that whoever may use this program can see there what it fetches. [More](programs.md#a-program-in-another-one).
+
 ## Rules
 
 Roles give, rules only take away: "exports only from home", "administering only with a passkey". A rule holds for all of its people, whatever roles they have.
@@ -150,7 +154,7 @@ The page says the rule in one sentence, and in which programs it holds. [How rig
 
 ![The answer to why somebody can write pages](images/why.webp)
 
-Somebody cannot do something, or can and should not? Choose person, program and action. The answer names every step in the order in which the program decides,
+Somebody cannot do something, or can and should not? Choose person, program and action; a program that works by itself can stand in place of the person. The answer names every step in the order in which the program decides,
 and the role or rule that makes the difference.
 
 ## Outposts

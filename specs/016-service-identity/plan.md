@@ -1,6 +1,6 @@
 # Plan: Service identity
 
-**Date**: 2026-12-28 | **Spec**: [spec.md](spec.md) | **State**: [S1 to S4](spec.md#decisions-that-are-jeans) are decided as recommended, and this plan rests on them. Not built
+**Date**: 2026-12-28 | **Spec**: [spec.md](spec.md) | **State**: [S1 to S4](spec.md#decisions-that-are-jeans) are decided as recommended, and this plan rests on them. Built on 2026-12-28, with idp-kit 1.2.0
 
 ## Summary
 
@@ -46,58 +46,9 @@ whom. The bundle says that here. When the draft is a standard, its form can repl
 **Not bound to the request.** A proof does not say which call it is for. DPoP (RFC 9449) names method and address, but for an MCP server every call is `POST /mcp`, and what is asked stands in the body. Whoever sits in
 between and can take the proof can change the body as well. Signing the body (RFC 9421) would close that, and costs both sides an exact agreement about bytes that proxies change. TLS up to the program does the same.
 
-### The proof
+### On the wire
 
-```http
-POST /mcp HTTP/1.1
-Host: notes.example.org
-Authorization: Bearer eyJ…
-```
-
-| Part | | |
-|---|---|---|
-| `typ` in the header | `idp-program+jwt` | an ID token, an event, a DPoP proof or an assertion is none (RFC 8725, 3.11) |
-| `alg` | `ES256` | the only one. The kit takes it from the key and not from the header |
-| `iss`, `sub` | `digest` | the id of the program that asks; both the same |
-| `aud` | `https://id.example.org/programs/field-notes` | one text, no list: the issuer, `/programs/`, the id of the program that is asked |
-| `iat`, `exp` | now, and 60 s later | more than 60 s apart: refused |
-| `jti` | 32 random bytes | counts once |
-
-There is nothing at this address; it is a name. It contains the issuer, so the same id at another idp is another name, and it can never be the issuer itself, which is what idp demands as the only audience of an assertion
-([RFC 10070](https://www.rfc-editor.org/rfc/rfc10070.html), section 4; idp has compared like this since 1.0.0).
-
-### In the bundle, format 3
-
-With `reads=3`. With less: as before, byte for byte. New in it:
-
-```json
-"audience": "https://id.example.org/programs/field-notes",
-"programs": {
-  "digest": {
-    "name": "Digest",
-    "keys": [{ "crv": "P-256", "kty": "EC", "x": "…", "y": "…" }],
-    "roles": [{ "id": "g7", "role": "reader" }]
-  }
-}
-```
-
-- `roles` has the form of `people`: with `until` if there is an end, and with `on` once there are things (cut C of 004).
-- Only programs that have a role here which counts now, and a key on P-256. No key, no entry.
-- `rules` with `"who": "keys"` hold for programs as well, and so do those for `"everybody"`.
-- A new question can say `programs_used=digest`, beside `used=` for keys: when a role was last used, for the page.
-- What idp compares to see whether there is something new is the text of the lowest format that says everything: with no program in it, nothing seems new to anybody.
-- The trap of format 2 is there again: whoever holds a lower format than it reads asks [without `have`](../006-machines-and-agents/contracts/http.md#what-the-kit-does).
-
-### What the kit of the one that answers does
-
-1. `Authorization: Bearer`, three parts, `typ` is ours. Else it is not for this: a key of idp, or something of the program's own.
-2. Find `iss` in `programs`. Not there: fetch the bundle once, at once, as for an unknown key, **once a second at most for all together**; then no.
-3. The signature fits one of the `keys`. None: like 2, for the program may have been connected anew a moment ago.
-4. `sub` is `iss`; `aud` is `audience`, letter by letter; `exp` at most 60 s after `iat`. Clocks may be 60 s apart, as everywhere.
-5. `jti` was not there yet. Remembered in memory until the proof is over in any case, and only now: whoever has no role cannot fill the memory.
-6. Ask the rights for the program. Too old for this level: *away*.
-
-Answers as for keys: 401, 403, and 503 if only idp could say.
+The proof, format 3 of the bundle, and what the program that is called does with both: [contract](contracts/http.md).
 
 ## Decisions
 
@@ -124,11 +75,11 @@ Answers as for keys: 401, 403, and 503 if only idp could say.
 | `permission/grant.rs`, `state.rs` | `Holder::Program`; refuses itself, one without a key, and a program that does not read format 3 |
 | `permission/weigh.rs`, `explain.rs` | whoever gains is a person or a program. For a program all networks are tried and no way of signing in |
 | `permission/bundle.rs` | format 3 |
-| Migration (next free number when it is built) | `program_grants`: like `grants`, with `program_id` in place of account and group; foreign keys to both programs, `ON DELETE CASCADE`; row level security; `rights_changed`. A change in `client_secrets` rings if the program has a role somewhere |
+| Migration 0025 | `program_grants`: like `grants`, with `program_id` in place of account and group; foreign keys to both programs, `ON DELETE CASCADE`; row level security; `rights_changed`. A change in `client_secrets` rings if the program has a role somewhere |
 | `restore.rs` | `role.take` and `role.give` for the new table (FR-1616); the table is in the backup |
 | `sign.rs`, `read_assertion` | refuses the `typ` of a proof. Today it does not look at `typ` at all; the audience alone keeps the two apart. One without `typ` stays good, as RFC 10070 wants it |
 | `proto/idp/v1/rights.proto` | `Holder.program_id`; in the list of programs, whether one can be given a role, and why not |
-| Pages | *Give a role*: programs under *Who*, the two sentences in the effect. Program: *What it may do elsewhere*, and a program among *Who*. The map: a line *Programs* as soon as one has a role. *Why not?*, rules, log, *Connect anew*. New pictures |
+| Pages | *Give a role*: programs under *Who*, the two sentences in the effect. Program: *What it may do elsewhere*, and a program among *Who*. The map: a line *Programs* as soon as one has a role. *Why not?*, rules, *Connect anew*. New pictures |
 
 **idp-kit**, both languages, by the same cases. All of it stands beside what is there, so that nobody has to change anything:
 
@@ -141,18 +92,14 @@ Answers as for keys: 401, 403, and 503 if only idp could say.
 | Cases | a new file `cases/programs.json`: each part of the proof missing, spoiled, too long, for somebody else; twice; another key; clocks; without idp for 1, 16 and 1441 minutes |
 | `docu/use.md` | both sides, and the sentence about [whose data](spec.md#what-the-program-that-answers-has-to-decide-itself) |
 
-To look at while building: whether a new field in the public types of `idp-rights` breaks somebody who builds them by hand. The kit promises its public API since 1.0.0.
-
-**Template**: the setting for a program that is asked (address, id at idp), one call as an example; on the other side one address that takes a program in.
+**Template**: nothing yet. What it shows should come out of the first pair, and not be invented before.
 
 ## Order
 
 1. Cases, `idp-rights`, both kits: they can read and check before anybody sends anything.
 2. idp: table, format, pages.
-3. Template, `docu/` (permissions, pairing, agents, programs, threat model, design), the contract from this page into `contracts/http.md`.
-4. The first pair, with the old key beside it for a week.
-
-Notifications are being built in idp at the same time (`015`, with a migration of its own). The number of the migration is taken when this one is built; the two meet in `specs/README.md` and in the navigation at most.
+3. `docu/` (permissions, pairing, agents, programs, threat model, design).
+4. The first pair, with the old key beside it for a week. Then the template.
 
 ## Threats
 

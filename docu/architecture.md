@@ -223,6 +223,15 @@ Making one, connecting an app and what an app exchanges is in [agents](agents.md
 - **Everything hangs on the account and the program** by foreign keys: whoever is deleted takes them along. "End everything" of an account
   (`Ends::Everything`) deletes them in the transaction that sets the new password.
 
+## A program at a program
+
+What it is for, and who may: [permissions](permissions.md#programs-in-the-copy); [the contract](../specs/016-service-identity/contracts/http.md). What matters inside:
+
+- **A subject is a person or a program** (`permission/state.rs`). Everything that asks who may do what, weighing included, goes over both; whatever is about managing idp or signing in asks people only.
+- **Its roles stand in a table of their own**, `program_grants`. In `grants` a row without account and group means *everybody*: an older version of idp on the new tables would have read it like that.
+- **A new key changes no rights**, as with keys of agents: a trigger on `client_secrets` rings the bell if the program has a role somewhere, and the state does not count up.
+- **`sign.rs` refuses the `typ` of a proof** where a program proves itself to idp. The audience differs as well; either would do.
+
 ## A call from outside to inside
 
 1. **HTTP:** the host names the tenant, an unknown one gets 404. A request from a

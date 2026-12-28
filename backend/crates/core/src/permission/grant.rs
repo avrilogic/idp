@@ -30,12 +30,14 @@ impl fmt::Display for RoleName {
 }
 
 /// Whom a role is given to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Holder {
     Person(Uuid),
     Group(Uuid),
     /// Everybody who has an account.
     Everybody,
+    /// Another program, for what it does by itself (specs/016-service-identity).
+    Program(String),
 }
 
 /// As the log names it.
@@ -45,6 +47,7 @@ impl fmt::Display for Holder {
             Holder::Person(id) => write!(f, "account:{id}"),
             Holder::Group(id) => write!(f, "group:{id}"),
             Holder::Everybody => f.write_str("everybody"),
+            Holder::Program(id) => write!(f, "client:{id}"),
         }
     }
 }
@@ -63,6 +66,8 @@ pub struct Grant {
     pub given_at: Time,
     pub taken_by: Option<Uuid>,
     pub taken_at: Option<Time>,
+    /// When a program last did something by it; for people nobody notes that.
+    pub used_at: Option<Time>,
 }
 
 impl Grant {

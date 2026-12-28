@@ -4,8 +4,12 @@ What changed for people who run idp or connect a program. The rules for the numb
 
 ## Not released yet
 
-Changes the tables (migration 0024). Version 1.1 runs on them, so the way back is open.
+Changes the tables (migrations 0024 and 0025). Version 1.1 runs on them, so the way back is open.
 
+- **A program can have a role in another program**, for what it does by itself, instead of working there with the key of a person. No secret is carried: it signs with
+  the key that it made when it was connected. *Give a role* offers programs under *Who*, its page says what it may do elsewhere and when it last did, and *Why not?* answers for it.
+  Both programs need idp-kit 1.2.0, and the one that is called has to let others in ([how](docu/programs.md#a-program-in-another-one)).
+- **Rules for *keys and agents* are now for *keys, agents and programs*.** Nothing changes as long as no program has a role in another one.
 - **A bell shows what happened** to your account, what an agent asks and, for administrators, what stands still. *Show all* keeps it for 90 days.
 - **You choose what comes by mail**: at once, once a day or never, for each kind (*Account → What you are told*). What guards the account always comes at once.
 - **Fewer mails without choosing anything.** News of keys and apps comes once a day, and an ordinary hand-over between two instances stands at the bell only.

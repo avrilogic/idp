@@ -12,7 +12,8 @@ of its CA ([programs](programs.md)). The aim: one line, one yes, one minute.
 - The program makes its own key pair. **No secret that lasts is ever carried by anybody.**
 - What is carried is **one line**: where idp is, how to recognise it, and, if wanted, a pairing key that works once.
 - There is **one endpoint** for all ways. With a pairing key the program is connected at once; without one it waits for an administrator.
-- **Connected opens nothing.** Nobody gets in before an administrator lets them in.
+- **Connected opens nothing.** Nobody gets in before an administrator lets them in. One exception since 2026-12-28: *Connect anew* for a program that has [roles in others](permissions.md#programs-in-the-copy) hands these
+  on, and the page names them before the line is made ([S4](../specs/016-service-identity/spec.md#decisions-that-are-jeans)).
 - Finished software that only knows OpenID Connect stays as it is: added by hand, with a secret.
 
 ```text
@@ -130,7 +131,7 @@ it the same way. So neither the edge machine nor a changed DNS entry can pose as
 | Restart, new image, move with its database | nothing: the stored key counts. The variable can be removed; only a pairing key in it that was not used yet is taken |
 | The variables are copied to a second installation | the key is used up. The second one runs without idp and says so |
 | The database is copied as well (test system) | it notices that it runs at another address than registered, and does not act as the original. Signing in there fails, since the address is not registered |
-| Installed anew, database empty | *Connect anew* on the program's page gives a line for **this** program. Id, people and roles stay, the old key ends at once |
+| Installed anew, database empty | *Connect anew* on the program's page gives a line for **this** program. Id, people and roles stay, those in other programs too, and the old key ends at once, there as well |
 | Private key stolen, or somebody fears so | the same |
 | Somebody asks with the address of a program that exists | idp says so and offers *Connect anew* or refusing, never by itself |
 | New address of the program | an administrator changes it at idp, with a touch, as today. Until then the program takes itself for a copy and says what is missing |

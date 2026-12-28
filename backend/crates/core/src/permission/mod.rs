@@ -26,7 +26,7 @@ use crate::kernel::{
 };
 
 pub use ask::{Answers, Asker, Question, Verdict};
-pub use bundle::{Bundle, FIRST_FORMAT, FORMAT};
+pub use bundle::{Bundle, FIRST_FORMAT};
 pub use catalogue::{Catalogue, Failed, RETIRED_LENGTH, Retired, Waiting};
 pub use explain::{Circumstances, Fact, Limit, Results, Through, Why};
 pub use grant::{Grant, Holder, OwnRole, RoleName};
@@ -36,7 +36,8 @@ pub use node::Node;
 pub use ports::{Changed, Difference, Made, Store, Told};
 pub use rule::{Met, Network, Rule, Sentence, Unless, Whom};
 pub use state::{
-    Access, At, Change, Give, Group, Heard, Key, KeyLimit, Mode, NEWCOMER, Person, Program, State,
+    Access, At, Change, Give, Group, Heard, Key, KeyLimit, Mode, NEWCOMER, Person, Program,
+    PublicKey, State, Subject,
 };
 pub use weigh::{Can, Effect, FromHere, InProgram, Safeguard, Weaker};
 
@@ -69,7 +70,7 @@ pub struct Preview {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stay {
     pub program: String,
-    pub who: Uuid,
+    pub who: Subject,
     pub action: String,
     pub by: Through,
 }
@@ -295,16 +296,30 @@ impl Service {
         Ok(received)
     }
 
-    /// The rights of a program, if it does not have them already.
-    pub async fn fetch(&self, t: TenantId, program: &str, told: Told) -> Result<Fetched> {
+    /// The rights of a program, if it does not have them already. `issuer` is the
+    /// address of idp, by which other programs name this one.
+    pub async fn fetch(
+        &self,
+        (t, issuer): (TenantId, &str),
+        program: &str,
+        told: Told,
+    ) -> Result<Fetched> {
         let now = (self.now)();
         let make = |state: &State| Ok(self.make(state, state.program(program)?, now));
         let made = self.store.bundle(t, program, (told, now), &make).await?;
         Ok(match made {
             None => Fetched::Nothing,
             Some((at, _)) if told.has == Some(at) => Fetched::Same(at),
-            Some((at, bundle)) => Fetched::New(bundle.text(at, told.reads)),
+            Some((at, bundle)) => Fetched::New(bundle.text(at, told.reads, issuer)),
         })
+    }
+
+    /// Notes that these programs did something in this one by a role of theirs.
+    pub async fn used(&self, t: TenantId, program: &str, by: &[&str]) -> Result<()> {
+        if by.is_empty() {
+            return Ok(());
+        }
+        self.store.used(t, program, by, (self.now)()).await
     }
 
     fn make(&self, state: &State, p: &Program, now: Time) -> Option<Made> {
@@ -366,7 +381,7 @@ fn described(p: &Program, change: &Change, now: Time) -> Option<String> {
     };
     match change {
         Change::Give(give) => {
-            let same = |g: &&Grant| g.holds(now) && (&g.role, g.to) == (&give.role, give.to);
+            let same = |g: &&Grant| g.holds(now) && (&g.role, &g.to) == (&give.role, &give.to);
             p.grants.iter().find(same).map(grant)
         }
         Change::Take(id) => {
@@ -392,7 +407,7 @@ fn described(p: &Program, change: &Change, now: Time) -> Option<String> {
     }
 }
 
-/// What the people whom a role is given to or taken from can do anyway: of the
+/// What those whom a role is given to or taken from can do anyway: of the
 /// actions in that role, by what is there with and without it.
 fn stays(before: &State, after: &State, change: &Change, now: Time) -> Vec<Stay> {
     // Where the role is not there: before it is given, after it is taken.
@@ -404,7 +419,7 @@ fn stays(before: &State, after: &State, change: &Change, now: Time) -> Vec<Stay>
     let (without, about) = match change {
         Change::Give(give) => {
             let same = |(p, g): &(String, Grant)| {
-                *p == give.program && g.holds(now) && (&g.role, g.to) == (&give.role, give.to)
+                *p == give.program && g.holds(now) && (&g.role, &g.to) == (&give.role, &give.to)
             };
             (before, grants(after).into_iter().find(same))
         }
@@ -419,17 +434,20 @@ fn stays(before: &State, after: &State, change: &Change, now: Time) -> Vec<Stay>
     };
     let actions = p.role_actions(&grant.role, now);
     let people = without.people.iter().filter(|p| p.open);
-    let people = people.filter(|p| without.reaches(grant.to, p.id));
+    let people = people.map(|p| Subject::Person(p.id));
+    let programs = without.programs.iter();
+    let programs = programs.map(|p| Subject::Program(p.id.clone()));
+    let all = people.chain(programs);
     let mut found = vec![];
-    for person in people {
-        let roles = without.roles_of(p, person.id, now);
+    for who in all.filter(|who| without.reaches(&grant.to, who)) {
+        let roles = without.roles_of(p, &who, now);
         for action in &actions {
             let by = roles
                 .iter()
                 .find(|t| p.role_actions(&t.role, now).contains(action));
             found.extend(by.map(|by| Stay {
                 program: program.clone(),
-                who: person.id,
+                who: who.clone(),
                 action: action.clone(),
                 by: by.clone(),
             }));

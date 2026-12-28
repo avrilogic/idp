@@ -8,6 +8,8 @@ import { condition, signedIn } from './rule.js';
 export interface About {
 	person: string;
 	program: string;
+	/** It is no person who asks but a program, for itself. */
+	itself?: boolean;
 	/** What groups and people are called, by id. */
 	groups: Map<string, string>;
 	people: Map<string, string>;
@@ -20,7 +22,7 @@ export interface About {
 }
 
 /** One step of the answer, and what it rests on. */
-export function fact(f: Fact, { person, program, groups, rules, networks, blind, now }: About): { text: string; note: string } {
+export function fact(f: Fact, { person, program, itself, groups, rules, networks, blind, now }: About): { text: string; note: string } {
 	switch (f.step) {
 		case Fact_Step.FRESH: {
 			const last = f.heard ? dayAndTime(timestampDate(f.heard), now) : '';
@@ -32,9 +34,9 @@ export function fact(f: Fact, { person, program, groups, rules, networks, blind,
 		case Fact_Step.LET_IN:
 			return f.ok
 				? { text: `${person} may use ${program}`, note: letIn(f.letIn, groups) }
-				: { text: `${person} may not use ${program}`, note: 'Any role there lets them in, too.' };
+				: { text: `${person} may not use ${program}`, note: itself ? 'Only a role that is given to it by name lets it in.' : 'Any role there lets them in, too.' };
 		case Fact_Step.IN_PERSON:
-			return { text: f.ok ? 'It is them, in person' : 'It takes a person', note: f.ok ? '' : 'Keys and agents can never do this.' };
+			return { text: f.ok ? 'It is them, in person' : 'It takes a person', note: f.ok ? '' : itself ? 'A program can never do this.' : 'Keys and agents can never do this.' };
 		case Fact_Step.HAS: {
 			const t = f.through;
 			if (!t) return { text: `No role of ${person} contains it`, note: '' };
@@ -46,6 +48,7 @@ export function fact(f: Fact, { person, program, groups, rules, networks, blind,
 			return { text: `The rule “${rules?.get(f.ruleId) ?? 'that is gone'}”`, note: all.join(', ') + dark || 'It knows no way around.' };
 		}
 		case Fact_Step.PROOF: {
+			if (itself) return { text: 'The program wants to be sure who signed in', note: 'A program signs in nowhere, so it can never do this.' };
 			return { text: f.ok ? 'They have just shown that it is them' : 'The program wants to be sure that it is them', note: `It asks for this: ${proven(f.proof)}.` };
 		}
 		default:
@@ -65,6 +68,8 @@ export function wouldWork({ yes, needs, facts }: WhyNotResponse, networks: Map<s
 	// Each wants something of its own, so with several a place alone is not enough.
 	const places = one && !more && !blind ? one.conditions.filter(isPlace).map((c) => condition(c, networks)) : [];
 	const lately = facts.some((f) => f.step === Fact_Step.PROOF && !f.ok);
+	// Neither a key nor a program can sign in again.
+	if (lately && needs === Needed.UNSPECIFIED) return '';
 	const all = [...places, lately ? proven(needs) : signedIn(needs)].filter(Boolean);
 	return all.length ? `It would work ${joined(all).replace(/ and ([^,]*)$/, ', or $1')}.` : '';
 }

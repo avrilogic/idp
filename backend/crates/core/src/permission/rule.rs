@@ -8,8 +8,8 @@ use idp_rights::{Condition, Factor, Level, What};
 
 use super::explain::Circumstances;
 use super::grant::{Holder, line};
-use super::state::{Program, Stamp, State, gone};
-use super::weigh::limits;
+use super::state::{Program, Stamp, State, Subject, gone};
+use super::weigh::{All, Asks};
 use crate::kernel::{Kind, Result, Time, Uuid, refusal};
 
 /// More cannot be read by anybody.
@@ -47,7 +47,8 @@ pub enum Whom {
     Everybody,
     /// These people, and whoever is in these groups.
     These(BTreeSet<Holder>),
-    /// Keys and agents, not their owners in person.
+    /// Keys and agents, not their owners in person; and programs that work for
+    /// themselves: whatever has nobody in front of it.
     Keys,
 }
 
@@ -205,8 +206,10 @@ impl State {
                     Whom::Everybody => idp_rights::Whom::Everybody,
                     Whom::Keys => idp_rights::Whom::Keys,
                     Whom::These(all) => {
-                        let theirs =
-                            |p: &&super::Person| all.iter().any(|h| self.reaches(*h, p.id));
+                        let theirs = |p: &&super::Person| {
+                            let who = Subject::Person(p.id);
+                            all.iter().any(|h| self.reaches(h, &who))
+                        };
                         // Whoever has no rights here is not named here either.
                         let open = self.people.iter().filter(|p| p.open).filter(theirs);
                         idp_rights::Whom::People(open.map(|p| p.id.to_string()).collect())
@@ -262,10 +265,11 @@ impl State {
             ));
         }
         if let Whom::These(all) = &is.who {
-            if all.is_empty() || all.contains(&Holder::Everybody) {
+            let named = |h: &Holder| matches!(h, Holder::Person(_) | Holder::Group(_));
+            if all.is_empty() || !all.iter().all(named) {
                 return invalid("choose at least one group or person");
             }
-            all.iter().try_for_each(|h| self.check_holder(*h))?;
+            all.iter().try_for_each(|h| self.check_holder(h))?;
         }
         if is.programs.as_ref().is_some_and(BTreeSet::is_empty) {
             return invalid("choose at least one program");
@@ -378,11 +382,11 @@ impl State {
         let mut found = BTreeSet::new();
         for p in self.programs.iter().filter(|p| rule.is_about(&p.id)) {
             let id = rule.id.to_string();
-            let rights = self.rights(p, now);
+            let all = All::of(self, p, now);
             let person = |p: &&super::Person| {
                 let sub = p.id.to_string();
-                let limits = |action| limits(&rights, &sub, action, now.unix_timestamp());
-                let mut actions = rights.actions.keys();
+                let limits = |action| all.limits(Asks::Person(&sub), action, now.unix_timestamp());
+                let mut actions = all.rights.actions.keys();
                 actions.any(|action| limits(action).iter().any(|r| r.id == id))
             };
             let people = self.people.iter().filter(person);

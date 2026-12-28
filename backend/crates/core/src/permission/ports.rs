@@ -41,6 +41,9 @@ pub trait Store: Send + Sync {
         (told, now): (Told, Time),
         make: &(dyn for<'a> Fn(&'a State) -> Result<Option<Made>> + Sync),
     ) -> Result<Option<(At, Bundle)>>;
+    /// Notes that programs did something in this one by a role of theirs. That is
+    /// no change of rights.
+    async fn used(&self, t: TenantId, program: &str, by: &[&str], now: Time) -> Result<()>;
     /// Signs out whoever was let in by a role that has ended by itself since.
     async fn end_what_is_over(&self, t: TenantId, since: Time, now: Time) -> Result<()>;
 }

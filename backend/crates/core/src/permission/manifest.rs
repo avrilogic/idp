@@ -40,7 +40,7 @@ pub struct Action {
     pub title: String,
     pub help: Option<String>,
     pub level: Level,
-    /// Never by a key or an agent.
+    /// Never by a key, an agent or a program.
     pub person_only: bool,
     /// Who does it has to show again that it is them.
     pub proof: Option<Proof>,

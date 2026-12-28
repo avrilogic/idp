@@ -7,13 +7,15 @@ use idp_rights::{Condition, Factor, Level, Rights, What, Whom};
 
 use super::Node;
 use super::manifest::{level_word, proof_word};
-use super::state::{At, Key, Program, State};
+use super::state::{At, Key, Program, PublicKey, State};
 use crate::kernel::Time;
 
-/// The newest format, with the keys of people
-/// (specs/006-machines-and-agents/contracts/http.md).
-pub const FORMAT: i64 = 2;
-/// Without them, for programs that know no other.
+/// With the programs that have a role of their own
+/// (specs/016-service-identity/contracts/http.md): the newest format.
+pub const WITH_PROGRAMS: i64 = 3;
+/// With the keys of people (specs/006-machines-and-agents/contracts/http.md).
+pub const WITH_KEYS: i64 = 2;
+/// Without both, for programs that know no other.
 pub const FIRST_FORMAT: i64 = 1;
 
 /// Everything but where it stands in time.
@@ -25,6 +27,7 @@ pub struct Bundle {
     rights: Rights,
     /// By id.
     keys: Vec<(String, Node)>,
+    programs: Vec<(String, Node)>,
 }
 
 impl Bundle {
@@ -42,7 +45,13 @@ impl Bundle {
             .filter_map(|k| Some((k.id.simple().to_string(), key(k, p, now)?)))
             .collect();
         keys.sort_by(|a, b| a.0.cmp(&b.0));
+        let programs = state.programs_in(p, now).into_iter();
+        let programs = programs.filter_map(|(id, grants)| {
+            let that = state.program(&id).ok()?;
+            Some((id, other(that, &grants)?))
+        });
         Some(Bundle {
+            programs: programs.collect(),
             program: p.id.clone(),
             manifest,
             help,
@@ -52,30 +61,35 @@ impl Bundle {
     }
 
     /// The text for a program that understands this format, or the newest one.
-    pub fn text(&self, at: At, reads: i64) -> String {
-        self.node(Some(at), reads.min(FORMAT)).to_string()
+    /// `issuer` is where idp is; with it other programs name this one.
+    pub fn text(&self, at: At, reads: i64, issuer: &str) -> String {
+        let audience = format!("{issuer}/programs/{}", self.program);
+        let format = reads.min(WITH_PROGRAMS);
+        self.node(Some((at, &audience)), format).to_string()
     }
 
     /// The same for the same rights, whenever it is made and whoever asks: two
     /// copies of a program that understand different formats count one version.
-    /// Without any key it is that of the first format, so that nothing seems new
-    /// where nothing is.
+    /// It is that of the lowest format that says everything, so that nothing seems
+    /// new where nothing is.
     pub fn content(&self) -> String {
-        let format = if self.keys.is_empty() {
-            FIRST_FORMAT
-        } else {
-            FORMAT
+        let format = match (self.keys.is_empty(), self.programs.is_empty()) {
+            (_, false) => WITH_PROGRAMS,
+            (false, true) => WITH_KEYS,
+            (true, true) => FIRST_FORMAT,
         };
         self.node(None, format).to_string()
     }
 
-    fn node(&self, at: Option<At>, format: i64) -> Node {
+    /// Without `at` it is what is compared. The audience is not: it changes only
+    /// with the address of idp, and then programs are connected anew.
+    fn node(&self, at: Option<(At, &str)>, format: i64) -> Node {
         let r = &self.rights;
         let mut all = vec![
             ("format", Node::Number(format)),
             ("program", Node::text(&self.program)),
         ];
-        if let Some(at) = at {
+        if let Some((at, _)) = at {
             all.push(("epoch", Node::Number(at.epoch)));
             all.push(("version", Node::Number(at.version)));
         }
@@ -99,11 +113,39 @@ impl Bundle {
             ("people", Node::map(people)),
             ("rules", Node::List(r.rules.iter().map(rule).collect())),
         ]);
-        if format >= FORMAT {
+        if format >= WITH_KEYS {
             all.push(("keys", Node::map(self.keys.iter().cloned())));
+        }
+        if format >= WITH_PROGRAMS {
+            all.extend(at.map(|(_, audience)| ("audience", Node::text(audience))));
+            all.push(("programs", Node::map(self.programs.iter().cloned())));
         }
         Node::map(all)
     }
+}
+
+/// Another program that has a role here. None: it has no key to prove itself with.
+fn other(p: &Program, grants: &[idp_rights::Grant]) -> Option<Node> {
+    let mut keys: Vec<&PublicKey> = p.proves_with.iter().collect();
+    keys.sort();
+    let keys: Vec<Node> = keys
+        .into_iter()
+        .map(|k| {
+            Node::map([
+                ("crv", Node::text("P-256")),
+                ("kty", Node::text("EC")),
+                ("x", Node::text(&k.x)),
+                ("y", Node::text(&k.y)),
+            ])
+        })
+        .collect();
+    (!keys.is_empty()).then(|| {
+        Node::map([
+            ("name", Node::text(&p.name)),
+            ("keys", Node::List(keys)),
+            ("roles", Node::List(grants.iter().map(grant).collect())),
+        ])
+    })
 }
 
 /// A key as a program checks it. None: it does not work there now.

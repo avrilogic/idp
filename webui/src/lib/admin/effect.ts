@@ -1,5 +1,6 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt';
-import { Level, Needed, Somebody_Kind, type Action, type Effect, type FromHere, type Grant, type Holder, type ProgramRights, type Role, type Shift, type Somebody, type Stay, type Through } from '../gen/idp/v1/rights_pb.js';
+import { dayAndTime } from '../format.js';
+import { Level, Needed, Somebody_Kind, type Action, type Effect, type FromHere, type Grant, type Holder, type HolderRights, type ProgramRights, type Role, type Shift, type Somebody, type Stay, type Through } from '../gen/idp/v1/rights_pb.js';
 
 /** How many people are named one by one. */
 const NAMED = 10;
@@ -22,7 +23,8 @@ export const joined = (all: string[]): string => (all.length < 2 ? (all[0] ?? ''
 /** Whom something concerns, in names; ten at most, then a number. */
 export function whom(people: Somebody[]): string {
 	const of = (kind: Somebody_Kind) => people.filter((p) => p.kind === kind);
-	const names = people.flatMap((p) => (p.kind === Somebody_Kind.PERSON ? p.name : p.kind === Somebody_Kind.SUSPENDED ? `${p.name} (suspended)` : []));
+	const named = [Somebody_Kind.PERSON, Somebody_Kind.PROGRAM];
+	const names = people.flatMap((p) => (named.includes(p.kind) ? p.name : p.kind === Somebody_Kind.SUSPENDED ? `${p.name} (suspended)` : []));
 	const more = names.length - NAMED;
 	const said = more > 1 ? [...names.slice(0, NAMED), `${more} others`] : names;
 	const invited = of(Somebody_Kind.INVITED).length;
@@ -61,14 +63,23 @@ function byPeople(shifts: Who[]): { people: Somebody[]; actions: Action[] }[] {
 /** The strongest first. */
 const strongest = (actions: Action[]) => [...actions].sort((a, b) => b.level - a.level);
 
-/** What is different after a change, program by program. */
-export function told(effect: Effect | undefined): InProgram[] {
+/** Who can read something from now on, and is a program: what it fetches, it can show to others (T64). */
+const readers = (shifts: Shift[]): Somebody[] => {
+	const all = shifts.filter((s) => s.action?.level === Level.READ).flatMap((s) => s.people);
+	return [...new Map(all.filter((p) => p.kind === Somebody_Kind.PROGRAM).map((p) => [p.id, p])).values()];
+};
+
+/** What is different after a change, program by program. `here`: the one whose page this is. */
+export function told(effect: Effect | undefined, here = ''): InProgram[] {
 	return (effect?.programs ?? []).map((p) => {
 		const lines: Line[] = [];
 		const say = (kind: Line['kind'], who: Somebody[], does: string, actions: Action[] = []) =>
 			who.length && lines.push({ kind, who: whom(who), does, actions: strongest(actions) });
 		say('more', p.letIn, 'may use it from now on');
 		for (const { people, actions } of byPeople(p.gains)) say('more', people, 'can now', actions);
+		for (const { name } of readers(p.gains)) {
+			lines.push({ kind: 'weaker', who: `Whoever may use ${name}`, does: `may see there what it reads ${p.programId === here ? 'here' : `in ${p.programName}`}`, actions: [] });
+		}
 		for (const { people, actions } of byPeople(p.longer)) say('more', people, 'can do this for longer', actions);
 		for (const { people, actions } of byPeople(p.freer)) say('more', people, 'can do this in more cases', actions);
 		for (const { action, people } of p.noLongerManage) say('weaker', people, 'can do this, and it does not count as managing any more', [action!]);
@@ -101,6 +112,9 @@ export function fromHere(all: FromHere[]): InProgram[] {
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 export const untilText = (until: Through['until']): string => (until ? `until ${day.format(timestampDate(until))}` : '');
 
+/** When a program last used a role; nobody notes that of people. */
+export const usedText = (at: Through['usedAt']): string => (at ? `last used: ${dayAndTime(timestampDate(at))}` : 'not used yet');
+
 /** By what somebody has a role. */
 export function byWhat(holder: Holder | undefined, groups: Map<string, string>): string {
 	switch (holder?.who.case) {
@@ -110,6 +124,8 @@ export function byWhat(holder: Holder | undefined, groups: Map<string, string>):
 			return 'as everybody';
 		case 'accountId':
 			return 'given to them';
+		case 'programId':
+			return 'given to it';
 		default:
 			return 'as everybody who may use it';
 	}
@@ -118,9 +134,12 @@ export function byWhat(holder: Holder | undefined, groups: Map<string, string>):
 /** Through what somebody may use a program at all. */
 export const letIn = (holders: Holder[], groups: Map<string, string>): string =>
 	// A group can let in for itself, and by a role.
-	joined([...new Set(holders.map((h) => (h.who.case === 'accountId' ? 'by name' : byWhat(h, groups))))]);
+	joined([...new Set(holders.map((h) => (h.who.case === 'accountId' || h.who.case === 'programId' ? 'by name' : byWhat(h, groups))))]);
 
 export const through = (t: Through, groups: Map<string, string>): string => `${t.title}, ${byWhat(t.holder, groups)}`;
+
+/** What a program is in others: `Reader in Field Notes and Editor in Wiki`. */
+export const elsewhere = (all: HolderRights[]): string => joined(all.map((p) => `${joined(p.roles.map((r) => r.title))} in ${p.programName}`));
 
 /** What people can do anyway, by something else that they have. */
 export function kept(stays: Stay[], groups: Map<string, string>): Line[] {

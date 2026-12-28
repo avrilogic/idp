@@ -2,9 +2,10 @@
 import type { CallOptions } from '@connectrpc/connect';
 import { Code } from '@connectrpc/connect';
 import { describe, expect, it } from 'vitest';
-import { Fact_Step, Level, Needed, Rule_Who, type Effect } from '../../src/lib/gen/idp/v1/rights_pb.js';
+import { exportJWK } from 'jose';
+import { Fact_Step, Level, Needed, Rule_Who, Somebody_Kind, type Effect } from '../../src/lib/gen/idp/v1/rights_pb.js';
 import { idp, newPerson, refused } from './client.js';
-import { AWAY, authorize, codeFor, redeem, register, userInfo } from './program.js';
+import { AWAY, authorize, codeFor, connect, redeem, register, userInfo } from './program.js';
 import { newAdmin, site } from './protected.js';
 
 /** The manifest of an invented program. */
@@ -34,6 +35,9 @@ interface Bundle {
 	roles: Record<string, string[]>;
 	people: Record<string, { role: string; until?: number }[]>;
 	rules: { id: string; who: unknown; unless: Record<string, unknown>[] }[];
+	/** With `reads=3`: the programs that have a role in it. */
+	audience?: string;
+	programs?: Record<string, { name: string; keys: object[]; roles: { id: string; role: string }[] }>;
 }
 
 /** A program that asks idp for the rights in it. */
@@ -56,9 +60,9 @@ async function fieldNotes(manifest: Manifest | null = notes) {
 	 * Waits for news as a program does, until they are the ones meant: who
 	 * administers idp is in there too, and other tests add administrators.
 	 */
-	const hears = async (has: Bundle, meant: (b: Bundle) => boolean) => {
+	const hears = async (has: Bundle, meant: (b: Bundle) => boolean, reads = '1') => {
 		for (let now = has; ; ) {
-			const res = await ask('bundle', { have: `${now.epoch}.${now.version}`, wait: '25', reads: '1' });
+			const res = await ask('bundle', { have: `${now.epoch}.${now.version}`, wait: '25', reads });
 			expect(res.status).toBe(200);
 			now = (await res.json()) as Bundle;
 			if (meant(now)) return now;
@@ -568,3 +572,83 @@ it('a program knows of a change within two seconds, 100 times (FR-309)', async (
 	console.log(`a change arrives after ${took[50]!.toFixed(0)} ms, the slowest of 100 after ${took[99]!.toFixed(0)} ms`);
 	expect(took[99]).toBeLessThan(2000);
 }, 60_000);
+
+/** What a program does in another one with nobody in front of it (specs/016-service-identity). */
+describe('a program for itself', long, () => {
+	const b = admin.browser;
+	const itself = (id: string) => ({ who: { case: 'programId', value: id } }) as const;
+	/** One that connects itself with a line, so it has a key of its own. */
+	async function digest(renews = '') {
+		const { line } = await admin.act((how) => b.pairing.newKey({ minutes: 60, name: renews ? '' : 'Digest', renews }, how));
+		const { body, keys } = await connect(line);
+		const { kty, crv, x, y } = await exportJWK(keys.publicKey);
+		return { id: body.client_id!, key: { crv, kty, x, y } };
+	}
+	const rightsIn = async (programId: string) => (await b.rights.listRights({ programId })).programs[0]!;
+
+	it('gets a role by name, and the other one learns its key (US1, US2.5)', async () => {
+		const [p, d, plain] = [await fieldNotes(), await digest(), await register({}, site)];
+		const give = { programId: p.id, role: 'reader', holder: itself(d.id), why: 'writes the summary' };
+		// Whoever does not know roles of programs would do nothing with one (US1.7).
+		await p.fetch();
+		expect((await rightsIn(p.id)).takesPrograms).toBe(false);
+		expect(await refused(b.rights.giveRole(give), Code.FailedPrecondition)).toContain('does not let other programs in yet');
+		const before = (await (await p.ask('bundle', { reads: '3' })).json()) as Bundle;
+		expect(before.programs).toEqual({});
+		expect([(await rightsIn(p.id)).takesPrograms, (await rightsIn(d.id)).provesItself, (await rightsIn(plain.id)).provesItself]).toEqual([true, true, false]);
+		expect(await refused(b.rights.giveRole({ ...give, holder: itself(plain.id) }), Code.FailedPrecondition)).toContain('no key of its own');
+		await refused(b.rights.giveRole({ ...give, holder: itself(p.id) }), Code.InvalidArgument);
+
+		const waiting = p.hears(before, (b) => d.id in b.programs!, '3');
+		const read = await weighed(
+			() => b.rights.weigh({ change: { case: 'giveRole', value: give } }),
+			(seen) => b.rights.giveRole({ ...give, seen })
+		);
+		expect(told(read.effect, p.id)).toMatchObject({ gains: { 'notebook.read': [d.id] }, manages: false });
+		expect(read.effect!.programs[0]!.gains[0]!.people).toMatchObject([{ kind: Somebody_Kind.PROGRAM, name: 'Digest' }]);
+		const after = await waiting;
+		const [grant] = (await rightsIn(p.id)).grants;
+		expect(after.audience).toBe(`${site}/programs/${p.id}`);
+		expect(after.programs).toEqual({ [d.id]: { name: 'Digest', keys: [d.key], roles: [{ id: grant!.id, role: 'reader' }] } });
+		// An older kit gets what it got (US6.2).
+		const old = (await (await p.ask('bundle', { reads: '2' })).json()) as Bundle;
+		expect('programs' in old || 'audience' in old).toBe(false);
+		expect(old.people).toEqual({});
+
+		// It has what was given to it, and neither more nor what everybody has.
+		const { programs } = await b.rights.getHolderRights({ who: itself(d.id).who });
+		expect(programs.map((r) => [r.programId, r.roles.map((r) => r.title), r.actions.map((a) => a.name)])).toEqual([[p.id, ['Reader'], ['notebook.read']]]);
+		const ask = async (action: string) => {
+			const why = await b.rights.whyNot({ programId: p.id, askingProgramId: d.id, action });
+			return [why.yes, ...why.facts.map((f) => `${Fact_Step[f.step]} ${f.ok}`)];
+		};
+		expect(await ask('notebook.read')).toEqual([true, 'FRESH true', 'KNOWN true', 'LET_IN true', 'HAS true']);
+		expect(await ask('page.edit')).toContain('HAS false');
+
+		// The other one says when it was used (US5.3).
+		expect(grant!.usedAt).toBeUndefined();
+		await p.ask('bundle', { reads: '3', programs_used: `${d.id} nobody` });
+		expect((await rightsIn(p.id)).grants[0]!.usedAt).toBeDefined();
+	});
+
+	it('goes on with a new key, and ends with the role (US3)', async () => {
+		const [p, d] = [await fieldNotes(), await digest()];
+		let now = (await (await p.ask('bundle', { reads: '3' })).json()) as Bundle;
+		await b.rights.giveRole({ programId: p.id, role: 'editor', holder: itself(d.id) });
+		now = await p.hears(now, (b) => d.id in b.programs!, '3');
+
+		const anew = await digest(d.id);
+		expect(anew.id).toBe(d.id);
+		now = await p.hears(now, (b) => JSON.stringify(b.programs![d.id]?.keys) === JSON.stringify([anew.key]), '3');
+		expect(now.programs![d.id]!.roles).toMatchObject([{ role: 'editor' }]);
+
+		const [grant] = (await rightsIn(p.id)).grants;
+		await b.rights.takeRole({ grantId: grant!.id });
+		now = await p.hears(now, (b) => !(d.id in b.programs!), '3');
+		await b.rights.giveRole({ programId: p.id, role: 'editor', holder: itself(d.id) });
+		now = await p.hears(now, (b) => d.id in b.programs!, '3');
+		await b.program.removeProgram({ id: d.id });
+		now = await p.hears(now, (b) => !(d.id in b.programs!), '3');
+		expect((await rightsIn(p.id)).grants).toEqual([]);
+	});
+});

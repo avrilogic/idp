@@ -4,12 +4,23 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { when } from '#lib/format.js';
 	import { type Program, Proof } from '#lib/gen/idp/v1/program_pb.js';
+	import type { HolderRights } from '#lib/gen/idp/v1/rights_pb.js';
 	import Section from '#lib/look/Section.svelte';
 	import Connect from './Connect.svelte';
+	import { elsewhere } from './effect.js';
 	import type { Loaded } from './loaded.svelte.js';
 	import { toast } from 'svelte-sonner';
 
-	let { program, loaded }: { program: Program; loaded: Loaded<unknown> } = $props();
+	let {
+		program,
+		may,
+		loaded
+	}: {
+		program: Program;
+		/** What it may do in others. */
+		may: HolderRights[];
+		loaded: Loaded<unknown>;
+	} = $props();
 	const c = $derived(program.connection);
 	const name = $derived(program.settings?.name ?? program.id);
 	const address = $derived(new URL(program.settings!.redirects[0]!).origin);
@@ -59,6 +70,9 @@
 				As soon as {name} uses the line, its {program.proof === Proof.KEY ? 'key' : 'secret'} from before does not count any more. Who may use it, and
 				all roles, stay.
 			</p>
+			{#if may.length}
+				<p class="text-sm"><b>Whoever uses the line gets this, too:</b> {name} is {elsewhere(may)}.</p>
+			{/if}
 			<Connect renews={{ id: program.id, name }} {connected} />
 		{:else}
 			<Button class="justify-self-start" variant="outline" size="sm" onclick={() => (anew = true)}>{c ? 'Connect anew' : 'Make a line'}</Button>

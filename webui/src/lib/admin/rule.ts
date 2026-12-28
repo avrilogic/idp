@@ -62,7 +62,7 @@ export function sentence(rule: AnyRule, names: Names): string {
 		rule.who === Rule_Who.EVERYBODY
 			? 'Nobody can'
 			: rule.who === Rule_Who.KEYS
-				? 'No key and no agent can'
+				? 'No key, no agent and no program can'
 				: these.length
 					? `${both(these)} cannot`
 					: 'Those you choose cannot';

@@ -25,7 +25,7 @@
 	{/each}
 </dl>
 {#if actions.some((a) => a.personOnly)}
-	<p class="can-note"><UserRound size={14} aria-hidden="true" />Only in person, never with a key or by an agent.</p>
+	<p class="can-note"><UserRound size={14} aria-hidden="true" />Only in person, never by a key, an agent or a program.</p>
 {/if}
 {#if actions.some((a) => a.proof)}
 	<p class="can-note"><UserRoundCheck size={14} aria-hidden="true" />The program asks once more who it is, right before.</p>

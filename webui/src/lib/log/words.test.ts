@@ -7,7 +7,7 @@ import { sentence, what } from './words.js';
 
 test('every action of the backend has words', () => {
 	const core = new URL('../../../../backend/crates/core/src', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
-	const files = readdirSync(core, { recursive: true, encoding: 'utf8' }).filter((f) => /(?<!tests)\.rs$/.test(f));
+	const files = readdirSync(core, { recursive: true, encoding: 'utf8' }).filter((f) => /(?<!tests)\.rs$/.test(f) && !/[\\/]tests[\\/]/.test(f));
 	const code = files.map((f) => readFileSync(join(core, f), 'utf8').split('#[cfg(test)]')[0]).join('\n');
 	const actions = new Set([...code.matchAll(/"([a-z_]+\.[a-z_]+)"/g)].map((m) => m[1]!));
 	expect(actions.size).toBeGreaterThan(40);

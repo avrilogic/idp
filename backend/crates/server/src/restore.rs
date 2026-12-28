@@ -96,6 +96,9 @@ const MAILED: &str = "UPDATE addresses a SET mailed = true FROM e \
      WHERE a.tenant_id = e.tenant AND 'address:' || a.id = e.after AND NOT is_primary AND recovery_until IS NULL";
 const NO_ROLE: &str = "UPDATE grants g SET taken_by = e.actor, taken_at = e.at FROM e \
      WHERE g.tenant_id = e.tenant AND 'grant:' || g.id = split_part(e.before, ' ', 1) AND taken_at IS NULL";
+/// The same if a program had it.
+const NO_ROLE_OF_A_PROGRAM: &str = "UPDATE program_grants g SET taken_by = e.actor, taken_at = e.at FROM e \
+     WHERE g.tenant_id = e.tenant AND 'grant:' || g.id = split_part(e.before, ' ', 1) AND taken_at IS NULL";
 /// An account whose right address came after the backup keeps the wrong ones:
 /// without any there is no way back. Somebody has to look at it.
 const STILL_OTHERS: (&str, &str) = (
@@ -262,15 +265,17 @@ fn meaning(action: &str) -> Option<Meaning> {
             lost: Some("the new key of a program; connect it anew once more"),
             still: None,
         },
-        "role.take" => ends(&[NO_ROLE]),
+        "role.take" => ends(&[NO_ROLE, NO_ROLE_OF_A_PROGRAM]),
         // The one before had another end.
         "role.give" => Meaning {
-            ends: &[NO_ROLE],
+            ends: &[NO_ROLE, NO_ROLE_OF_A_PROGRAM],
             lost: Some("a role that was given"),
             still: None,
         },
         "own_role.remove" => ends(&[
             "UPDATE grants g SET taken_by = e.actor, taken_at = e.at FROM e WHERE g.tenant_id = e.tenant \
+                 AND 'own_role:' || g.own_role = split_part(e.before, ' ', 1) AND taken_at IS NULL",
+            "UPDATE program_grants g SET taken_by = e.actor, taken_at = e.at FROM e WHERE g.tenant_id = e.tenant \
                  AND 'own_role:' || g.own_role = split_part(e.before, ' ', 1) AND taken_at IS NULL",
             "UPDATE own_roles r SET gone_at = e.at FROM e WHERE r.tenant_id = e.tenant \
                  AND 'own_role:' || r.id = split_part(e.before, ' ', 1) AND gone_at IS NULL",
@@ -827,10 +832,10 @@ mod tests {
         while let Some(dir) = open.pop() {
             for entry in fs::read_dir(dir).unwrap() {
                 let path = entry.unwrap().path();
-                if path.is_dir() {
-                    open.push(path);
+                if path.ends_with("tests") || path.ends_with("tests.rs") {
                     continue;
-                } else if path.ends_with("tests.rs") {
+                } else if path.is_dir() {
+                    open.push(path);
                     continue;
                 }
                 let text = fs::read_to_string(path).unwrap();
@@ -964,6 +969,20 @@ mod tests {
                 let query = ids.into_iter().fold(query, |query, id| query.bind(id));
                 query.execute(tx.on()).await.unwrap();
             }
+            // A program has two roles there as well.
+            let taken = Uuid::now_v7();
+            for sql in [
+                "INSERT INTO clients (tenant_id, id, version, name, redirects, after_logout, everybody, \
+                                      algorithm, proof, pkce_optional, created_at, icon) \
+                 SELECT $1, 'digest', 1, 'Digest', '{}', '{}', false, 'ES256', 'key', false, now(), '' \
+                 WHERE $2 IS NOT NULL",
+                "INSERT INTO program_grants (tenant_id, id, client_id, role, program_id, why, given_at) \
+                 VALUES ($1, gen_random_uuid(), 'wiki', 'reader', 'digest', '', now()), \
+                        ($1, $2, 'wiki', 'editor', 'digest', '', now())",
+            ] {
+                let query = sqlx::query(sql).bind(t.0).bind(taken);
+                query.execute(tx.on()).await.unwrap();
+            }
             // Two keys of Carl, and an app that he connected.
             let ended = Uuid::now_v7();
             for (id, name, client) in [
@@ -1010,6 +1029,7 @@ mod tests {
             for (action, kind, id, before, after) in [
                 ("agent.end", "account", carl.to_string(), format!("agent:{ended} \"ended\"; wiki: read"), ""),
                 ("role.take", "client", "wiki".to_owned(), format!("grant:{his} Night for account:{bob}"), ""),
+                ("role.take", "client", "wiki".to_owned(), format!("grant:{taken} Editor for client:digest"), ""),
                 ("account.set_groups", "account", carl.to_string(), format!("group:{family}"), ""),
                 ("client.set_access", "client", "wiki".to_owned(), "everybody".to_owned(), "nobody"),
             ] {
@@ -1046,6 +1066,7 @@ mod tests {
                         format!("passkey.remove account:{carl}"),
                         format!("agent.end account:{carl}"),
                         "role.take client:wiki".to_owned(),
+                        "role.take client:wiki".to_owned(),
                         format!("account.set_groups account:{carl}"),
                         "client.set_access client:wiki".to_owned(),
                         "own_role.set client:wiki".to_owned(),
@@ -1075,6 +1096,8 @@ mod tests {
                              || (SELECT array_to_string(actions, ' ', '?') FROM own_roles) \
                              || (SELECT count(*) FROM group_members)";
                 assert_eq!(one::<String>(&new, t, roles).await, format!("{theirs}page.read1"));
+                let programs = "SELECT string_agg(role, ' ') FROM program_grants WHERE taken_at IS NULL";
+                assert_eq!(one::<String>(&new, t, programs).await, "reader");
                 let open_lines = "SELECT count(line) + count(line_ends_at) FROM outposts";
                 assert_eq!(one::<i64>(&db, t, open_lines).await, 2);
                 assert_eq!(one::<i64>(&new, t, open_lines).await, 0);

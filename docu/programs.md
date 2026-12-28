@@ -21,7 +21,7 @@ flowchart LR
 | The line | works once, for an hour if nothing else is chosen, and with an address only there. It is shown once; what nobody needs any more is withdrawn under *Open lines* |
 | In a shell or a compose file | put it into single quotes: it contains `#` and `&` |
 | By command, on the machine | `idp client pair --host id.example.org --name Notes` ([flags](configuration.md#commands)) |
-| What it opens | nothing. Nobody may use the program until you say who |
+| What it opens | nothing. Nobody may use the program until you say who. *Connect anew* hands on what the program may do [in others](#a-program-in-another-one); the page says what that is |
 | "Not proved yet" | the program has said where it runs, and nobody has signed in there so far. The first sign-in proves it |
 | Installed anew, key lost, or somebody else may have it | *Connect anew* on the program's page. Id, people and roles stay, everything it proved itself with before ends at once. Works for programs with a secret too |
 | "No internal address yet" | programs connect at the [internal address](configuration.md#internal-address) only |
@@ -223,6 +223,27 @@ flowchart LR
 | idp does not answer | the copy goes on: 15 minutes for what manages, 24 hours for the rest. Then the answer is no |
 | A rule holds nowhere, or a network does not count | *Administration → Rules* says for each program why |
 | Somebody may not do something | *Administration → Why not?* goes through it step by step |
+
+## A program in another one
+
+One program can use another one by itself, with a role that an administrator gives to it, and without any secret in its settings
+([how it works](permissions.md#programs-in-the-copy)). Both need `idp-kit` 1.2.0 or newer.
+
+| Who | Does |
+|---|---|
+| the one that is called | has [roles at idp](#roles-given-at-idp), **says in its code which of its data a program reaches**, and then switches on that it lets programs in |
+| the one that calls | is connected [with a line](#one-line-for-programs-with-idp-kit), knows address and id of the other one, and asks the kit for a new proof for each call |
+| an administrator | *Give a role* on the page of the one that is called, with the program under *Who* |
+
+How both sides look in the code: [guide of idp-kit](https://github.com/avrilogic/idp-kit/blob/master/docu/use.md#another-program-that-comes-for-itself).
+
+| It says | |
+|---|---|
+| "Connects with a password. *Connect anew* …" | the program has no key of its own. The line from *Connect anew* on its page gives it one; people and roles stay |
+| "… does not let any in yet" | the one that is called has an older kit, or has not switched it on, or has not asked idp since |
+| 401 from the other one | wrong id or issuer in the settings of the one that calls, clocks more than a minute apart, a proof used twice, or no role there |
+| 403 | the role does not contain it, or a rule stands in the way: *Why not?* answers that for programs, too |
+| Before it had a key of a person | let both work beside each other for a few days, then end the key |
 
 ## If something does not work
 

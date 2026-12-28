@@ -53,7 +53,7 @@
 		{#if here}
 			<a class="stop" href="/admin/programs/{p.id}#roles" title="{line.name}: {as || 'may use it'}" aria-label="{line.name} in {name(p)}: {as || 'may use it'}"></a>
 			{#if as}<span class="as" aria-hidden="true">{as}</span>{/if}
-		{:else if line.kind !== 'single'}
+		{:else if line.kind === 'group' || line.kind === 'everybody'}
 			{@const to = line.kind === 'group' ? group(line.id) : ALL}
 			<a class="stop open" href="/admin/programs/{p.id}/give?to={encodeURIComponent(to)}" title="Give a role" aria-label="{line.name} may not use {name(p)}: give a role"></a>
 		{/if}

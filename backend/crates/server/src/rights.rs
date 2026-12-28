@@ -14,7 +14,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Extension, Router};
 use idp_core::agent;
-use idp_core::kernel::{Kind, TenantId, Uuid};
+use idp_core::kernel::{Kind, Uuid};
 use idp_core::permission::{At, FIRST_FORMAT, Fetched, Mode, Received, Service, Told};
 use idp_core::provider::{self, Failure, Params, Problem, Site};
 use serde_json::{Value, json};
@@ -201,8 +201,12 @@ fn asked(params: &Params) -> std::result::Result<Asked, Failure> {
     })
 }
 
-/// The keys that worked in a program since it asked last. What is no id is left
-/// out: nothing here may stand in the way of the rights.
+/// The keys that worked in a program since it asked last, or the programs. What
+/// is no id is left out: nothing here may stand in the way of the rights.
+fn used_programs(text: &str) -> Vec<&str> {
+    text.split_ascii_whitespace().take(MAX_USED).collect()
+}
+
 fn used_keys(text: &str) -> Vec<Uuid> {
     let ids = text.split_ascii_whitespace().take(MAX_USED);
     ids.filter_map(|id| Uuid::parse_str(id).ok()).collect()
@@ -222,6 +226,7 @@ async fn bundle(
         let mut c = call_of(address, req, MAX_FORM).await?;
         // Out of the form first, as the manifest.
         let used = taken(&mut c.params, "used");
+        let programs = taken(&mut c.params, "programs_used").unwrap_or_default();
         let program = h.provider.caller(&site, &c.from, &c.params).await?;
         let asked = asked(&c.params)?;
         let used = used_keys(used.as_deref().unwrap_or_default());
@@ -229,16 +234,22 @@ async fn bundle(
             // Only a time on a page; the rights matter more.
             tracing::error!(error = %e, program, "the use of keys was not noted");
         }
-        fetched(&h, (site.tenant, program), &asked).await
+        let programs = used_programs(&programs);
+        if let Err(e) = h.rights.used(site.tenant, &program, &programs).await {
+            tracing::error!(error = %e, program, "the use of roles was not noted");
+        }
+        fetched(&h, &site, program, &asked).await
     };
     done.await.unwrap_or_else(refused)
 }
 
 async fn fetched(
     h: &Handler,
-    of: (TenantId, String),
+    site: &Site,
+    program: String,
     asked: &Asked,
 ) -> std::result::Result<Response, Failure> {
+    let of = (site.tenant, program);
     let until = Instant::now() + asked.wait;
     let _place = if asked.wait.is_zero() {
         None
@@ -255,7 +266,8 @@ async fn fetched(
     let mut ear = h.bell.ear();
     let (t, program) = (of.0, of.1.as_str());
     loop {
-        match h.rights.fetch(t, program, asked.told).await? {
+        let whose = (t, site.issuer.as_str());
+        match h.rights.fetch(whose, program, asked.told).await? {
             Fetched::New(text) => {
                 let headers = [
                     (header::CONTENT_TYPE, "application/json"),
@@ -332,5 +344,7 @@ mod tests {
         assert_eq!(used_keys(&format!("x {} 12", id.simple())), [id]);
         assert!(used_keys("").is_empty());
         assert_eq!(used_keys(&format!("{id} ").repeat(5000)).len(), MAX_USED);
+        assert_eq!(used_programs(" digest  wiki"), ["digest", "wiki"]);
+        assert_eq!(used_programs(&"a ".repeat(5000)).len(), MAX_USED);
     }
 }

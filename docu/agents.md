@@ -85,6 +85,16 @@ a program on the person's computer that listens at `localhost`, or a server with
 | Own schemes such as `claude://` | `http://localhost`: any program on a computer can claim a scheme |
 | An app inside the house, at a private address | a key by hand: idp fetches no document from the inside (T48) |
 
+## A program that works for itself
+
+A key works in place of somebody. A program that fetches something every night does not: it would hang on what Ada may do, end with her account, and stand in the logs as Ada. Give it
+[a role of its own](programs.md#a-program-in-another-one) instead. No secret has to be carried for it.
+
+| Works for | Gets |
+|---|---|
+| you: an agent, a script of yours, an app that you connected | a key |
+| itself: one program that is connected with idp and uses another one | a role, given by an administrator |
+
 ## For a program without the kit
 
 A program that has roles at idp, but no kit in its language, can ask for each decision over [AuthZEN](../specs/006-machines-and-agents/contracts/http.md#authzen), at the

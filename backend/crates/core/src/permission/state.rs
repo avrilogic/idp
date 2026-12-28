@@ -5,7 +5,7 @@ use std::fmt;
 
 use idp_rights::{Action, Rights, What};
 
-use super::bundle::FORMAT;
+use super::bundle::{WITH_KEYS, WITH_PROGRAMS};
 use super::catalogue::Catalogue;
 use super::grant::{Grant, Holder, OwnRole, RoleName, clean_until, clean_why};
 use super::manifest::{Level, Manifest};
@@ -56,6 +56,28 @@ pub struct KeyLimit {
     pub actions: BTreeSet<String>,
 }
 
+/// Whoever does something for themselves: a person, or a program. A key is neither,
+/// it works in place of its owner.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Subject {
+    Person(Uuid),
+    Program(String),
+}
+
+impl From<Uuid> for Subject {
+    fn from(id: Uuid) -> Subject {
+        Subject::Person(id)
+    }
+}
+
+/// The key of a program on P-256, by which it proves itself to others: the two
+/// numbers of the point, in base64url.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct PublicKey {
+    pub x: String,
+    pub y: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Person {
     pub id: Uuid,
@@ -88,6 +110,10 @@ pub struct Program {
     pub knows_where: bool,
     /// What it has told, and when.
     pub heard: Option<Heard>,
+    /// Those of its own; none if it connects with a password, or somebody else
+    /// does it in its place. As with the keys of people, another one is no
+    /// change of rights.
+    pub proves_with: Vec<PublicKey>,
 }
 
 /// Who may use a program without having a role there.
@@ -232,12 +258,17 @@ impl State {
         self.groups.iter().find(|g| g.id == id)
     }
 
-    /// Whether something that is given to this holder is given to somebody.
-    pub fn reaches(&self, to: Holder, person: Uuid) -> bool {
-        match to {
-            Holder::Person(id) => id == person,
-            Holder::Group(id) => self.group(id).is_some_and(|g| g.members.contains(&person)),
-            Holder::Everybody => true,
+    /// Whether something that is given to this holder is given to somebody. A
+    /// program has only what was given to it by name: *everybody* means people.
+    pub fn reaches(&self, to: &Holder, who: &Subject) -> bool {
+        match (to, who) {
+            (Holder::Person(id), Subject::Person(person)) => id == person,
+            (Holder::Group(id), Subject::Person(person)) => {
+                self.group(*id).is_some_and(|g| g.members.contains(person))
+            }
+            (Holder::Everybody, Subject::Person(_)) => true,
+            (Holder::Program(id), Subject::Program(program)) => id == program,
+            _ => false,
         }
     }
 
@@ -245,18 +276,19 @@ impl State {
     pub fn let_in<'a>(
         &'a self,
         p: &'a Program,
-        person: Uuid,
+        who: &'a Subject,
         now: Time,
     ) -> impl Iterator<Item = Holder> + 'a {
         let access = p.access.everybody.then_some(Holder::Everybody);
         let people = p.access.people.iter().map(|id| Holder::Person(*id));
         let groups = p.access.groups.iter().map(|id| Holder::Group(*id));
-        let grants = p.grants.iter().filter(move |g| g.holds(now)).map(|g| g.to);
-        let all = access.into_iter().chain(people).chain(groups).chain(grants);
-        all.filter(move |to| self.reaches(*to, person))
+        let all = access.into_iter().chain(people).chain(groups);
+        let grants = p.grants.iter().filter(move |g| g.holds(now)).map(|g| &g.to);
+        all.filter(move |to| self.reaches(to, who))
+            .chain(grants.filter(move |to| self.reaches(to, who)).cloned())
     }
 
-    /// What counts in a program: the only place where groups become people.
+    /// What people have in a program: the only place where groups become people.
     pub fn rights(&self, p: &Program, now: Time) -> Rights {
         let mut rights = Rights::default();
         for a in p.catalogue.actions(now) {
@@ -276,21 +308,42 @@ impl State {
         let everyone = roles.into_iter().flatten().filter(|r| r.everyone);
         rights.everyone = everyone.map(|r| r.name.clone()).collect();
         for person in self.people.iter().filter(|p| p.open) {
-            if self.let_in(p, person.id, now).next().is_none() {
-                continue;
+            let who = Subject::Person(person.id);
+            if self.let_in(p, &who, now).next().is_some() {
+                let grants = self.given(p, &who, now);
+                rights.people.insert(person.id.to_string(), grants);
             }
-            let theirs = |g: &&Grant| g.holds(now) && self.reaches(g.to, person.id);
-            let grants = p.grants.iter().filter(theirs);
-            let grants = grants.map(|g| idp_rights::Grant {
-                until: g.until.map(Time::unix_timestamp),
-                ..idp_rights::Grant::new(g.id.to_string(), g.role.to_string())
-            });
-            let mut grants: Vec<_> = grants.collect();
-            grants.sort_by(|a, b| a.id.cmp(&b.id));
-            rights.people.insert(person.id.to_string(), grants);
         }
         rights.rules = self.rules_of(p);
         rights
+    }
+
+    /// The other programs that have a role in this one, and which.
+    pub fn programs_in(&self, p: &Program, now: Time) -> BTreeMap<String, Vec<idp_rights::Grant>> {
+        let grants = p.grants.iter().filter(|g| g.holds(now));
+        let programs = grants.filter_map(|g| match &g.to {
+            Holder::Program(id) => Some(id.clone()),
+            _ => None,
+        });
+        let programs: BTreeSet<String> = programs.collect();
+        let with = |id: String| {
+            let who = Subject::Program(id.clone());
+            (id, self.given(p, &who, now))
+        };
+        programs.into_iter().map(with).collect()
+    }
+
+    /// The roles that were given to somebody in a program, as it reads them.
+    fn given(&self, p: &Program, who: &Subject, now: Time) -> Vec<idp_rights::Grant> {
+        let theirs = |g: &&Grant| g.holds(now) && self.reaches(&g.to, who);
+        let grants = p.grants.iter().filter(theirs);
+        let grants = grants.map(|g| idp_rights::Grant {
+            until: g.until.map(Time::unix_timestamp),
+            ..idp_rights::Grant::new(g.id.to_string(), g.role.to_string())
+        });
+        let mut grants: Vec<_> = grants.collect();
+        grants.sort_by(|a, b| a.id.cmp(&b.id));
+        grants
     }
 
     /// How it is after a change.
@@ -298,7 +351,10 @@ impl State {
         let mut new = self.clone();
         match change {
             Change::Give(give) => {
-                self.check_holder(give.to)?;
+                self.check_holder(&give.to)?;
+                if let Holder::Program(id) = &give.to {
+                    self.program(id)?.goes_into(self.program(&give.program)?)?;
+                }
                 new.program_mut(&give.program)?.give(give, s)?;
             }
             Change::Take(id) => {
@@ -399,10 +455,11 @@ impl State {
         Ok(())
     }
 
-    pub(super) fn check_holder(&self, to: Holder) -> Result<()> {
+    pub(super) fn check_holder(&self, to: &Holder) -> Result<()> {
         match to {
-            Holder::Person(id) if self.person(id).is_none() => Err(gone("account")),
-            Holder::Group(id) if self.group(id).is_none() => Err(gone("group")),
+            Holder::Person(id) if self.person(*id).is_none() => Err(gone("account")),
+            Holder::Group(id) if self.group(*id).is_none() => Err(gone("group")),
+            Holder::Program(id) => self.program(id).map(|_| ()),
             _ => Ok(()),
         }
     }
@@ -451,8 +508,37 @@ impl Program {
     /// Whether keys work there: it says what can be done in it, and understands
     /// a bundle with keys.
     pub fn knows_keys(&self) -> bool {
-        let reads = self.heard.as_ref().is_some_and(|h| h.reads >= FORMAT);
-        reads && self.catalogue.accepted().is_some()
+        self.reads(WITH_KEYS) && self.catalogue.accepted().is_some()
+    }
+
+    /// Whether other programs can come in by a role of their own: it has said so
+    /// by reading a bundle that names them.
+    pub fn takes_programs(&self) -> bool {
+        self.reads(WITH_PROGRAMS) && self.catalogue.accepted().is_some()
+    }
+
+    /// Whether it can prove itself to another program, and so have a role there.
+    pub fn proves_itself(&self) -> bool {
+        !self.proves_with.is_empty()
+    }
+
+    fn reads(&self, format: i64) -> bool {
+        self.heard.as_ref().is_some_and(|h| h.reads >= format)
+    }
+
+    /// Whether this one can be given a role in the other at all.
+    fn goes_into(&self, other: &Program) -> Result<()> {
+        if self.id == other.id {
+            let text = "a program has no role in itself";
+            return Err(refusal(Kind::Invalid, text));
+        }
+        let name = &self.name;
+        let text = match (self.proves_itself(), other.takes_programs()) {
+            (true, true) => return Ok(()),
+            (true, false) => format!("{} does not let other programs in yet", other.name),
+            (false, _) => format!("{name} has no key of its own yet; connect it anew"),
+        };
+        Err(refusal(Kind::Precondition, text))
     }
 
     pub fn own_role(&self, id: Uuid) -> Option<&OwnRole> {
@@ -501,16 +587,17 @@ impl Program {
         let grant = Grant {
             id: s.id,
             role: give.role.clone(),
-            to: give.to,
+            to: give.to.clone(),
             until: clean_until(give.until, s.now)?,
             why: clean_why(&give.why)?,
             given_by: s.by,
             given_at: s.now,
             taken_by: None,
             taken_at: None,
+            used_at: None,
         };
         let same =
-            |g: &&mut Grant| g.taken_at.is_none() && (&g.role, g.to) == (&grant.role, grant.to);
+            |g: &&mut Grant| g.taken_at.is_none() && (&g.role, &g.to) == (&grant.role, &grant.to);
         for before in self.grants.iter_mut().filter(same) {
             before.take(s.by, s.now);
         }

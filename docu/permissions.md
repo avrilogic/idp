@@ -22,7 +22,7 @@ flowchart LR
 |---|---|---|
 | **action** | one thing that can be done: `page.edit`. It has a **level**: `read`, `change` or `manage` | the program |
 | **role** | a named list of actions | the program, or an administrator (*own role*) |
-| **grant** | gives a role to a person, a group or everybody who may use the program; for the whole program or one thing in it; with an end and a reason if wanted | an administrator |
+| **grant** | gives a role to a person, a group, everybody who may use the program, or [another program](#programs-in-the-copy); for the whole program or one thing in it; with an end and a reason if wanted | an administrator |
 | **rule** | takes away: for these actions, unless these conditions are met. For one program or for all | an administrator |
 | **thing** | something inside a program that a grant can be limited to: a notebook, an organisation | the program |
 
@@ -75,7 +75,7 @@ roles:
 |---|---|
 | `software` | which software this is. **Not** which program at idp: that is told by the key it proves itself with. So two installations of the same software are two programs, and nobody has to agree on names beforehand. Once accepted, it must stay the same |
 | `version` | goes up with every change of the file |
-| `actions` | `<thing>.<verb>` with a `title` and a `level`. If wanted a `help`; `proof: again` (signed in within the last 15 min) or `proof: second_factor`; `person_only`: never by a key or an agent |
+| `actions` | `<thing>.<verb>` with a `title` and a `level`. If wanted a `help`; `proof: again` (signed in within the last 15 min) or `proof: second_factor`; `person_only`: never by a key, an agent or a program |
 | `roles` | names of actions; `includes` other roles; `everyone`: whoever may use the program has it |
 | `things` | *cut C*: kinds of things a grant can be limited to, and what each lies in. An action then says with `on` which kinds it is for; without `on` it is for the whole program |
 | `renamed` | old action → new action. Own roles, rules and keys take it along once, with the first manifest that says so |
@@ -121,7 +121,7 @@ A rule is one sentence: **who**, **what**, **where**, and **unless**.
 
 | Part | Choices |
 |---|---|
-| who | everybody · groups · people · keys and agents |
+| who | everybody · groups · people · keys, agents and programs |
 | what | everything · everything that manages · that changes or manages · chosen actions (then for one program only) |
 | where | all programs · chosen ones |
 | unless one of these is met | from a named network · signed in with a second factor · signed in with a passkey · signed in within the last 15 min · *none: never* |
@@ -195,6 +195,35 @@ the actions it was made for. [Form](../specs/006-machines-and-agents/contracts/h
 - The version counts for both formats together. A kit that has just learned format 2 and has a bundle of format 1 on its disk must ask **without `have`**, or it hears "nothing newer" and never gets the keys.
 - With the next question the kit says which keys were used (`used=`). The page of the owner shows it as *last used*.
 
+### Programs in the copy
+
+A program can have a role in another one, for what it does by itself: *Digest* writes a summary every night and is Reader in *Field Notes* for it. **No secret is carried, and idp is not asked when they
+speak with each other.** Spec and decisions: [016](../specs/016-service-identity/spec.md).
+
+```mermaid
+sequenceDiagram
+    participant A as Administrator
+    participant I as idp
+    participant F as Field Notes
+    participant D as Digest
+    A->>I: Digest is Reader in Field Notes
+    I-->>F: bundle: Digest, its public key, Reader
+    D->>F: a call, signed: I am Digest, for Field Notes, now
+    F->>F: its key? for me? first time? may a Reader do this?
+    F-->>D: the pages
+```
+
+The role travels in the bundle in **format 3**, with the public key that the program has at idp anyway. The program that calls signs a proof for each call, for this one program and one minute.
+[Form of both](../specs/016-service-identity/contracts/http.md).
+
+- **A program has what was given to it by name, and nothing else**: nothing that everybody has, no groups. `person_only` and whatever asks for a sign-in are a no.
+- Rules for everybody and those for *keys, agents and programs* hold for it. A network can be met, a way of signing in never.
+- It needs a key of its own, so it is [connected with a line](pairing.md); the other one has to say that it lets programs in, for otherwise a role would do nothing. *Give a role* says which of the two is missing.
+- **Whoever may use Digest may see there what it reads in Field Notes.** idp cannot know what Digest shows to whom; the page says so before the role is given.
+- It ends within two seconds when the role is taken, or the program removed. *Connect anew* takes the roles along, and the page names them before.
+- Its page says what it may do elsewhere, and when it last did.
+- What a role cannot say is **with whose data**. The program that is called decides that itself, and until it has, the answer is: with nobody's.
+
 ### One question, one answer
 
 ```text
@@ -207,12 +236,12 @@ check(who, action, thing, circumstances) → yes(by which grant)
 |---|---|---|
 | 0 | the copy is fresh enough for this level | no: *away* |
 | 1 | the action exists and is not retired | no: *unknown* |
-| 2 | the person may use the program at all | no: *not let in* |
-| 3 | `person_only`: it is a person, no key and no agent | no: *person only* |
+| 2 | the person may use the program at all; a program: has a role in it | no: *not let in* |
+| 3 | `person_only`: it is a person, no key, no agent and no program | no: *person only* |
 | 4 | the key's own list has the action | no: *key* |
 | 5 | a grant that has not ended has a role with this action, for this thing or something it lies in | no: *missing* |
 | 6 | every rule that fits is satisfied | *needs*, or no: *rule* |
-| 7 | `proof` is satisfied | *needs* |
+| 7 | `proof` is satisfied | *needs*; for a key or a program no: *proof* |
 
 A mistake in the program (an unknown action, a thing without what it lies in) is a no as well and an error in its log. There are two more questions, because
 services need them: `who(action)` ("who may answer this? send them a mail") and `which(who, action)` ("all, or these things") to filter a list.

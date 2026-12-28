@@ -4,6 +4,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { expect } from 'vitest';
 import { Rule_Who } from '../../src/lib/gen/idp/v1/rights_pb.js';
 import { idp, newAccount, signedIn } from '../api/client.js';
+import { connect } from '../api/program.js';
 import { newAdmin } from '../api/protected.js';
 import { Chrome } from './chrome.js';
 
@@ -83,7 +84,14 @@ export async function furnish(site: string, mark = '') {
 	await act((how) => admin.rights.giveRole({ programId, role: 'admin', holder: { who: { case: 'accountId', value: bob } }, until, why: 'moves the archive' }, how));
 	await admin.rights.setOwnRole({ programId, name: 'Night shift', actions: ['notebook.read', 'notebook.export'] });
 	await says('manifest', { manifest: JSON.stringify(list(13)) });
-	await says('bundle', { where: 'known' });
+	await says('bundle', { where: 'known', reads: '3' });
+	// Digest has connected itself, and reads there every night.
+	const { line } = await act((how) => admin.pairing.newKey({ minutes: 60, name: 'Digest' }, how));
+	const digest = (await connect(line, { software_id: 'digest' })).body.client_id!;
+	const { program: joined } = await admin.program.getProgram({ id: digest });
+	await admin.program.setAccess({ id: digest, version: joined!.version, access: { groupIds: [groups['Family']!] } });
+	await admin.rights.giveRole({ programId, role: 'reader', holder: { who: { case: 'programId', value: digest } }, why: 'writes the summary' });
+	await says('bundle', { where: 'known', reads: '3', programs_used: digest });
 	const network = { name: called('Library'), ranges: ['203.0.113.0/24', '2001:db8:12::/48'] };
 	await admin.rights.setNetwork({ network });
 	const { networks } = await admin.rights.listRules({});
@@ -91,7 +99,7 @@ export async function furnish(site: string, mark = '') {
 	await admin.rights.setRule({ rule: { name: 'Exports stay in the house', who: Rule_Who.THESE, these: [family], ...its, lately: true } });
 	const rule = (await admin.rights.listRules({})).rules[0]!.rule!.id;
 	await admin.people.invite({ email: at('frida'), groupIds: [groups['Family']!] });
-	return { bob, groups, rule };
+	return { bob, groups, rule, digest };
 }
 
 /** An administrator in a browser of their own, with a passkey. */

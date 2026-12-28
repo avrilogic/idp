@@ -7,12 +7,15 @@ use super::state::Stamp;
 use super::weigh::weigh;
 use super::*;
 
+mod programs;
+
 const ADA: Uuid = Uuid::from_u128(1);
 const BOB: Uuid = Uuid::from_u128(2);
 const CLEO: Uuid = Uuid::from_u128(3);
 const DAN: Uuid = Uuid::from_u128(4);
 const FAMILY: Uuid = Uuid::from_u128(10);
 const WORK: Uuid = Uuid::from_u128(11);
+const ISSUER: &str = "https://id.example.org";
 
 fn at(days: i64) -> Time {
     Time::from_unix_timestamp(1_800_000_000).unwrap() + Duration::days(days)
@@ -93,19 +96,23 @@ fn give(name: &str, to: Holder) -> Change {
     })
 }
 
-/// Who gains and loses, in short: `+Bob page.edit`, `*Bob page.edit` in more
+/// Who gains and loses, in short: `+Bob page.edit`, `+@digest page.edit` a program, `*Bob page.edit` in more
 /// cases, `/Bob page.edit` in fewer, `>Dan` is let in, `<Dan` is not any more,
 /// `~page.edit` is less protected, `!` it manages, `nobody` does any more.
 fn short(before: &State, after: &State) -> String {
-    let name = |id: &Uuid| match before.person(*id) {
+    let person = |id: &Uuid| match before.person(*id) {
         Some(p) => p.name.clone(),
         None => "new".into(),
+    };
+    let name = |who: &Subject| match who {
+        Subject::Person(id) => person(id),
+        Subject::Program(id) => format!("@{id}"),
     };
     let e = weigh(before, after, at(0));
     let mut all = vec![];
     for p in &e.programs {
-        all.extend(p.let_in.iter().map(|w| format!(">{}", name(w))));
-        all.extend(p.shut_out.iter().map(|w| format!("<{}", name(w))));
+        all.extend(p.let_in.iter().map(|w| format!(">{}", person(w))));
+        all.extend(p.shut_out.iter().map(|w| format!("<{}", person(w))));
         for (sign, list) in [
             ("+", &p.gains),
             ("+", &p.longer),
@@ -119,7 +126,7 @@ fn short(before: &State, after: &State) -> String {
         all.extend(
             p.weaker
                 .iter()
-                .map(|w| format!("~{} {}", w.action, w.people.len())),
+                .map(|w| format!("~{} {}", w.action, w.who.len())),
         );
         all.extend(p.manages.then(|| "!".to_owned()));
         all.extend(p.nobody_manages.then(|| "nobody".to_owned()));
@@ -705,7 +712,7 @@ fn who_gains_by_a_rule() {
     };
     let mut after = fence.clone();
     after.accept("notes", manifest(2, renamed), at(0)).unwrap();
-    let limits = |s: &State| s.results(BOB, at(0))[0].limits[0].actions.clone();
+    let limits = |s: &State| s.results(&BOB.into(), at(0))[0].limits[0].actions.clone();
     assert_eq!(limits(&fence), ["page.edit"]);
     assert_eq!(limits(&after), ["page.edit", "page.write"]);
     // Once: what an administrator takes out since then stays out.
@@ -820,7 +827,7 @@ fn what_a_rule_becomes() {
 
     let concerned = |w: &State| w.concerned(&w.rules[0], at(0));
     assert_eq!(concerned(&w), [BOB].into(), "Cleo manages nothing anyway");
-    let results = &w.results(BOB, at(0))[0];
+    let results = &w.results(&BOB.into(), at(0))[0];
     assert_eq!(results.actions.len(), 3);
     let limit = Limit {
         rule: RULE,
@@ -835,7 +842,7 @@ fn what_a_rule_becomes() {
             with: Some(Factor::Password),
             ..Circumstances::default()
         };
-        w.why(("notes", BOB, "people.manage"), (false, &c), at(0))
+        w.why(("notes", &BOB.into(), "people.manage"), (false, &c), at(0))
             .unwrap()
     };
     let met = |home| {
@@ -999,7 +1006,7 @@ impl Chance {
 }
 
 /// Who can do what, counted by hand: no evaluator, no weighing.
-fn by_hand(s: &State) -> BTreeSet<(Uuid, String)> {
+fn by_hand(s: &State) -> BTreeSet<Can> {
     let mut found = BTreeSet::new();
     let p = &s.programs[0];
     let m = p.catalogue.accepted().unwrap();
@@ -1014,6 +1021,7 @@ fn by_hand(s: &State) -> BTreeSet<(Uuid, String)> {
             Holder::Everybody => true,
             Holder::Person(id) => *id == person.id,
             Holder::Group(id) => groups.contains(id),
+            Holder::Program(_) => false,
         };
         let grants: Vec<_> = p
             .grants
@@ -1030,7 +1038,8 @@ fn by_hand(s: &State) -> BTreeSet<(Uuid, String)> {
             while let Some(name) = open.pop() {
                 let Some(role) = m.role(&name) else { continue };
                 open.extend(role.includes.iter().cloned());
-                found.extend(role.actions.iter().map(|a| (person.id, a.clone())));
+                let who = Subject::Person(person.id);
+                found.extend(role.actions.iter().map(|a| (who.clone(), a.clone())));
             }
         };
         if let_in {
@@ -1044,8 +1053,25 @@ fn by_hand(s: &State) -> BTreeSet<(Uuid, String)> {
             }
         }
         for a in own.iter().flat_map(|r| &r.actions) {
-            found.insert((person.id, a.clone()));
+            found.insert((person.id.into(), a.clone()));
         }
+    }
+    // A program has what was given to it by name, and nothing else.
+    for g in p.grants.iter().filter(|g| g.holds(at(0))) {
+        let Holder::Program(id) = &g.to else { continue };
+        let actions = match &g.role {
+            RoleName::Own(id) => p.own_role(*id).unwrap().actions.iter().cloned().collect(),
+            RoleName::Program(name) => match name.as_str() {
+                "reader" => vec!["page.read"],
+                "editor" => vec!["page.read", "page.edit"],
+                _ => vec!["page.read", "page.edit", "people.manage"],
+            }
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<Vec<_>>(),
+        };
+        let who = Subject::Program(id.clone());
+        found.extend(actions.into_iter().map(|a| (who.clone(), a)));
     }
     found
 }
@@ -1057,13 +1083,14 @@ fn changes_by_chance() {
     let actions = ["page.read", "page.edit", "people.manage"];
     let mut c = Chance(7);
     let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut w = world();
+    let mut w = programs::with_digest(world());
     for n in 0..2000 {
         let program = "notes".to_owned();
-        let to = match c.below(6) {
+        let to = match c.below(8) {
             0 => Holder::Everybody,
             1 => Holder::Group(FAMILY),
             2 => Holder::Group(WORK),
+            3 | 4 => Holder::Program("digest".into()),
             _ => Holder::Person(people[c.below(4)]),
         };
         let grants: Vec<_> = w.programs[0]
@@ -1119,20 +1146,20 @@ fn changes_by_chance() {
         };
         let after = change(&w, 1000 + n, next.clone()).unwrap();
         let effect = weigh(&w, &after, at(0));
-        let mut named: BTreeMap<bool, BTreeSet<(Uuid, String)>> = BTreeMap::new();
+        let mut named: BTreeMap<bool, BTreeSet<Can>> = BTreeMap::new();
         for p in effect.programs {
             named.insert(
                 true,
                 p.gains
                     .into_iter()
-                    .filter(|(w, _)| *w != NEWCOMER)
+                    .filter(|(w, _)| *w != NEWCOMER.into())
                     .collect(),
             );
             named.insert(
                 false,
                 p.loses
                     .into_iter()
-                    .filter(|(w, _)| *w != NEWCOMER)
+                    .filter(|(w, _)| *w != NEWCOMER.into())
                     .collect(),
             );
         }
@@ -1165,17 +1192,18 @@ fn everywhere() -> Vec<(&'static str, Factor, bool, bool)> {
 fn lets_through(
     s: &State,
     r: &Rule,
-    (who, action): (Uuid, &str),
+    (who, action): (&Subject, &str),
     (place, with, lately, key): (&str, Factor, bool, bool),
 ) -> bool {
-    let member = |g: &Uuid| s.group(*g).is_some_and(|g| g.members.contains(&who));
+    let person = |one: &Uuid| *who == Subject::Person(*one);
+    let member = |g: &Uuid| s.group(*g).is_some_and(|g| g.members.iter().any(person));
     let concerns = match &r.is.who {
         Whom::Everybody => true,
         Whom::Keys => key,
         Whom::These(all) => all.iter().any(|h| match h {
-            Holder::Person(id) => *id == who,
+            Holder::Person(id) => person(id),
             Holder::Group(g) => member(g),
-            Holder::Everybody => false,
+            Holder::Everybody | Holder::Program(_) => false,
         }),
     };
     let what = match &r.is.what {
@@ -1210,7 +1238,7 @@ fn rules_by_chance() {
     let people = [ADA, BOB, CLEO, DAN];
     let mut c = Chance(11);
     let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut w = at_home();
+    let mut w = programs::with_digest(at_home());
     let all = everywhere();
     for n in 0..2000 {
         let next = match c.below(8) {
@@ -1259,10 +1287,13 @@ fn rules_by_chance() {
                 program: "notes".into(),
                 yes: c.below(3) > 0,
             },
-            5 => give(
-                ["reader", "editor", "admin"][c.below(3)],
-                Holder::Person(people[c.below(4)]),
-            ),
+            5 => {
+                let to = match c.below(5) {
+                    4 => Holder::Program("digest".into()),
+                    n => Holder::Person(people[n]),
+                };
+                give(["reader", "editor", "admin"][c.below(3)], to)
+            }
             6 => match w.programs[0].grants.iter().find(|g| g.holds(at(0))) {
                 Some(g) => Change::Take(g.id),
                 None => continue,
@@ -1274,10 +1305,12 @@ fn rules_by_chance() {
         };
         let after = change(&w, 1000 + n, next.clone()).unwrap();
         // In which cases each of them can do it.
-        let count = |s: &State| -> BTreeMap<(Uuid, String), Vec<bool>> {
-            let open = |(who, action): &(Uuid, String), case| {
+        let count = |s: &State| -> BTreeMap<Can, Vec<bool>> {
+            let open = |(who, action): &Can, case: (_, _, _, bool)| {
                 let mut rules = s.rules.iter();
-                rules.all(|r| lets_through(s, r, (*who, action), case))
+                // A program comes as a key does, and never in person.
+                let comes = case.3 || matches!(who, Subject::Person(_));
+                comes && rules.all(|r| lets_through(s, r, (who, action), case))
             };
             let have = by_hand(s).into_iter();
             have.map(|one| {
@@ -1314,7 +1347,7 @@ fn rules_by_chance() {
         let effect = weigh(&w, &after, at(0));
         let p = effect.programs.first().cloned().unwrap_or_default();
         let named = [p.gains, p.loses, p.freer, p.stricter].map(|list| {
-            let list = list.into_iter().filter(|(who, _)| *who != NEWCOMER);
+            let list = list.into_iter().filter(|(who, _)| *who != NEWCOMER.into());
             list.collect::<BTreeSet<_>>()
         });
         assert_eq!(named, expected, "{next:?}");
@@ -1347,8 +1380,8 @@ fn why_not() {
         reads: 1,
     });
     let nowhere = Circumstances::default();
-    let ask = |w: &State, who, action, key| {
-        w.why(("notes", who, action), (key, &nowhere), at(0))
+    let ask = |w: &State, who: Uuid, action, key| {
+        w.why(("notes", &who.into(), action), (key, &nowhere), at(0))
             .unwrap()
     };
     let why = ask(&w, BOB, "page.edit", false);
@@ -1358,6 +1391,7 @@ fn why_not() {
         to: Some(Holder::Group(FAMILY)),
         until: None,
         why: String::new(),
+        used_at: None,
     };
     let family = Holder::Group(FAMILY);
     assert_eq!(
@@ -1365,7 +1399,7 @@ fn why_not() {
         [
             Fact::Fresh(true, Some(at(0))),
             Fact::Known(true),
-            Fact::LetIn(vec![family, family]),
+            Fact::LetIn(vec![family.clone(), family]),
             Fact::Has(Some(through)),
         ]
     );
@@ -1420,7 +1454,7 @@ fn a_bundle() {
         epoch: 4,
         version: 7,
     };
-    assert_eq!(bundle.text(seven, 1), expected);
+    assert_eq!(bundle.text(seven, 1, ISSUER), expected);
     let content = expected.replace(r#""epoch":4,"version":7,"#, "");
     assert_eq!(bundle.content(), content);
 
@@ -1430,11 +1464,10 @@ fn a_bundle() {
         let text = expected.replace(r#""rules":[]}"#, &end);
         text.replace(r#""format":1"#, r#""format":2"#)
     };
-    assert_eq!(bundle.text(seven, 2), second("{}"));
-    assert_eq!(bundle.text(seven, 9), second("{}"));
+    assert_eq!(bundle.text(seven, 2, ISSUER), second("{}"));
     w.keys = vec![key(7, BOB)];
     let bundle = Bundle::of(&w, &w.programs[0], at(0)).unwrap();
-    assert_eq!(bundle.text(seven, 1), expected);
+    assert_eq!(bundle.text(seven, 1, ISSUER), expected);
     assert_ne!(
         bundle.content(),
         content,
@@ -1448,7 +1481,7 @@ fn a_bundle() {
         id(2),
     );
     let keys: String = keys.lines().map(str::trim_start).collect();
-    assert_eq!(bundle.text(seven, 2), second(&keys));
+    assert_eq!(bundle.text(seven, 2, ISSUER), second(&keys));
 }
 
 /// A key of somebody that may change things in the notes for ten days.
@@ -1484,6 +1517,7 @@ fn keys_in_a_bundle() {
                 version: 1,
             },
             2,
+            ISSUER,
         );
         text.split_once(r#""keys":"#).unwrap().1.to_owned()
     };

@@ -1883,9 +1883,9 @@ dependencies = [
 
 [[package]]
 name = "idp-kit"
-version = "0.6.0"
+version = "1.2.0"
 source = "sparse+https://code.jeanavril.com/api/packages/jean/cargo/"
-checksum = "c9724bd7baac93290ec067c17c51f3e98f5f23eb3c158bddc30aa40ecc490529"
+checksum = "a221cf98347a60eb100c9ccb1ef1d82f6a3dbd9a9b4967d5ce8b47c665d477cf"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
@@ -1902,9 +1902,9 @@ dependencies = [
 
 [[package]]
 name = "idp-rights"
-version = "0.6.0"
+version = "1.2.0"
 source = "sparse+https://code.jeanavril.com/api/packages/jean/cargo/"
-checksum = "f008bbb984987b1418e0869845e797d7a5754012f913dee99b7f844006164111"
+checksum = "489445e6bdfbd74b4251c2bc15bdc196d42cd76b1e2b81d94f01b2495aa1413e"
 
 [[package]]
 name = "idp-server"

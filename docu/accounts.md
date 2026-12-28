@@ -252,6 +252,7 @@ flowchart TB
 ## Machines and agents
 
 Phase [006](../specs/006-machines-and-agents/spec.md), built. For the people who use them and for authors of programs: [agents](agents.md).
+A program that works for itself, with nobody in front of it, is no key: it gets [roles of its own](permissions.md#programs-in-the-copy).
 
 A **key** works in place of one person. It has a name, a limit for each program, an end and a secret. Its rights are the owner's
 rights **and** its own limit, never more, asked anew each time. What only a person may do is marked in the manifest

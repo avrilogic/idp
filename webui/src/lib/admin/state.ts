@@ -32,7 +32,7 @@ export const SOON = 3;
 const small = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 const seen = { [HealthState.GOOD]: 'on', [HealthState.LATE]: 'low', [HealthState.OFF]: 'off', [HealthState.UNSPECIFIED]: 'off' } as const;
 
-/** What programs say about roles, and what people and groups are called, by id. */
+/** What programs say about roles, and what people, groups and programs are called, by id. */
 interface Roles {
 	rights: ProgramRights[];
 	names: Map<string, string>;
@@ -62,7 +62,8 @@ export function stateOf({ items }: GetHealthResponse, people: Person[], more: bo
 		});
 	}
 	for (const { id, settings, access } of programs) {
-		const given = roles.rights.some((r) => r.programId === id && r.grants.length);
+		// A program that has a role in it is nobody who could open it.
+		const given = roles.rights.some((r) => r.programId === id && r.grants.some((g) => g.holder?.who.case !== 'programId'));
 		if (access && !given && !access.everybody && !access.groupIds.length && !access.peopleIds.length) {
 			todos.push({ title: `Nobody may use ${settings?.name}`, text: 'Let a group or single people in.', href: `/admin/programs/${id}`, urgent: false });
 		}

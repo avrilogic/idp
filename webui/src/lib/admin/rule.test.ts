@@ -29,7 +29,7 @@ it('says a rule as a sentence', () => {
 	expect(said({ who: 'these', groups: [family], people: [bob], what: 'change', where: 'some', programs: ['notes', 'lab'] })).toBe(
 		'Family and Bob cannot change or manage anything in Field Notes or KataLab, ever.'
 	);
-	expect(said({ who: 'keys', what: 'actions', program: 'notes', actions: ['page.edit'], networks: [home] })).toBe('No key and no agent can do “Write pages” in Field Notes, unless from Home.');
+	expect(said({ who: 'keys', what: 'actions', program: 'notes', actions: ['page.edit'], networks: [home] })).toBe('No key, no agent and no program can do “Write pages” in Field Notes, unless from Home.');
 	expect(said({ who: 'these', what: 'actions' })).toBe('Those you choose cannot do what you choose in the programs you choose, ever.');
 	expect(said({ networks: [bob] })).toContain('unless from a network that is gone');
 });

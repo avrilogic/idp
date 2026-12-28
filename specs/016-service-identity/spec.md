@@ -1,11 +1,11 @@
 # Feature Specification: Service identity, a program acts for itself
 
-**Created**: 2026-12-28 · **Status**: [decided](#decisions-that-are-jeans), not built ·
+**Created**: 2026-12-28 · **Status**: built, not released ([decisions](#decisions-that-are-jeans)) ·
 **Needs**: cut A of [004](../004-permissions/spec.md), [006](../006-machines-and-agents/spec.md), cut 1 of [012](../012-pairing/spec.md)
 
 **Input**: a program that is connected with idp gets a role in another program itself, instead of working there with the key of a person.
 
-[Plan](plan.md), with the form of everything that goes over the wire. In the examples *Digest* writes a summary of what is new every night, and reads the pages of *Field Notes*
+[Plan](plan.md), [what goes over the wire](contracts/http.md), [how to use it](../../docu/programs.md#a-program-in-another-one). In the examples *Digest* writes a summary of what is new every night, and reads the pages of *Field Notes*
 for it. Ada administers.
 
 ## In short
@@ -103,7 +103,7 @@ key. A program has something of its own: a key pair, a page, an administrator wh
 | FR-1603 | Giving, taking and every other change is weighed as for people ([T40](../../docu/threat-model.md#services-outposts-tenants)): a program is one of those who gain or lose, also when a new manifest or an own role brings it more | a manifest that widens a role that only a program has: waits |
 | FR-1604 | The effect names what manages, and that whoever may use the one program may see through it what it reads in the other (T64) | US1.2, US1.5 |
 | FR-1605 | The bundle of a program carries, in a new format, the programs that have a role in it: id, name, public keys, roles. Older kits get what they got | US6.2 |
-| FR-1606 | A program proves itself with a signature for one other program, good for 60 s, once. [Form](plan.md#the-proof). idp is not asked, neither by the one nor by the other | US2, US4 |
+| FR-1606 | A program proves itself with a signature for one other program, good for 60 s, once. [Form](contracts/http.md#the-proof). idp is not asked, neither by the one nor by the other | US2, US4 |
 | FR-1607 | The kit makes the audience of a proof out of idp's address and the id in the program's own settings, never out of anything that the other side has said (T62) | an answer that names another audience changes nothing |
 | FR-1608 | idp takes no proof for programs in place of the assertion by which a program proves itself to idp, and no program takes such an assertion | both, tried at the other |
 | FR-1609 | `person_only` and `proof` are a no for programs. Rules for *everybody* and for *keys and agents* hold for them. Conditions about signing in are never met; a network is, as for keys | cases for both languages |

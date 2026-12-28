@@ -47,6 +47,7 @@ pub const KEPT: &[&str] = &[
     "catalogues",
     "own_roles",
     "grants",
+    "program_grants",
     "networks",
     "rules",
     "upstreams",

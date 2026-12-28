@@ -4,7 +4,7 @@ import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-const BUILT = ['1', '2', '3', '4A', '4B', '5', '6', '12A', '12B', '13', '14'];
+const BUILT = ['1', '2', '3', '4A', '4B', '5', '6', '12A', '12B', '13', '14', '16'];
 const root = join(import.meta.dirname, '..');
 const read = (file) => readFileSync(join(root, file), 'utf8');
 

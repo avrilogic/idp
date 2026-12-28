@@ -292,7 +292,7 @@ impl Programs for Places {
             })
         };
         Ok(state
-            .results(person, now)
+            .results(&person.into(), now)
             .into_iter()
             .filter_map(place)
             .collect())

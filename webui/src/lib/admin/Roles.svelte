@@ -16,9 +16,10 @@
 	import type { Grant, ProgramRights, Role } from '#lib/gen/idp/v1/rights_pb.js';
 	import Person from '#lib/look/Person.svelte';
 	import Section from '#lib/look/Section.svelte';
+	import Tile from '#lib/look/Tile.svelte';
 	import Actions from './Actions.svelte';
 	import AskWeighed, { type WeighedQuestion } from './AskWeighed.svelte';
-	import { cameSince, untilText } from './effect.js';
+	import { cameSince, untilText, usedText } from './effect.js';
 	import { read, fromHolder } from './holder.js';
 	import type { Loaded } from './loaded.svelte.js';
 
@@ -27,6 +28,7 @@
 		program,
 		groups,
 		people,
+		others,
 		loaded
 	}: {
 		rights: ProgramRights;
@@ -34,6 +36,8 @@
 		program: string;
 		groups: Map<string, string>;
 		people: Map<string, string>;
+		/** The other programs, by id. */
+		others: Map<string, { name: string; icon: string }>;
 		loaded: Loaded<unknown>;
 	} = $props();
 
@@ -44,11 +48,12 @@
 
 	const who = (g: Grant) => {
 		const { kind, id } = read(fromHolder(g.holder));
-		const name = kind === 'all' ? 'Everybody' : ((kind === 'group' ? groups : people).get(id) ?? 'Somebody');
+		const name = kind === 'all' ? 'Everybody' : kind === 'program' ? (others.get(id)?.name ?? id) : ((kind === 'group' ? groups : people).get(id) ?? 'Somebody');
 		return { kind, id, name };
 	};
 	const about = (g: Grant) =>
-		[untilText(g.until), g.why && `“${g.why}”`, `by ${g.givenBy ? (people.get(g.givenBy) ?? 'somebody who is gone') : 'the command line'}, ${short(timestampDate(g.givenAt!))}`]
+		[g.holder?.who.case === 'programId' && 'for itself', untilText(g.until), g.why && `“${g.why}”`, `by ${g.givenBy ? (people.get(g.givenBy) ?? 'somebody who is gone') : 'the command line'}, ${short(timestampDate(g.givenAt!))}`]
+			.concat(g.holder?.who.case === 'programId' ? usedText(g.usedAt) : [])
 			.filter(Boolean)
 			.join(' · ');
 
@@ -134,9 +139,9 @@
 		{#each rights.grants as g (g.id)}
 			{@const { kind, name, id: whose } = who(g)}
 			<li class="with-more">
-				{#if kind === 'person'}<Person {name} size={42} />{:else}<span class="row-icon">{#if kind === 'group'}<UsersRound />{:else}<Globe />{/if}</span>{/if}
+				{#if kind === 'person'}<Person {name} size={42} />{:else if kind === 'program'}<Tile program={{ id: whose, name, icon: others.get(whose)?.icon ?? '' }} size={42} />{:else}<span class="row-icon">{#if kind === 'group'}<UsersRound />{:else}<Globe />{/if}</span>{/if}
 				<div>
-					<b>{#if kind === 'person'}<a href="/admin/people/{whose}#may">{name}</a>{:else if kind === 'group'}<a href="/admin/groups/{whose}">{name}</a>{:else}{name}{/if}</b>
+					<b>{#if kind === 'person'}<a href="/admin/people/{whose}#may">{name}</a>{:else if kind === 'group'}<a href="/admin/groups/{whose}">{name}</a>{:else if kind === 'program'}<a href="/admin/programs/{whose}">{name}</a>{:else}{name}{/if}</b>
 					<small>{about(g)}</small>
 				</div>
 				<div class="chips"><span class="chip">{titles.get(g.role) ?? 'The role does not exist any more'}</span></div>

@@ -4,6 +4,7 @@ import { GetHealthResponseSchema, HealthState } from '../gen/idp/v1/health_pb.js
 import { AskingSchema } from '../gen/idp/v1/pairing_pb.js';
 import { GroupSchema, PersonSchema } from '../gen/idp/v1/people_pb.js';
 import { ProgramSchema } from '../gen/idp/v1/program_pb.js';
+import { ProgramRightsSchema } from '../gen/idp/v1/rights_pb.js';
 import { accessPlan, MOST_STATIONS, whoMay } from './access.js';
 import { stateOf } from './state.js';
 
@@ -53,6 +54,19 @@ it('draws who may use what', () => {
 	]);
 	expect(fits).toBe(true);
 	expect(accessPlan(Array.from({ length: MOST_STATIONS + 1 }, (_, i) => program(`p${i}`, {})), []).fits).toBe(false);
+});
+
+it('has a line for programs that work for themselves, and does not take them for people', () => {
+	const programs = [program('a', {}), program('b', { everybody: true })];
+	const grants = [{ role: 'reader', holder: { who: { case: 'programId', value: 'b' } } }] as const;
+	const its = create(ProgramRightsSchema, { programId: 'a', version: 1n, roles: [{ id: 'reader', title: 'Reader' }], grants: [...grants] });
+	const { lines } = accessPlan(programs, [], [its]);
+	expect(lines.map((l) => [l.kind, l.stops, l.as])).toEqual([
+		['everybody', [false, true], ['', '']],
+		['programs', [true, false], ['Reader', '']]
+	]);
+	const s = stateOf(health({}), [ada!, eve!], false, programs, { rights: [its], names: new Map() });
+	expect(s.todos.map((t) => t.title)).toEqual(['Nobody may use A']);
 });
 
 it('names who may use a program', () => {

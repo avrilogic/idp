@@ -29,6 +29,15 @@ it('says every step, and what it rests on', () => {
 	expect(said({ step: 99 as Fact_Step })).toBe('Something this page does not know');
 });
 
+it('speaks of a program that asks for itself', () => {
+	const digest = { ...about, person: 'Digest', itself: true };
+	const note = (step: Fact_Step) => fact(create(FactSchema, { step }), digest).note;
+	expect(note(Fact_Step.LET_IN)).toBe('Only a role that is given to it by name lets it in.');
+	expect(note(Fact_Step.IN_PERSON)).toBe('A program can never do this.');
+	expect(note(Fact_Step.PROOF)).toContain('signs in nowhere');
+	expect(wouldWork(create(WhyNotResponseSchema, { facts: [{ step: Fact_Step.PROOF, proof: Needed.AGAIN }] }), about.networks)).toBe('');
+});
+
 it('says who ended what they had', () => {
 	const role = { title: 'Editor', holder: self };
 	const told = (takenBy: string) => had(create(HadSchema, { role, endedAt: lately, takenBy }), about);

@@ -92,6 +92,6 @@ impl account::Duties for Duties {
             let program = state.program(&r.program);
             program.is_ok_and(|p| p.catalogue.manages(&r.actions, now))
         };
-        Ok(state.results(account, now).iter().any(manages))
+        Ok(state.results(&account.into(), now).iter().any(manages))
     }
 }

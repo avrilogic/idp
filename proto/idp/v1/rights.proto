@@ -6,8 +6,8 @@ import "google/protobuf/timestamp.proto";
 import "idp/v1/people.proto";
 import "idp/v1/program.proto";
 
-// RightsService is for administrators: what people may do inside programs
-// (docu/permissions.md).
+// RightsService is for administrators: what people may do inside programs, and
+// what programs may do in each other (docu/permissions.md).
 //
 // Whatever changes rights is weighed first, by comparing who can do what before
 // and after. If somebody gets more that manages, the call has to be confirmed
@@ -72,7 +72,7 @@ message Action {
   string title = 2;
   string help = 3;
   Level level = 4;
-  // Never by a key or an agent.
+  // Never by a key, an agent or a program.
   bool person_only = 5;
   // It is gone from the manifest, and works for older images for a while.
   bool gone = 6;
@@ -103,6 +103,8 @@ message Holder {
     string group_id = 2;
     // Everybody who has an account.
     bool everybody = 3;
+    // Another program, for what it does by itself. No rule names one.
+    string program_id = 4;
   }
 }
 
@@ -115,6 +117,9 @@ message Grant {
   // The account of whoever gave it; empty: on the command line.
   string given_by = 6;
   google.protobuf.Timestamp given_at = 7;
+  // When the program that has it last did something here. Unset: it has not, or
+  // it was given to people, where nobody notes that.
+  google.protobuf.Timestamp used_at = 8;
 }
 
 // Whom a change concerns.
@@ -128,9 +133,11 @@ message Somebody {
     KIND_INVITED = 3;
     // Whoever opens an account from now on.
     KIND_NEWCOMER = 4;
+    // It works for itself.
+    KIND_PROGRAM = 5;
   }
   Kind kind = 1;
-  // Of the account.
+  // Of the account, or of the program.
   string id = 2;
   string name = 3;
 }
@@ -138,6 +145,7 @@ message Somebody {
 // An action, and who can do it from now on, or no more.
 message Shift {
   Action action = 1;
+  // Programs among them.
   repeated Somebody people = 2;
 }
 
@@ -160,7 +168,7 @@ message ProgramEffect {
   // elsewhere, signed in otherwise, or by a key.
   repeated Shift freer = 12;
   repeated Shift stricter = 13;
-  // Somebody could manage something here, and nobody can any more.
+  // People could manage something here, and nobody can any more.
   bool nobody_manages = 14;
 }
 
@@ -192,6 +200,10 @@ message ProgramRights {
   Heard heard = 9;
   // An administrator has said that it knows where people are.
   bool knows_where = 10;
+  // Other programs can have a role in it: it knows what to do with them.
+  bool takes_programs = 11;
+  // It has a key of its own, so it can have a role in others.
+  bool proves_itself = 12;
 }
 
 // A manifest by which somebody would get more.
@@ -233,6 +245,8 @@ message GetHolderRightsRequest {
   oneof who {
     string account_id = 1;
     string group_id = 2;
+    // What it may do in the others.
+    string program_id = 3;
   }
 }
 
@@ -266,6 +280,8 @@ message Through {
   Holder holder = 3;
   google.protobuf.Timestamp until = 4;
   string why = 5;
+  // As in Grant.
+  google.protobuf.Timestamp used_at = 6;
 }
 
 message WeighRequest {
@@ -294,7 +310,7 @@ message WeighResponse {
   Effect effect = 2;
   // The call has to be confirmed.
   bool confirm = 3;
-  // What people can do anyway, by something else that they have.
+  // What people and programs can do anyway, by something else that they have.
   repeated Stay stays = 4;
   // What the administrator who asks could do no more at once, from where they
   // are and as they signed in.
@@ -375,6 +391,9 @@ message WhyNotRequest {
   Needed with = 6;
   // Signed in within the last 15 minutes.
   bool lately = 7;
+  // This program asks, for itself, and not a person. How somebody signed in says
+  // nothing then.
+  string asking_program_id = 8;
 }
 
 message WhyNotResponse {
@@ -443,11 +462,12 @@ message Had {
 message Rule {
   enum Who {
     WHO_UNSPECIFIED = 0;
-    // In person or by a key.
+    // In person or by a key; and programs.
     WHO_EVERYBODY = 1;
     // The people and groups in `these`.
     WHO_THESE = 2;
-    // Keys and agents, not their owners in person.
+    // Keys and agents, not their owners in person; and programs that work for
+    // themselves.
     WHO_KEYS = 3;
   }
   // Empty in a call: a new one.

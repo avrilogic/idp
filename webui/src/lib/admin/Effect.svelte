@@ -21,7 +21,7 @@
 		title?: string;
 	} = $props();
 
-	const programs = $derived(told(weighing.answer?.effect));
+	const programs = $derived(told(weighing.answer?.effect, here));
 	const mine = $derived(fromHere(weighing.answer?.fromHere ?? []));
 	const stays = $derived(kept(weighing.answer?.stays ?? [], groups));
 	const signs: Record<Line['kind'], string> = { more: '+', less: '−', weaker: '!', same: '=' };

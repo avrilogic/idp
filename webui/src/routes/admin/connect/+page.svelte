@@ -9,10 +9,11 @@
 	import * as v from 'valibot';
 	import { goto } from '$app/navigation';
 	import { confirm } from '#lib/account/confirm.svelte.js';
+	import { elsewhere } from '#lib/admin/effect.js';
 	import { Loaded } from '#lib/admin/loaded.svelte.js';
 	import Page from '#lib/admin/Page.svelte';
 	import { askingCode, askingName, codeText } from '#lib/admin/schema.js';
-	import { errorText, pairing, program } from '#lib/api.js';
+	import { errorText, pairing, program, rights } from '#lib/api.js';
 	import FormField from '#lib/components/FormField.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -27,7 +28,8 @@
 		if (!params.code) return none;
 		try {
 			const [{ asking, programIds }, { programs }] = await Promise.all([pairing.lookAtCode({ code: params.code }), program.listPrograms({})]);
-			const there = programIds.map((id) => ({ id, name: programs.find((p) => p.id === id)?.settings?.name ?? id }));
+			const may = await Promise.all(programIds.map((id) => rights.getHolderRights({ who: { case: 'programId', value: id } })));
+			const there = programIds.map((id, i) => ({ id, name: programs.find((p) => p.id === id)?.settings?.name ?? id, may: may[i]!.programs }));
 			return { asking: asking!, there, wrong: '' };
 		} catch (err) {
 			if (ConnectError.from(err).code !== Code.NotFound) throw err;
@@ -104,6 +106,9 @@
 								At this address there is already {there.map((p) => p.name).join(', ')}. Connected anew, it goes on with a new key: what it proved itself with
 								before does not count any more. Who may use it, and all roles, stay.
 							</p>
+							{#each there.filter((p) => p.may.length) as p (p.id)}
+								<p class="text-sm"><b>The program at this address gets this, too:</b> {p.name} is {elsewhere(p.may)}.</p>
+							{/each}
 							<div class="flex flex-wrap gap-2">
 								{#each there as p (p.id)}<Button disabled={loaded.busy} onclick={() => anew(asking, p)}>Connect {p.name} anew</Button>{/each}
 								<Button variant="outline" disabled={loaded.busy} onclick={() => refuse(asking)}>Refuse</Button>

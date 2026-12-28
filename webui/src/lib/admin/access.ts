@@ -8,7 +8,7 @@ export const MOST_LINES = 9;
 export const MOST_STATIONS = 8;
 
 export interface AccessLine {
-	kind: 'everybody' | 'group' | 'single';
+	kind: 'everybody' | 'group' | 'single' | 'programs';
 	/** Of the group; empty for the others. */
 	id: string;
 	name: string;
@@ -31,16 +31,18 @@ export const count = (n: number | bigint, one: string, many: string): string => 
 type Way = Omit<AccessLine, 'stops' | 'as' | 'end'> & { lets: (a: Access) => boolean; /** Whether a role was given to it. */ has: (h: Holder) => boolean };
 
 /**
- * Who may use what: every group is a line, every program a station. Everybody
- * and single people are lines only if a program lets them in. Programs with
- * many ways in come first, so that lines end early. A role lets in, too.
+ * Who may use what: every group is a line, every program a station. Everybody,
+ * single people and programs that work for themselves are lines only if a
+ * program lets them in. Programs with many ways in come first, so that lines end
+ * early. A role lets in, too.
  */
 export function accessPlan(programs: Program[], groups: Group[], rights: ProgramRights[] = []): AccessPlan {
 	const roles = new Map(rights.filter((r) => r.version).map((r) => [r.programId, r]));
 	const ways: Way[] = [
 		{ kind: 'everybody', id: '', name: 'Everybody', note: 'with an account', lets: (a) => a.everybody, has: (h) => h.who.case === 'everybody' },
 		...groups.map(({ id, name, members }): Way => ({ kind: 'group', id, name, note: count(members, 'person', 'people'), lets: (a) => a.groupIds.includes(id), has: (h) => h.who.case === 'groupId' && h.who.value === id })),
-		{ kind: 'single', id: '', name: 'Single people', note: 'named one by one', lets: (a) => !a.everybody && a.peopleIds.length > 0, has: (h) => h.who.case === 'accountId' }
+		{ kind: 'single', id: '', name: 'Single people', note: 'named one by one', lets: (a) => !a.everybody && a.peopleIds.length > 0, has: (h) => h.who.case === 'accountId' },
+		{ kind: 'programs', id: '', name: 'Programs', note: 'for themselves', lets: () => false, has: (h) => h.who.case === 'programId' }
 	];
 	const stops = (w: Way, p: Program) => (!!p.access && w.lets(p.access)) || !!roles.get(p.id)?.grants.some((g) => w.has(g.holder!));
 	const open = (p: Program) => ways.filter((w) => stops(w, p)).length;

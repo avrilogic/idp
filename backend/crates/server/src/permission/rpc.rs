@@ -11,8 +11,8 @@ use idp_core::kernel::{Kind, TenantId, Time, Uuid, refusal};
 use idp_core::permission::{
     Access, Action, Can, Catalogue, Change, Circumstances, Effect, Fact, Factor, Give, Grant,
     Heard, Holder, InProgram, Level, Manifest, Met, Mode, NEWCOMER, Needed, Network, Preview,
-    Program, Proof, Results, RoleName, Rule, Safeguard, Sentence, Service, State, Through, Unless,
-    What, Whom,
+    Program, Proof, Results, RoleName, Rule, Safeguard, Sentence, Service, State, Subject, Through,
+    Unless, What, Whom,
 };
 
 use crate::rpcx::{self, admin, id, ids, time, to_connect};
@@ -59,6 +59,7 @@ fn read_holder(h: &pb::Holder) -> Answer<Holder> {
         Some(pb::holder::Who::AccountId(a)) => Holder::Person(id(a)?),
         Some(pb::holder::Who::GroupId(g)) => Holder::Group(id(g)?),
         Some(pb::holder::Who::Everybody(true)) => Holder::Everybody,
+        Some(pb::holder::Who::ProgramId(p)) => Holder::Program(p.clone()),
         _ => return Err(invalid("say who gets the role")),
     })
 }
@@ -381,12 +382,13 @@ fn named(p: &Program, name: &str, now: Time) -> Option<pb::Action> {
         .map(|a| action(&p.catalogue, a, gone))
 }
 
-fn holder(h: Holder) -> pb::Holder {
+fn holder(h: &Holder) -> pb::Holder {
     pb::Holder {
         who: Some(match h {
             Holder::Person(id) => pb::holder::Who::AccountId(id.to_string()),
             Holder::Group(id) => pb::holder::Who::GroupId(id.to_string()),
             Holder::Everybody => pb::holder::Who::Everybody(true),
+            Holder::Program(id) => pb::holder::Who::ProgramId(id.clone()),
         }),
         ..Default::default()
     }
@@ -404,11 +406,12 @@ fn grant(g: &Grant) -> pb::Grant {
     pb::Grant {
         id: g.id.to_string(),
         role: g.role.to_string(),
-        holder: holder(g.to).into(),
+        holder: holder(&g.to).into(),
         until: g.until.map(time).into(),
         why: g.why.clone(),
         given_by: some_id(g.given_by),
         given_at: time(g.given_at).into(),
+        used_at: g.used_at.map(time).into(),
         ..Default::default()
     }
 }
@@ -417,9 +420,10 @@ fn through(p: &Program, t: &Through) -> pb::Through {
     pb::Through {
         role: t.role.to_string(),
         title: p.role_title(&t.role).unwrap_or_default().to_owned(),
-        holder: t.to.map(holder).into(),
+        holder: t.to.as_ref().map(holder).into(),
         until: t.until.map(time).into(),
         why: t.why.clone(),
+        used_at: t.used_at.map(time).into(),
         ..Default::default()
     }
 }
@@ -448,7 +452,19 @@ fn roles(p: &Program, now: Time) -> Vec<pb::Role> {
     its.chain(own).collect()
 }
 
-fn somebody(state: &State, id: Uuid) -> pb::Somebody {
+fn somebody(state: &State, who: &Subject) -> pb::Somebody {
+    let id = match who {
+        Subject::Person(id) => *id,
+        Subject::Program(id) => {
+            let name = state.program(id).map(|p| p.name.clone());
+            return pb::Somebody {
+                kind: pb::somebody::Kind::KIND_PROGRAM.into(),
+                id: id.clone(),
+                name: name.unwrap_or_default(),
+                ..Default::default()
+            };
+        }
+    };
     let person = state.person(id);
     let kind = match person {
         Some(p) if p.open => pb::somebody::Kind::KIND_PERSON,
@@ -488,7 +504,7 @@ impl Told<'_> {
     fn shifts(&self, p: &InProgram, all: &[Can]) -> Vec<pb::Shift> {
         let mut by_action: BTreeMap<&str, Vec<pb::Somebody>> = BTreeMap::new();
         for (who, action) in all {
-            let who = somebody(self.before, *who);
+            let who = somebody(self.before, who);
             by_action.entry(action).or_default().push(who);
         }
         let shift = |(name, people)| pb::Shift {
@@ -505,12 +521,15 @@ impl Told<'_> {
     }
 
     fn in_program(&self, p: &InProgram) -> pb::ProgramEffect {
-        let people = |all: &[Uuid]| all.iter().map(|id| somebody(self.before, *id)).collect();
+        let people = |all: &[Uuid]| {
+            let all = all.iter().map(|id| Subject::Person(*id));
+            all.map(|who| somebody(self.before, &who)).collect()
+        };
         let weaker = |what: Safeguard| {
             let all = p.weaker.iter().filter(|w| w.what == what);
             let all = all.map(|w| pb::Shift {
                 action: self.action(&p.program, &w.action).into(),
-                people: people(&w.people),
+                people: w.who.iter().map(|w| somebody(self.before, w)).collect(),
                 ..Default::default()
             });
             all.collect()
@@ -582,7 +601,7 @@ fn condition(c: Met, met: bool) -> pb::Condition {
 fn rule(r: &Rule) -> pb::Rule {
     use pb::rule::Who;
     let these = match &r.is.who {
-        Whom::These(all) => all.iter().map(|h| holder(*h)).collect(),
+        Whom::These(all) => all.iter().map(holder).collect(),
         _ => vec![],
     };
     let (from, actions) = match &r.is.what {
@@ -699,6 +718,8 @@ impl Handler {
             failed: failed.into(),
             heard: heard.into(),
             knows_where: p.knows_where,
+            takes_programs: p.takes_programs(),
+            proves_itself: p.proves_itself(),
             ..Default::default()
         })
     }
@@ -740,9 +761,14 @@ impl pb::RightsService for Handler {
         let state = self.state(admin(&ctx)?.tenant).await?;
         let now = (self.0.now)();
         let found = match r.to_owned_message().who {
-            Some(pb::get_holder_rights_request::Who::AccountId(a)) => state.results(id(&a)?, now),
+            Some(pb::get_holder_rights_request::Who::AccountId(a)) => {
+                state.results(&Subject::Person(id(&a)?), now)
+            }
             Some(pb::get_holder_rights_request::Who::GroupId(g)) => {
                 state.results_of_group(id(&g)?, now)
+            }
+            Some(pb::get_holder_rights_request::Who::ProgramId(p)) => {
+                state.results(&Subject::Program(p), now)
             }
             None => return Err(invalid("say who")),
         };
@@ -751,7 +777,7 @@ impl pb::RightsService for Handler {
             Some(pb::HolderRights {
                 program_id: p.id.clone(),
                 program_name: p.name.clone(),
-                let_in: r.let_in.iter().map(|h| holder(*h)).collect(),
+                let_in: r.let_in.iter().map(holder).collect(),
                 roles: r.roles.iter().map(|t| through(p, t)).collect(),
                 actions: r.actions.iter().filter_map(|a| named(p, a, now)).collect(),
                 limits: r
@@ -816,7 +842,7 @@ impl pb::RightsService for Handler {
         let stays = preview.stays.iter().filter_map(|s| {
             let p = preview.before.program(&s.program).ok()?;
             Some(pb::Stay {
-                who: somebody(&preview.before, s.who).into(),
+                who: somebody(&preview.before, &s.who).into(),
                 action: told.action(&s.program, &s.action).into(),
                 by: through(p, &s.by).into(),
                 ..Default::default()
@@ -894,7 +920,12 @@ impl pb::RightsService for Handler {
         r: ServiceRequest<'_, pb::WhyNotRequest>,
     ) -> ServiceResult<pb::WhyNotResponse> {
         let state = self.state(admin(&ctx)?.tenant).await?;
-        let (person, now) = (id(r.account_id)?, (self.0.now)());
+        let now = (self.0.now)();
+        let who = match r.asking_program_id {
+            "" => Subject::Person(id(r.account_id)?),
+            // The page would else explain a program that is gone.
+            asks => Subject::Program(state.program(asks).map_err(to_connect)?.id.clone()),
+        };
         let p = state.program(r.program_id).map_err(to_connect)?;
         let network = new_or(r.network_id)?.and_then(|id| state.network(id));
         let c = Circumstances {
@@ -907,7 +938,7 @@ impl pb::RightsService for Handler {
             ..Circumstances::default()
         };
         let c = network.map_or(c, |n| n.around(c));
-        let why = state.why((r.program_id, person, r.action), (r.by_key, &c), now);
+        let why = state.why((r.program_id, &who, r.action), (r.by_key, &c), now);
         let why = why.map_err(to_connect)?;
         use pb::fact::Step;
         let fact = |f: &Fact| {
@@ -923,7 +954,7 @@ impl pb::RightsService for Handler {
                 },
                 Fact::Known(ok) => one(Step::STEP_KNOWN, *ok),
                 Fact::LetIn(all) => pb::Fact {
-                    let_in: all.iter().map(|h| holder(*h)).collect(),
+                    let_in: all.iter().map(holder).collect(),
                     ..one(Step::STEP_LET_IN, !all.is_empty())
                 },
                 Fact::InPerson(ok) => one(Step::STEP_IN_PERSON, *ok),
@@ -946,7 +977,7 @@ impl pb::RightsService for Handler {
             role: pb::Through {
                 role: g.role.to_string(),
                 title: p.role_title(&g.role).unwrap_or_default().to_owned(),
-                holder: holder(g.to).into(),
+                holder: holder(&g.to).into(),
                 until: g.until.map(time).into(),
                 why: g.why.clone(),
                 ..Default::default()

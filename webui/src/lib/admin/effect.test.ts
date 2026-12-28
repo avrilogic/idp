@@ -6,6 +6,8 @@ import {
 	EffectSchema,
 	FromHereSchema,
 	GrantSchema,
+	HolderRightsSchema,
+	HolderSchema,
 	Level,
 	Needed,
 	ProgramRightsSchema,
@@ -15,7 +17,8 @@ import {
 	StaySchema,
 	type Holder
 } from '../gen/idp/v1/rights_pb.js';
-import { cameSince, endingSoon, fromHere, kept, rolesOf, shortly, told, whom } from './effect.js';
+import { cameSince, elsewhere, endingSoon, fromHere, kept, letIn, rolesOf, shortly, told, whom } from './effect.js';
+import { fromHolder, person as personOf, program, read, toHolder } from './holder.js';
 
 const person = (name: string, kind = Somebody_Kind.PERSON) => create(SomebodySchema, { kind, id: name.toLowerCase(), name });
 const [bob, cleo, dan] = ['Bob', 'Cleo', 'Dan'].map((n) => person(n));
@@ -72,6 +75,34 @@ it('says by what somebody can do it anyway', () => {
 	const by = { title: 'Editor', holder: { who: { case: 'groupId', value: 'f' } } } as const;
 	const stays = [write, manage].map((action) => create(StaySchema, { who: bob!, action, by }));
 	expect(said(kept(stays, family))).toEqual(['Bob | can do this anyway (Editor, through Family) | Manage people | Write pages']);
+});
+
+const digest = create(SomebodySchema, { kind: Somebody_Kind.PROGRAM, id: 'digest', name: 'Digest' });
+const itself = { who: { case: 'programId', value: 'digest' } } as Holder;
+
+it('says that others may see what a program reads (specs/016, US1.2)', () => {
+	const see = create(ActionSchema, { name: 'page.read', title: 'Read pages', level: Level.READ });
+	const effect = (gains: object[]) => create(EffectSchema, { programs: [{ programId: 'notes', programName: 'Field Notes', gains }] });
+	const both = effect([{ action: see, people: [digest] }, { action: write, people: [digest, bob!] }]);
+	const sentence = 'Whoever may use Digest | may see there what it reads';
+	expect(said(told(both, 'notes')[0]!.lines)).toEqual(['Digest | can now | Write pages | Read pages', 'Bob | can now | Write pages', `${sentence} here`]);
+	expect(said(told(both)[0]!.lines)).toContain(`${sentence} in Field Notes`);
+	// Whoever only brings something shows nothing, and people are no program.
+	expect(told(effect([{ action: write, people: [digest] }, { action: see, people: [bob!] }]))[0]!.lines).toHaveLength(2);
+});
+
+it('says what a program is, and by what', () => {
+	expect(letIn([itself], family)).toBe('by name');
+	const by = { title: 'Reader', holder: itself };
+	expect(said(kept([create(StaySchema, { who: digest, action: write, by })], family))).toEqual(['Digest | can do this anyway (Reader, given to it) | Write pages']);
+	const roles = (programName: string, ...titles: string[]) => create(HolderRightsSchema, { programName, roles: titles.map((title) => ({ title })) });
+	expect(elsewhere([roles('Field Notes', 'Reader', 'Night shift'), roles('Wiki', 'Editor')])).toBe('Reader and Night shift in Field Notes and Editor in Wiki');
+});
+
+it('writes who has a role into an address and back', () => {
+	const bob = personOf('00000000-0000-0000-0000-000000000002');
+	for (const text of ['all', bob, program('field-notes.2')]) expect(fromHolder(create(HolderSchema, toHolder(text)))).toBe(text);
+	expect(['program:', 'program:A b', 'person:2', 'somebody'].map((t) => read(t).kind)).toEqual(['none', 'none', 'none', 'none']);
 });
 
 const rights = create(ProgramRightsSchema, {

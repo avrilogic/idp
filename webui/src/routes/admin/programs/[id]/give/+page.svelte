@@ -22,6 +22,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as RadioGroup from '#lib/components/ui/radio-group/index.js';
 	import { createForm } from '#lib/form.js';
+	import { Proof } from '#lib/gen/idp/v1/program_pb.js';
 	import Section from '#lib/look/Section.svelte';
 	import Tile from '#lib/look/Tile.svelte';
 
@@ -30,14 +31,29 @@
 	const params = useSearchParams(v.object({ to: text, role: text }), { pushHistory: false, noScroll: true });
 
 	const loaded = new Loaded(async () => {
-		const [found, { groups }, { programs }, names] = await Promise.all([
-			program.getProgram({ id }),
+		const [{ programs: every }, { groups }, { programs }, names] = await Promise.all([
+			program.listPrograms({}),
 			people.listGroups({}),
-			rights.listRights({ programId: id }),
+			rights.listRights({}),
 			namesOf([read(params.to).kind === 'person' ? read(params.to).id : ''])
 		]);
-		return { settings: found.program!.settings!, groups, names, known: [...names].map(([id, name]) => ({ id, name })), rights: programs[0]! };
+		const found = every.find((p) => p.id === id);
+		if (!found) throw new Error('This program does not exist any more.');
+		const its = programs.find((p) => p.programId === id)!;
+		// Whoever takes no programs in would not know what to do with the role (US1.7).
+		const others = its.takesPrograms ? every.filter((p) => p.id !== id) : [];
+		const proves = new Set(programs.filter((p) => p.provesItself).map((p) => p.programId));
+		return {
+			settings: found.settings!,
+			groups,
+			known: [...names].map(([id, name]) => ({ id, name })),
+			rights: its,
+			others: others.map((p) => ({ id: p.id, name: p.settings?.name ?? p.id, icon: p.settings?.icon ?? '', not: proves.has(p.id) ? undefined : without(p.proof) })),
+			alone: every.length === 1
+		};
 	});
+	/** Why a program can have no role (US1.6). */
+	const without = (proof: Proof) => (proof === Proof.SECRET ? 'Connects with a password. “Connect anew” on its page gives it a key of its own.' : 'Has no key of its own to prove itself with.');
 	const name = () => loaded.value?.settings.name ?? 'the program';
 
 	const { form, errors, submitting, enhance } = createForm(
@@ -76,13 +92,18 @@
 
 <Page title="Give a role" text={(v) => `In ${v.settings.name}`} {loaded} back={{ href: `/admin/programs/${id}`, text: loaded.value?.settings.name ?? 'Program' }}>
 	{#snippet sign({ settings })}<Tile program={{ id, name: settings.name, icon: settings.icon }} size={64} />{/snippet}
-	{#snippet children({ rights, groups, known })}
+	{#snippet children({ settings, rights, groups, known, others, alone })}
 		{#if rights.roles.length}
 			<form class="two giving" method="POST" novalidate use:enhance>
 				<Section id="what" title="Who, and what">
 					<div class="grid gap-6">
 						<FormField label="Who" errors={$errors.to}>
-							{#snippet children(attrs)}<HolderPicker bind:value={$form.to} {groups} {known} disabled={$submitting} {...attrs} />{/snippet}
+							{#snippet children(attrs)}
+								<HolderPicker bind:value={$form.to} {groups} programs={others} {known} disabled={$submitting} {...attrs} />
+								{#if !rights.takesPrograms && !alone}
+									<p class="text-xs text-muted-foreground">Other programs cannot be chosen: {settings.name} does not let any in yet.</p>
+								{/if}
+							{/snippet}
 						</FormField>
 						<FormField label="Role" errors={$errors.role}>
 							{#snippet children({ id: field, ...attrs })}

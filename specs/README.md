@@ -21,9 +21,9 @@ is the author, "we" and "our" are his; Ada and Bob are invented. "The template" 
 | 006 Machines and agents | built in 1.0.0 | keys for scripts and agents, OAuth for MCP, AuthZEN | [spec](006-machines-and-agents/spec.md), [plan](006-machines-and-agents/plan.md) |
 | 014 Reports | built in 1.0.0 | *Report a problem* in the user menu, answers by mail | [spec](014-reports/spec.md) |
 | 015 Notifications | built, not released | a bell with what happened, a choice of what comes by mail and to which address, mails as text and HTML, one sender among several processes | [spec](015-notifications/spec.md), [plan](015-notifications/plan.md) |
+| 016 Service identity | built, not released | a program gets a role in another program itself, instead of working with the key of a person | [spec](016-service-identity/spec.md), [plan](016-service-identity/plan.md) |
 | 007 Tenants for others | not built | operators, tenant admins, own domain | [spec](007-tenants/spec.md) |
 | 008 SAML and more providers | not built, only if an app needs it | SAML as provider; GitHub, Apple | [spec](008-saml-and-providers/spec.md) |
-| 016 Service identity | [decided](016-service-identity/spec.md#decisions-that-are-jeans), not built | a program gets a role in another program itself, instead of working with the key of a person | [spec](016-service-identity/spec.md), [plan](016-service-identity/plan.md) |
 
 They stand in the order in which they were built. The numbers are older: some phases were cut out of others, or put before them.
 
@@ -39,6 +39,7 @@ Built, and covered by tests, but not yet done once by hand with the real thing:
 | 009 | a new project from the template, one of each kind, signing people up through idp in a browser, and with Google |
 | 013 | the machine that writes, switched off without warning while real programs are connected (SC-1303, SC-1304). It was tried with [containers](../docu/deployment.md#drills) and a test program |
 | 014 | a report that goes into a real postgate, and its answer by mail |
+| 016 | a first pair of real programs for a week, and the key that it had before ended (SC-1601); idp switched off for an hour meanwhile (SC-1603) |
 
 Known gap: the names of own roles are not in what a program fetches, so [*Switch role*](../docu/permissions.md#one-role-at-a-time) offers only the roles of the manifest.
 
