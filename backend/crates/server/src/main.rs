@@ -222,6 +222,21 @@ async fn run(args: &[String]) -> Result<()> {
     }
 
     let parts = Parts::open(&Config::from_env()?).await?;
+    let done = in_tenant(&parts, host, &me, &command, &flags).await;
+    // Also after a refusal: whoever ends in the middle of a mail keeps the turn,
+    // and nobody else sends for a minute.
+    parts.letters.sent().await;
+    done
+}
+
+/// The commands about what one tenant has.
+async fn in_tenant(
+    parts: &Parts,
+    host: &str,
+    me: &Origin,
+    command: &str,
+    flags: &Flags<'_>,
+) -> Result<()> {
     let (t, accounts) = (parts.sites.tenants.named(host).await?.id, &parts.accounts);
     if command == "audit check" {
         return match audit::pg::check(&parts.db, t).await? {
@@ -235,14 +250,10 @@ async fn run(args: &[String]) -> Result<()> {
             )),
         };
     }
-    match words[0] {
-        "client" if words[1] == "pair" => return pair(&parts, t, &me, &flags).await,
-        "client" => return client(&parts, t, &me, words[1], &flags).await,
-        "emergency" | "keys" => {
-            emergency(&parts, t, &me, &command, &flags).await?;
-            parts.letters.sent().await;
-            return Ok(());
-        }
+    match command.split_once(' ') {
+        Some(("client", "pair")) => return pair(parts, t, me, flags).await,
+        Some(("client", what)) => return client(parts, t, me, what, flags).await,
+        Some(("emergency" | "keys", _)) => return emergency(parts, t, me, command, flags).await,
         _ => {}
     }
     let email = flags.need("--email")?;
@@ -250,10 +261,10 @@ async fn run(args: &[String]) -> Result<()> {
         let found = accounts.find(t, email).await?;
         Ok::<_, idp_core::kernel::Error>((found.data().id, found.data().version))
     };
-    match command.as_str() {
+    match command {
         "account create" => {
             let (name, admin) = (flags.need("--name")?, flags.has("--admin"));
-            let (a, password) = accounts.create(t, &me, email, name, admin).await?;
+            let (a, password) = accounts.create(t, me, email, name, admin).await?;
             println!(
                 "account {} created; password (shown once): {password}",
                 a.email()
@@ -261,15 +272,15 @@ async fn run(args: &[String]) -> Result<()> {
             return Ok(());
         }
         "account start-over" => {
-            let password = accounts.start_over(t, &me, email).await?;
+            let password = accounts.start_over(t, me, email).await?;
             println!("done; password (shown once): {password}");
             return Ok(());
         }
-        "account suspend" => accounts.suspend(t, &me, who().await?.0).await?,
-        "account resume" => accounts.resume(t, &me, who().await?.0).await?,
-        "account give-admin" => accounts.set_admin(t, &me, who().await?, true).await?,
-        "account take-admin" => accounts.set_admin(t, &me, who().await?, false).await?,
-        _ => accounts.unlock_password(t, &me, who().await?.0).await?,
+        "account suspend" => accounts.suspend(t, me, who().await?.0).await?,
+        "account resume" => accounts.resume(t, me, who().await?.0).await?,
+        "account give-admin" => accounts.set_admin(t, me, who().await?, true).await?,
+        "account take-admin" => accounts.set_admin(t, me, who().await?, false).await?,
+        _ => accounts.unlock_password(t, me, who().await?.0).await?,
     }
     println!("done");
     Ok(())

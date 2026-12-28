@@ -1,6 +1,6 @@
 //! Two processes of idp on one database, as after a second one was started:
 //! what happens once is told once, and if the one that sends dies, the other
-//! goes on (docu/mail.md).
+//! goes on (docu/mail.md). A command is a process as well, and a short one.
 
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
@@ -26,15 +26,15 @@ struct Post {
 }
 
 impl Post {
-    /// One that is `stuck` takes a mail and never says that it has it.
-    async fn open(stuck: bool) -> Post {
+    /// One that takes a mail and says after `pause` that it has it.
+    async fn open(pause: Duration) -> Post {
         let door = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = door.local_addr().unwrap().to_string();
         let mails = Arc::new(Mutex::default());
         let all = mails.clone();
         tokio::spawn(async move {
             while let Ok((line, _)) = door.accept().await {
-                tokio::spawn(talk(line, all.clone(), stuck));
+                tokio::spawn(talk(line, all.clone(), pause));
             }
         });
         Post { addr, mails }
@@ -56,7 +56,7 @@ impl Post {
     }
 }
 
-async fn talk(line: TcpStream, mails: Arc<Mutex<Vec<(String, String)>>>, stuck: bool) {
+async fn talk(line: TcpStream, mails: Arc<Mutex<Vec<(String, String)>>>, pause: Duration) {
     let (ear, mut mouth) = line.into_split();
     let mut lines = BufReader::new(ear).lines();
     mouth.write_all(b"220 test\r\n").await.unwrap();
@@ -80,9 +80,7 @@ async fn talk(line: TcpStream, mails: Arc<Mutex<Vec<(String, String)>>>, stuck: 
                     }
                 }
                 mails.lock().unwrap().push((to.clone(), id));
-                if stuck {
-                    std::future::pending::<()>().await;
-                }
+                sleep(pause).await;
                 b"250 ok\r\n"
             }
             _ => b"250 ok\r\n",
@@ -190,7 +188,7 @@ async fn one_of_them_sends_and_the_other_takes_over() {
     };
 
     // Three people, and a key of yesterday that Ada did not hear of by mail yet.
-    let post = Post::open(false).await;
+    let post = Post::open(Duration::ZERO).await;
     let host = ["tenant", "create", "--host", HOST, "--name", "Home"];
     home.command(&post, &host).await;
     for who in ["ada", "bob", "eve"] {
@@ -208,6 +206,22 @@ async fn one_of_them_sends_and_the_other_takes_over() {
          FROM addresses WHERE email = 'ada@example.test'";
     run(&mut db, yesterday.to_owned()).await;
 
+    // Whoever gives a right on the machine tells it, and ends only then: the
+    // turn of a process that is gone would hold up every mail for a minute.
+    let slow = Post::open(Duration::from_secs(1)).await;
+    for (n, what) in [(1, "give-admin"), (2, "take-admin")] {
+        let bob = ["--host", HOST, "--email", "bob@example.test"];
+        home.command(&slow, &[&["account", what], &bob[..]].concat())
+            .await;
+        let turns = sqlx::query("SELECT FROM mail_turns").fetch_all(&mut db);
+        assert_eq!(
+            turns.await.unwrap().len(),
+            0,
+            "{what} is over, and so is its turn"
+        );
+        assert_eq!(slow.got().len(), n, "{what} told it");
+    }
+
     // Both look for it as soon as they run.
     let (one, two) = tokio::join!(home.serve(&post), home.serve(&post));
     post.wait_for(1).await;
@@ -218,7 +232,10 @@ async fn one_of_them_sends_and_the_other_takes_over() {
     drop((one, two));
 
     // The first one is sending when it dies.
-    let (dead_end, post) = (Post::open(true).await, Post::open(false).await);
+    let (dead_end, post) = (
+        Post::open(Duration::MAX).await,
+        Post::open(Duration::ZERO).await,
+    );
     let (mut one, two) = tokio::join!(home.serve(&dead_end), home.serve(&post));
     one.ask_link("ada@example.test").await;
     let tried = dead_end.wait_for(1).await;
