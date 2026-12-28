@@ -332,7 +332,10 @@ pub enum News {
         term: i64,
     },
     /// To every administrator: it goes on without the other one.
-    Alone { writer: u8, since: Time },
+    Alone {
+        writer: u8,
+        since: Time,
+    },
 }
 
 impl News {

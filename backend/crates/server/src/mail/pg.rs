@@ -41,10 +41,7 @@ impl mail::Store for Store {
             )
             .bind(m.tenant.0)
             .bind(m.id)
-            .bind(
-                self.keys
-                    .seal(place((m.tenant, m.id)), letter.as_bytes())?,
-            )
+            .bind(self.keys.seal(place((m.tenant, m.id)), letter.as_bytes())?)
             .bind(now)
             .bind(m.expires_at)
             .bind(&m.event)
@@ -135,7 +132,9 @@ impl mail::Store for Store {
                 "UPDATE mails SET letter = NULL, tries = 0, next_at = 'infinity', done_at = $3 \
                  WHERE tenant_id = $1 AND id = $2"
             }
-            None => "DELETE FROM mails WHERE tenant_id = $1 AND id = $2 AND $3::timestamptz IS NOT NULL",
+            None => {
+                "DELETE FROM mails WHERE tenant_id = $1 AND id = $2 AND $3::timestamptz IS NOT NULL"
+            }
         };
         sqlx::query(sql)
             .bind(m.tenant.0)
@@ -260,14 +259,23 @@ mod tests {
             post("news@example.test", Duration::DAY).await;
             post("code@example.test", Duration::minutes(10)).await;
             s.deliver(t).await.unwrap();
-            assert_eq!(server.took()[1..], ["code@example.test", "news@example.test"]);
+            assert_eq!(
+                server.took()[1..],
+                ["code@example.test", "news@example.test"]
+            );
 
             // Another tenant sees none of it.
             let other = testdb::tenant(&db, "b").await;
             let me = Uuid::now_v7();
-            s.post(t, vec!["late@example.test".into()], &letter(), Duration::DAY, Some("e"))
-                .await
-                .unwrap();
+            s.post(
+                t,
+                vec!["late@example.test".into()],
+                &letter(),
+                Duration::DAY,
+                Some("e"),
+            )
+            .await
+            .unwrap();
             let store = Store { db, keys };
             assert_eq!(store.next(other, me, now()).await.unwrap(), Next::Nothing);
             let Next::Send(mut mail) = store.next(t, me, now()).await.unwrap() else {
@@ -279,7 +287,10 @@ mod tests {
             store.done(&mail, now()).await.unwrap();
             store.forget(other, now() + Duration::DAY).await.unwrap();
             MINUTES.store(13, Ordering::SeqCst);
-            assert!(matches!(store.next(t, me, now()).await.unwrap(), Next::Send(_)));
+            assert!(matches!(
+                store.next(t, me, now()).await.unwrap(),
+                Next::Send(_)
+            ));
         })
         .await;
     }
@@ -309,7 +320,11 @@ mod tests {
                 for one in notice.collect::<Vec<_>>() {
                     one.await.unwrap();
                 }
-                assert_eq!(server.took().len(), 2 * (round + 1), "one for each of the two");
+                assert_eq!(
+                    server.took().len(),
+                    2 * (round + 1),
+                    "one for each of the two"
+                );
             }
             // The letters are gone, and later the events as well.
             let store = &both[0].store;

@@ -4,7 +4,7 @@ import * as oidc from 'openid-client';
 import { expect, inject, it } from 'vitest';
 import { Level } from '../../src/lib/gen/idp/v1/rights_pb.js';
 import { app, fieldNotes, holder, inDays, reading } from './agent.js';
-import { Browser, fromMail, mailsTo, newPerson, refused, signedIn } from './client.js';
+import { Browser, fromMail, mailsTo, newPerson, newTo, refused, signedIn } from './client.js';
 import { call, userInfo } from './program.js';
 import { newAdmin, site } from './protected.js';
 
@@ -40,7 +40,7 @@ it('a key works at once, where and as long as its owner wants', async () => {
 	const held = holder(heard, key)!;
 	expect(held).toMatchObject({ sub, name: 'claude', agent: true, actions: ['notebook.read'] });
 	expect(holder(heard, `${key.slice(0, -1)}${key.endsWith('a') ? 'b' : 'a'}`), 'another secret').toBeUndefined();
-	expect((await mailsTo(email)).map((m) => m.Subject)).toEqual(['A key was made for your account']);
+	expect(await newTo(b)).toEqual(['A key was made for your account']);
 	// It is for programs, never for idp itself.
 	expect((await userInfo(key)).status).toBe(401);
 	// A program that does not know keys yet sees nothing of them.
@@ -54,7 +54,7 @@ it('a key works at once, where and as long as its owner wants', async () => {
 
 	const { id } = mine!;
 	const { key: next } = await b.agent.newKeySecret({ id, version: 1n, keep: true });
-	expect((await mailsTo(email, 2)).map((m) => m.Subject)).toContain('A key has a new secret');
+	expect(await newTo(b)).toContain('A key has a new secret');
 	const both = await notes.bundle();
 	expect([holder(both, key)?.id, holder(both, next)?.id]).toEqual([held.id, held.id]);
 	await refused(b.agent.changeKey({ ...wanted, id, version: 1n }), Code.Aborted);
@@ -121,7 +121,7 @@ it('an app connects itself, and its person decides', async () => {
 	await refused(b.agent.connectApp({ ...yes, until: undefined }), Code.InvalidArgument);
 	const { address } = await b.agent.connectApp(yes);
 	await refused(b.agent.connectApp(yes), Code.NotFound);
-	expect((await mailsTo(email)).map((m) => m.Subject)).toEqual(['An app was connected with your account']);
+	expect((await newTo(b))[0]).toBe('An app was connected with your account');
 
 	const answer = new URL(address);
 	expect(answer.origin + answer.pathname).toBe(back);
@@ -195,14 +195,21 @@ it('an agent asks for more, and its owner says yes', async () => {
 	expect(await wish({ ...edit, action: 'people.manage' }, key)).toEqual([403, 'refused']);
 	expect(await wish({ ...edit, action: 'notebook.read' }, key)).toEqual([409, 'has_it']);
 	expect(await wish(edit, key)).toEqual([202, undefined]);
-	const [, mail] = [await mailsTo(email, 2), (await mailsTo(email, 2)).find((m) => m.Subject === 'An agent asks you for something')!];
-	expect(mail.Text).not.toContain('typos');
+	const [mail] = await mailsTo(email);
+	expect(mail!.Subject).toBe('An agent asks you for something');
+	expect(mail!.Text).not.toContain('typos');
 	const [asked] = (await b.agent.listKeys({})).wishes;
+	// It waits at the bell until it has an answer, whether it was seen or not.
+	const { waiting, entries, count } = await b.notification.listNotifications({});
+	expect(waiting).toMatchObject([{ id: asked!.id, title: 'claude asks you for something', target: '/account#keys' }]);
+	expect(waiting[0]!.text).not.toContain('typos');
+	expect((await b.notification.markRead({ until: entries[0]!.id })).count).toBe(count - 1n);
 	expect(asked).toMatchObject({ programId: notes.id, action: 'page.edit', why: 'to fix <b>the</b> typos' });
 	await refused(b.agent.grantWish({ id: asked!.id }), Code.InvalidArgument);
 	await b.agent.refuseWish({ id: asked!.id });
 	expect(await wish(edit, key)).toEqual([403, 'refused']);
 	expect((await b.agent.listKeys({})).wishes).toEqual([]);
+	expect((await b.notification.lookAtBell({})).count).toBe(0n);
 });
 
 /** Story 5. */
@@ -246,7 +253,7 @@ it('a new password by mail ends all keys, a changed one does not', async () => {
 
 	const [back, password] = [new Browser(site), 'horses eat 42 batteries'];
 	await back.recovery.askLink({ email });
-	const token = await fromMail(email, 3);
+	const token = await fromMail(email, 2);
 	await Promise.all([notes.hears(before, (n) => !Object.keys(n.keys!).length), back.recovery.setPasswordByLink({ token, password })]);
 	expect((await (await signedIn({ email, password }, site)).agent.listKeys({})).keys).toEqual([]);
 });

@@ -84,7 +84,10 @@ fn write_waiting(w: &Waiting) -> pb::Notification {
 }
 
 fn unknown(what: &str) -> ConnectError {
-    to_connect(refusal(Refusal::Invalid, format!("there is no such {what}")))
+    to_connect(refusal(
+        Refusal::Invalid,
+        format!("there is no such {what}"),
+    ))
 }
 
 impl pb::NotificationService for Handler {
@@ -189,7 +192,9 @@ impl pb::NotificationService for Handler {
         r: ServiceRequest<'_, pb::ChooseWayRequest>,
     ) -> ServiceResult<pb::ChooseWayResponse> {
         let wanted = r.kind.as_known();
-        let kind = Kind::ALL.into_iter().find(|k| Some(write_kind(*k)) == wanted);
+        let kind = Kind::ALL
+            .into_iter()
+            .find(|k| Some(write_kind(*k)) == wanted);
         let mail = match r.mail.as_known() {
             Some(pb::MailWay::MAIL_WAY_AT_ONCE) => Mail::AtOnce,
             Some(pb::MailWay::MAIL_WAY_DAILY) => Mail::Daily,

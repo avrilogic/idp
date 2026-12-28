@@ -104,9 +104,7 @@ impl Kind {
         match self {
             Kind::Account | Kind::SignIn | Kind::Machine => &[Mail::AtOnce],
             Kind::Keys | Kind::Stands => &[Mail::AtOnce, Mail::Daily],
-            Kind::Asks | Kind::Answers | Kind::Writes => {
-                &[Mail::AtOnce, Mail::Daily, Mail::Never]
-            }
+            Kind::Asks | Kind::Answers | Kind::Writes => &[Mail::AtOnce, Mail::Daily, Mail::Never],
         }
     }
 

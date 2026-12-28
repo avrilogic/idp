@@ -66,7 +66,9 @@ impl Sheet {
             blocks.push(Block::Warn("Was it not you?", what.to_owned()));
         }
         let foot = match self.kind {
-            Kind::Account | Kind::SignIn => "This mail always comes, because it guards your account.",
+            Kind::Account | Kind::SignIn => {
+                "This mail always comes, because it guards your account."
+            }
             Kind::Machine => {
                 "You get this mail because you are an administrator. It always comes, because it guards the service."
             }
@@ -82,7 +84,12 @@ impl Sheet {
         }
     }
 
-    fn new(kind: Kind, title: &str, text: impl Into<String>, page: (&'static str, &'static str)) -> Sheet {
+    fn new(
+        kind: Kind,
+        title: &str,
+        text: impl Into<String>,
+        page: (&'static str, &'static str),
+    ) -> Sheet {
         Sheet {
             kind,
             event: None,
@@ -497,9 +504,8 @@ fn late(what: Late, since: Option<Time>) -> Sheet {
         let text = format!(
             "idp could not write {what}{since}. If the machine breaks now, what was changed since is lost."
         );
-        stands(title, &text).more(
-            "Look into the log of the service: is the disk full, or the folder gone?",
-        )
+        stands(title, &text)
+            .more("Look into the log of the service: is the disk full, or the folder gone?")
     };
     let (word, sheet) = match what {
         Late::Backup => ("backup", not_written("The backup is late", "a backup")),

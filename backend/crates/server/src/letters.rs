@@ -264,7 +264,10 @@ impl crate::mail::rpc::Writer for Letters {
             head: Head::Title("Mail works".into(), String::new()),
             blocks: vec![
                 Block::Text("This mail shows that mail works.".into()),
-                Block::Quiet("All mails of idp look like this one, light or dark as the mail program is.".into()),
+                Block::Quiet(
+                    "All mails of idp look like this one, light or dark as the mail program is."
+                        .into(),
+                ),
                 Block::Button("Open Administration, Settings", "/admin/settings".into()),
             ],
             foot: String::new(),

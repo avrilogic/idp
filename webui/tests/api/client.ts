@@ -10,6 +10,7 @@ import { JoinService } from '../../src/lib/gen/idp/v1/join_pb.js';
 import { LogService } from '../../src/lib/gen/idp/v1/log_pb.js';
 import { MeService } from '../../src/lib/gen/idp/v1/me_pb.js';
 import { MoveService } from '../../src/lib/gen/idp/v1/move_pb.js';
+import { NotificationService } from '../../src/lib/gen/idp/v1/notification_pb.js';
 import { OutpostService } from '../../src/lib/gen/idp/v1/outpost_pb.js';
 import { PairingService } from '../../src/lib/gen/idp/v1/pairing_pb.js';
 import { PeopleService } from '../../src/lib/gen/idp/v1/people_pb.js';
@@ -126,6 +127,7 @@ export class Browser {
 	visit = createClient(VisitService, this.transport);
 	agent = createClient(AgentService, this.transport);
 	report = createClient(ReportService, this.transport);
+	notification = createClient(NotificationService, this.transport);
 
 	/** The first step of the sign-in page. For a plain account it is the only one. */
 	async enter(who: { email: string; password: string }) {
@@ -203,9 +205,16 @@ export function withHost(
 	});
 }
 
+/** What is new at the bell of somebody, the newest first. */
+export async function newTo(b: Browser): Promise<string[]> {
+	const { entries } = await b.notification.listNotifications({ onlyNew: true });
+	return entries.map((e) => e.title);
+}
+
 interface Mail {
 	Subject: string;
 	Text: string;
+	HTML: string;
 }
 
 /** Almost every test signs in with several browsers; only one asks for these mails. */

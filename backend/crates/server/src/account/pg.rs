@@ -1467,9 +1467,9 @@ mod tests {
 
     use idp_core::account::{
         ATTEMPT_LENGTH, Allowed, Arrived, Client, Codes as _, Duties, Entered, IN_A_ROW, Letter,
-        Moving, Newcomer, News, Offered, PROOF_LENGTH, Parts, Passkeys, Place, Post, Reader,
-        RECOVERY_CODES, SESSION_LENGTH, Secrets, Service, SignedIn, Site, Store as _, Stranger,
-        Upstreams, With,
+        Moving, Newcomer, News, Offered, PROOF_LENGTH, Parts, Passkeys, Place, Post,
+        RECOVERY_CODES, Reader, SESSION_LENGTH, Secrets, Service, SignedIn, Site, Store as _,
+        Stranger, Upstreams, With,
     };
     use idp_core::kernel::{Duration, Origin};
     use sha2::{Digest, Sha256};

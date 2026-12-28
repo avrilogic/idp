@@ -67,8 +67,9 @@ use connectrpc::{ConnectRpcService, Limits};
 use idp_api::v1::{
     AddressServiceExt, AgentServiceExt, FactorServiceExt, HealthServiceExt, JoinServiceExt,
     LogServiceExt, MailServiceExt, MeServiceExt, MoveServiceExt, NotificationServiceExt,
-    OutpostServiceExt, PairingServiceExt, PeopleServiceExt, ProgramServiceExt, RecoveryServiceExt, ReportServiceExt,
-    RightsServiceExt, SettingsServiceExt, SignInServiceExt, UpstreamServiceExt, VisitServiceExt,
+    OutpostServiceExt, PairingServiceExt, PeopleServiceExt, ProgramServiceExt, RecoveryServiceExt,
+    ReportServiceExt, RightsServiceExt, SettingsServiceExt, SignInServiceExt, UpstreamServiceExt,
+    VisitServiceExt,
 };
 use idp_core::account::{Method as Way, News, Session, Strength};
 use idp_core::kernel::{Duration as Span, Origin, Result, TenantId, Time, Uuid};

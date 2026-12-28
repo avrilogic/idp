@@ -12,7 +12,8 @@ use crate::db::Db;
 
 pub struct Store(pub Db);
 
-const COLUMNS: &str = "id, account_id, kind, event, title, text, target, at, listed, read_at, daily";
+const COLUMNS: &str =
+    "id, account_id, kind, event, title, text, target, at, listed, read_at, daily";
 
 /// None: a newer idp wrote it, of a kind that this one does not know.
 fn read(t: TenantId, row: &PgRow) -> Result<Option<Entry>> {
@@ -339,7 +340,10 @@ mod tests {
             let new = |title: &str| (title.to_owned(), false);
             let read = |title: &str| (title.to_owned(), true);
             let all = Filter::default();
-            assert_eq!(list(all).await, [new("backup"), new("key"), new("password")]);
+            assert_eq!(
+                list(all).await,
+                [new("backup"), new("key"), new("password")]
+            );
             let administration = |a| Filter {
                 administration: Some(a),
                 ..all
@@ -367,7 +371,11 @@ mod tests {
             let (entries, _) = s.entries(ada, all, None).await.unwrap();
             tell(Kind::Answers, "answer").await;
             s.mark_read(ada, &[entries[2].id]).await.unwrap();
-            assert_eq!(s.count(ada).await.unwrap(), 4, "answer, backup, key, the wish");
+            assert_eq!(
+                s.count(ada).await.unwrap(),
+                4,
+                "answer, backup, key, the wish"
+            );
             s.mark_read_until(ada, entries[0].id).await.unwrap();
             assert_eq!(s.count(ada).await.unwrap(), 2);
             let only_new = Filter {
@@ -389,7 +397,11 @@ mod tests {
             }
             tell(Kind::Asks, "another wish").await;
             tell(Kind::Answers, "another answer").await;
-            assert_eq!(s.waiting(ada).await.unwrap(), [], "they do not want to see it");
+            assert_eq!(
+                s.waiting(ada).await.unwrap(),
+                [],
+                "they do not want to see it"
+            );
             NOW.store(18 * 60 + 1, Ordering::SeqCst);
             tell(Kind::Keys, "too late").await;
             for _ in 0..2 {
@@ -428,7 +440,8 @@ mod tests {
 
             // The choice is in the log, and in the database as it was.
             let mut tx = db.tenant(t).await.unwrap();
-            let log = "SELECT after FROM audit WHERE action = 'notifications.choose' ORDER BY number";
+            let log =
+                "SELECT after FROM audit WHERE action = 'notifications.choose' ORDER BY number";
             let log: Vec<String> = sqlx::query_scalar(log).fetch_all(tx.on()).await.unwrap();
             drop(tx);
             let address = Uuid::from_u128(7);
@@ -466,7 +479,10 @@ mod tests {
             // Nobody else sees any of it, in no tenant.
             let eve = person(&db, t).await;
             let b = testdb::tenant(&db, "b").await;
-            let elsewhere = Actor { tenant: b, id: ada.id };
+            let elsewhere = Actor {
+                tenant: b,
+                id: ada.id,
+            };
             for other in [eve, elsewhere] {
                 assert_eq!(s.count(other).await.unwrap(), 0);
                 assert!(s.entries(other, all, None).await.unwrap().0.is_empty());
@@ -475,14 +491,26 @@ mod tests {
                 s.mark_read_until(other, first[0].id).await.unwrap();
                 s.store.told_the_day(other, now()).await.unwrap();
             }
-            s.store.save_ways(elsewhere, &ways, &by.note(now(), "x", "account", ada.id))
+            s.store
+                .save_ways(elsewhere, &ways, &by.note(now(), "x", "account", ada.id))
                 .await
                 .unwrap();
             assert_eq!(s.ways(elsewhere).await.unwrap(), Ways::default());
-            s.keep(elsewhere, &news(Kind::Keys, "x"), way).await.unwrap();
-            assert!(s.store.for_the_day(b, now() + KEPT).await.unwrap().is_empty());
+            s.keep(elsewhere, &news(Kind::Keys, "x"), way)
+                .await
+                .unwrap();
+            assert!(
+                s.store
+                    .for_the_day(b, now() + KEPT)
+                    .await
+                    .unwrap()
+                    .is_empty()
+            );
             s.store.forget(b, now() + KEPT).await.unwrap();
-            assert_eq!(s.count(ada).await.unwrap(), 3 + i64::try_from(PAGE).unwrap());
+            assert_eq!(
+                s.count(ada).await.unwrap(),
+                3 + i64::try_from(PAGE).unwrap()
+            );
 
             // After 90 days it is over.
             NOW.fetch_add(91 * 24 * 60, Ordering::SeqCst);

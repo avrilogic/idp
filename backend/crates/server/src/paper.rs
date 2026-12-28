@@ -87,7 +87,9 @@ impl Paper {
             parts.push(match block {
                 Block::Text(t) | Block::Quiet(t) | Block::Quote(t) => t.trim().to_owned(),
                 Block::Facts(all) => {
-                    let all = all.iter().map(|(name, value)| format!("    {name}: {value}"));
+                    let all = all
+                        .iter()
+                        .map(|(name, value)| format!("    {name}: {value}"));
                     all.collect::<Vec<_>>().join("\n")
                 }
                 Block::Things(all) => {
@@ -96,12 +98,10 @@ impl Paper {
                         .map(|t| format!("- {}\n  {}\n  {}", t.title, t.text, t.at));
                     all.collect::<Vec<_>>().join("\n\n")
                 }
-                Block::Button(label, to) | Block::Link(label, to) => {
-                    match house.address(to) {
-                        Some(address) => format!("{label}:\n{address}"),
-                        None => continue,
-                    }
-                }
+                Block::Button(label, to) | Block::Link(label, to) => match house.address(to) {
+                    Some(address) => format!("{label}:\n{address}"),
+                    None => continue,
+                },
                 Block::Warn(lead, t) => format!("{lead} {t}"),
             });
         }
@@ -498,7 +498,11 @@ mod tests {
             ..paper(vec![])
         };
         let letter = code.letter(&house());
-        assert!(letter.text.starts_with("Your code for Example <House>:\n\n    4821 7390\n"));
+        assert!(
+            letter
+                .text
+                .starts_with("Your code for Example <House>:\n\n    4821 7390\n")
+        );
         assert!(letter.html.contains(">4821 7390</p>"));
     }
 
@@ -526,7 +530,15 @@ mod tests {
     #[test]
     fn nothing_is_fetched() {
         let html = paper(all("x")).letter(&house()).html;
-        for word in ["src=", "url(", "@import", "<link", "<img", "<script", "@font-face"] {
+        for word in [
+            "src=",
+            "url(",
+            "@import",
+            "<link",
+            "<img",
+            "<script",
+            "@font-face",
+        ] {
             assert!(!html.contains(word), "{word}");
         }
         let links = html.matches("href=\"").count();
@@ -598,7 +610,10 @@ mod tests {
             let ours = u32::from_str_radix(&ours[1..], 16).unwrap();
             for (shift, theirs) in [16, 8, 0].into_iter().zip(theirs) {
                 let ours = f64::from(ours >> shift & 0xff);
-                assert!((ours - theirs).abs() < 1.0, "{name}: {ours} is not {theirs}");
+                assert!(
+                    (ours - theirs).abs() < 1.0,
+                    "{name}: {ours} is not {theirs}"
+                );
             }
         }
     }

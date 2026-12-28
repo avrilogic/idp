@@ -86,7 +86,7 @@ it('writes when a browser signs in that the account has not seen (FR-037)', asyn
 	expect(more).toEqual([]);
 	expect(mail!.Text).toContain(phone.headers['X-Forwarded-For']);
 	expect(mail!.Text).toContain(`${url}/account#browsers`);
-	expect(mail!.Text).toMatch(/\d{4}-\d\d-\d\d \d\d:\d\d UTC/);
+	expect(mail!.Text).toMatch(/\d+ [A-Z][a-z]+ \d{4}, \d\d:\d\d UTC/);
 
 	// Known from now on, and so is the first one.
 	await phone.enter(who);
