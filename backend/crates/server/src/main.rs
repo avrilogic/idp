@@ -102,6 +102,11 @@ async fn main() -> ExitCode {
     }
 }
 
+/// So long a command waits for its mails, after it has said what it did.
+const MAILS_OF_A_COMMAND: Duration = Duration::from_secs(30);
+/// So long the service does when it stops. Docker ends it after ten seconds.
+const MAILS_AT_THE_END: Duration = Duration::from_secs(5);
+
 async fn run(args: &[String]) -> Result<()> {
     let words = args.iter().take_while(|a| !a.starts_with("--"));
     let words: Vec<&str> = words.map(String::as_str).collect();
@@ -223,9 +228,8 @@ async fn run(args: &[String]) -> Result<()> {
 
     let parts = Parts::open(&Config::from_env()?).await?;
     let done = in_tenant(&parts, host, &me, &command, &flags).await;
-    // Also after a refusal: whoever ends in the middle of a mail keeps the turn,
-    // and nobody else sends for a minute.
-    parts.letters.sent().await;
+    // Also after a refusal: something may have been told before it.
+    parts.letters.sent(MAILS_OF_A_COMMAND).await;
     done
 }
 
@@ -343,7 +347,7 @@ async fn restore(flags: &Flags<'_>) -> Result<()> {
                 .tell_admins(t, News::OnMachine(OnMachine::Restored))
                 .await?;
         }
-        parts.letters.sent().await;
+        parts.letters.sent(MAILS_OF_A_COMMAND).await;
         println!("people can sign in again; an idp that runs notices it within a few seconds");
         return Ok(());
     }
@@ -440,7 +444,7 @@ async fn seal_rotate(me: &Origin) -> Result<()> {
         parts.accounts.note_reseal(t, me, keys.first()).await?;
     }
     let count = idp_server::reseal::rotate(&parts.db, &keys).await?;
-    parts.letters.sent().await;
+    parts.letters.sent(MAILS_OF_A_COMMAND).await;
     println!(
         "{count} values are sealed with the key {} now",
         keys.first()
@@ -826,6 +830,7 @@ async fn serve_people(
         () = patience => tracing::warn!("stopped with requests still open"),
     }
     ending.abort();
+    parts.letters.sent(MAILS_AT_THE_END).await;
     // A change that waits for a copy that is gone would hold it up.
     let _ = tokio::time::timeout(Duration::from_secs(2), parts.db.close()).await;
     Ok(())

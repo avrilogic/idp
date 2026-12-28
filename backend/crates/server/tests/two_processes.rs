@@ -231,6 +231,21 @@ async fn one_of_them_sends_and_the_other_takes_over() {
     assert_eq!(told[0].0, "ada@example.test");
     drop((one, two));
 
+    // One that is told to stop in the middle of a mail ends after it.
+    #[cfg(unix)]
+    {
+        let before = slow.got().len();
+        let mut one = home.serve(&slow).await;
+        one.ask_link("eve@example.test").await;
+        slow.wait_for(before + 1).await;
+        let stop = format!("kill -TERM {}", one.process.id().unwrap());
+        let told = Command::new("sh").args(["-c", &stop]).status().await;
+        assert!(told.unwrap().success());
+        assert!(one.process.wait().await.unwrap().success());
+        let turns = sqlx::query("SELECT FROM mail_turns").fetch_all(&mut db);
+        assert_eq!(turns.await.unwrap().len(), 0, "it gave the turn back");
+    }
+
     // The first one is sending when it dies.
     let (dead_end, post) = (
         Post::open(Duration::MAX).await,

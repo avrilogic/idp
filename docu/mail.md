@@ -75,7 +75,8 @@ notice that the backup is late.
 **One sends.** Whoever has a mail to send takes the turn in the table `mail_turns`: its name and a minute, by the clock of the database, since the clocks
 of two machines differ. Each mail begins the minute anew. Everybody else leaves it alone, and the one whose turn it is looks once more after each mail,
 so it also sends what the others wrote down meanwhile. If it dies, the turn runs out, and the next one that looks (each does once a minute) goes on.
-A command such as `idp account give-admin` sends like any other process, so it ends only when that is done.
+Who ends in the middle of a mail would hold up the others for that minute: so a command waits for its mails for up to 30 seconds, and a service that is
+stopped for up to 5.
 Codes go before news: the mail that runs out first is sent first.
 
 **An event has a name.** News that several processes can notice carry one, for example `typing wiki 2026-12-28`. Its hash with the address may be there

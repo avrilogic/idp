@@ -28,13 +28,18 @@ pub struct Letters {
     pub mails: Arc<mail::Service>,
     pub notifications: Arc<notification::Service>,
     pub sites: Sites,
-    /// Held by whoever is sending in the background.
+    /// Held by whoever is sending.
     pub sending: Arc<RwLock<()>>,
 }
 
 impl Letters {
     /// Sends what is due. It is tried again every minute (`Parts`).
     pub async fn deliver(&self, t: TenantId) {
+        let _sending = self.sending.read().await;
+        self.send_due(t).await;
+    }
+
+    async fn send_due(&self, t: TenantId) {
         match self.mails.deliver(t).await {
             Ok(failed) => {
                 for (subject, e) in failed {
@@ -59,7 +64,7 @@ impl Letters {
         let me = self.clone();
         let sending = self.sending.clone().read_owned().await;
         tokio::spawn(async move {
-            me.deliver(t).await;
+            me.send_due(t).await;
             drop(sending);
         });
         Ok(())
@@ -108,9 +113,16 @@ impl Letters {
         self.mails.tidy(t).await
     }
 
-    /// Waits for what is on its way. A command would end before.
-    pub async fn sent(&self) {
-        drop(self.sending.write().await);
+    /// Waits for what is on its way before a process ends: one that ends in the
+    /// middle of a mail keeps the turn, and nobody else sends for a minute. No
+    /// longer than `most`, since the mail server may be away.
+    pub async fn sent(&self, most: std::time::Duration) {
+        if tokio::time::timeout(most, self.sending.write())
+            .await
+            .is_err()
+        {
+            tracing::warn!("the mail server takes long; what waits goes out by itself in a minute");
+        }
     }
 }
 
