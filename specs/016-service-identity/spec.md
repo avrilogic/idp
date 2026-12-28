@@ -1,6 +1,6 @@
 # Feature Specification: Service identity, a program acts for itself
 
-**Created**: 2026-12-28 · **Status**: built, not released ([decisions](#decisions-that-are-jeans)) ·
+**Created**: 2026-12-28 · **Status**: built in 1.2.0 ([decisions](#decisions-that-are-jeans)) ·
 **Needs**: cut A of [004](../004-permissions/spec.md), [006](../006-machines-and-agents/spec.md), cut 1 of [012](../012-pairing/spec.md)
 
 **Input**: a program that is connected with idp gets a role in another program itself, instead of working there with the key of a person.

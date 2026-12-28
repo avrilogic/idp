@@ -20,8 +20,8 @@ is the author, "we" and "our" are his; Ada and Bob are invented. "The template" 
 | 005 Outposts | built in 1.0.0 | a sign-in before apps that have none, beside nginx, Caddy or Traefik | [spec](005-outposts/spec.md), [plan](005-outposts/plan.md) |
 | 006 Machines and agents | built in 1.0.0 | keys for scripts and agents, OAuth for MCP, AuthZEN | [spec](006-machines-and-agents/spec.md), [plan](006-machines-and-agents/plan.md) |
 | 014 Reports | built in 1.0.0 | *Report a problem* in the user menu, answers by mail | [spec](014-reports/spec.md) |
-| 015 Notifications | built, not released | a bell with what happened, a choice of what comes by mail and to which address, mails as text and HTML, one sender among several processes | [spec](015-notifications/spec.md), [plan](015-notifications/plan.md) |
-| 016 Service identity | built, not released | a program gets a role in another program itself, instead of working with the key of a person | [spec](016-service-identity/spec.md), [plan](016-service-identity/plan.md) |
+| 015 Notifications | built in 1.2.0 | a bell with what happened, a choice of what comes by mail and to which address, mails as text and HTML, one sender among several processes | [spec](015-notifications/spec.md), [plan](015-notifications/plan.md) |
+| 016 Service identity | built in 1.2.0 | a program gets a role in another program itself, instead of working with the key of a person | [spec](016-service-identity/spec.md), [plan](016-service-identity/plan.md) |
 | 007 Tenants for others | not built | operators, tenant admins, own domain | [spec](007-tenants/spec.md) |
 | 008 SAML and more providers | not built, only if an app needs it | SAML as provider; GitHub, Apple | [spec](008-saml-and-providers/spec.md) |
 

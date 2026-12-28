@@ -1,6 +1,6 @@
 # Notifications
 
-**Feature**: `015-notifications` | **Created**: 2026-12-28 | **Status**: built, not released
+**Feature**: `015-notifications` | **Created**: 2026-12-28 | **Status**: built in 1.2.0
 
 **Input**: Jean, 2026-12-28: mails that look good, made from templates; people choose what comes and on which way; it has to work with several
 processes, of which only one sends, so that an event does not arrive twice. The same module goes into the template afterwards.

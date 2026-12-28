@@ -21,7 +21,7 @@ entry; each part has a page of its own.
 | [../specs](../specs/README.md) | the phases, each with requirements and acceptance |
 
 Status: designed 2026-12-24. Built in 1.0.0: phases 001 to 006 and 009 to 014. Built
-after it: 015 (notifications) and 016 (programs that act for themselves). Not
+in 1.2.0: 015 (notifications) and 016 (programs that act for themselves). Not
 built: 007 (tenants for others) and 008 (SAML, more providers). What was built and
 never tried outside of tests: [not tried yet](../specs/README.md#not-tried-yet).
 
