@@ -48,7 +48,7 @@ Limits are in `backend/crates/core/src/report`. The log of idp does not name rep
 
 ## Answers
 
-An answer written in postgate reaches the person by mail, at all their confirmed addresses. Without a mail server the
+An answer written in postgate reaches the person at the bell and by mail, at the address they [chose](notifications.md). Without a mail server the
 answers stay in postgate. A change of the state without a text sends no mail. Answers older than three days are passed over, or
 all of them would go out once more after a [restored backup](operations.md#backup-and-restore).
 

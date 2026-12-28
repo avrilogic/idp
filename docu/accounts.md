@@ -70,7 +70,7 @@ or a link, a network causes at most 30.
 | Part | Rule |
 |---|---|
 | Id | uuid; it is the `sub` in every token, never reused, the same for all services of the tenant |
-| E-mail | up to five, one is primary; each was confirmed with a code and is unique in the tenant. People sign in with any of them |
+| E-mail | up to five, one is primary; each was confirmed with a code and is unique in the tenant. People sign in with any of them, and choose [which one gets the mails](notifications.md#several-addresses) |
 | Username | optional, unique, set by an admin only, never given to somebody else. Some programs know people by username and not by e-mail; if people could choose it, they could choose somebody's account there |
 | Name | free text of the owner; programs hear it at the next sign-in |
 | Photo | only the owner sees it, in idp. The browser cuts it to a small square and draws it anew, so nothing of the camera (such as the place) stays in it |
@@ -207,7 +207,7 @@ changing one's own factors: remove the lost passkey, add a new one. Administrati
 after the new one has been used.
 
 Every recovery and every change of a factor or address sends mail to all addresses, and
-says how to undo it.
+says how to undo it. Everything else goes to one, which its owner chooses ([notifications](notifications.md#several-addresses)).
 
 **A removed address opens the way back for 7 more days**, if it had belonged to the account
 longer than the primary one. It signs nobody in and nobody else can take it meanwhile. So a
@@ -272,7 +272,7 @@ flowchart LR
 | End | 90 days to begin with. *No end* is there to choose, for both kinds; the connection of an app ends after a year at most | keys that run out unnoticed stop several programs at once. An app is connected again with one click, a key has to be carried to where it is used |
 | A connection of an app | is a key too, for one program, with a secret that changes by itself | one list, one way to check, one way to end it |
 | Limit | *look*, *look and change* or single actions by name. What manages only by name, `person_only` and what wants a proof never | a new version of a program can bring actions to a key, but none that manages |
-| Making one, letting it do more, a new secret, connecting an app | wants a sign-in of the last 15 minutes, and a mail goes out | T32, T58 |
+| Making one, letting it do more, a new secret, connecting an app | wants a sign-in of the last 15 minutes, and its owner is told: in idp, and by mail once a day or at once. Nobody can switch the mail off | T32, T58 |
 | Letting it do less, ending it | at once, without that | nobody should hesitate |
 | New secret | the old one ends at once, or works for another day | nothing stands still while it is replaced |
 | Suspended, or no longer let into a program | the keys rest, and come back with the account | they are the same person's |

@@ -54,6 +54,7 @@ The wiring is in one place and is the only code that knows everything.
 | `core/src/permission/ask.rs`, `server/src/authzen.rs` | one decision for a program without a kit, by the same evaluator |
 | `core/src/keys` | which signing key is next, active, old |
 | `core/src/mail` | the outbox: mails that wait until the mail server takes them ([mail](mail.md)) |
+| `core/src/notification`, `server/src/notification` | what people are told in idp and what by mail, and what they chose ([notifications](notifications.md)) |
 | `core/src/instance` | which of [two instances](instances.md) writes: `next` says for every state what to do, `witness.rs` what the witness agrees to. `course.rs` tries both with 100,000 random courses of failures |
 | `core/src/report`, `server/src/report` | takes [reports](reports.md) and passes them on; `postgate.rs` speaks to the inbox |
 | `core/src/audit` | reading the audit log; it is written with each change |
@@ -73,7 +74,7 @@ The wiring is in one place and is the only code that knows everything.
 | `server/src/audit` | reads the audit log, seals it once a minute and checks it |
 | `server/src/{tenant,account}/{pg,rpc}.rs` | adapters of the modules; `account/rpc.rs` also holds the interceptor that demands a session, the right to administer, and the confirmation of an act |
 | `server/src/instance` | does what `next` says: `pg.rs` (the database copies, waits, is raised), `peer.rs` and `tls.rs` (the port between the two and to the witness), `witness.rs`. It starts and stops the rest of the server as one piece |
-| `server/src/letters.rs` | every mail idp writes |
+| `server/src/{letters,news,paper}.rs` | what idp writes: `news.rs` has the words for what happened, `letters.rs` sends them the way that somebody chose, `paper.rs` makes text and HTML of one description |
 | `server/src/{config,secrets,rpcx,webui}.rs` | platform code; `rpcx` maps errors |
 | `scripts/two` | two real instances, a witness, and cables that are cut: `node --test scripts/two/two.test.mjs` with PostgreSQL 19 on Linux |
 | `server/tests/architecture.rs` | the dependency rule as a test |

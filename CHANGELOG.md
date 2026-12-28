@@ -4,6 +4,16 @@ What changed for people who run idp or connect a program. The rules for the numb
 
 ## Not released yet
 
+Changes the tables (migration 0024). Version 1.1 runs on them, so the way back is open.
+
+- **A bell shows what happened** to your account, what an agent asks and, for administrators, what stands still. *Show all* keeps it for 90 days.
+- **You choose what comes by mail**: at once, once a day or never, for each kind (*Account → What you are told*). What guards the account always comes at once.
+- **Fewer mails without choosing anything.** News of keys and apps comes once a day, and an ordinary hand-over between two instances stands at the bell only.
+- **With several addresses, everyday mails go to one of them**, which you choose; before they went to all. What changes the way into your account still
+  goes to all.
+- **Mails look like idp**, light and dark, on a phone as well. They load nothing from anywhere, and the text version says the same.
+- **Several processes at one database send a mail once.** One of them sends, and another takes over within two minutes if it is gone
+  ([docu/mail.md](docu/mail.md#one-event-one-mail)).
 - **The backup after an update is there again.** An instance that took over the writing and brought the tables up to date in the same second had only the
   backup from before: the one with the new tables was refused, since both had the same name, and came the night after. Now it waits for the next second.
 

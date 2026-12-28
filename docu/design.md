@@ -127,7 +127,7 @@ One place for them; the other pages refer to it.
 | ID token | 2 min | read once, by the callback |
 | Service waits for the confirmation | 5 s | normally it is there before the browser |
 | Access token for idp's own API | 10 min, opaque | revocable, no key to steal |
-| Session at idp | 30 days, 14 days unused | as in the template |
+| Session at idp | 30 days, 14 days unused | as in the template. What an open page asks by itself is no use |
 | [Step-up](accounts.md#step-up-once-more-for-what-matters): administration, changes of factors, sensitive actions of services | sign-in no older than 15 min, with the strongest factor | a stolen cookie must not be enough |
 | Giving rights, resetting factors, adding services, their keys or redirect addresses | a touch of the passkey each time | a program in a signed-in browser must not be enough |
 | [Key of an agent or a script](accounts.md#machines-and-agents) | 90 days to begin with, any day or no end if its owner chooses that | one that runs out unnoticed stops programs |
@@ -141,6 +141,8 @@ One place for them; the other pages refer to it.
 | Data may be old, normal actions | 24 h ([decision](#decisions-that-are-jeans)) | outage of idp overnight must not close everything |
 | Data may be old, sensitive actions | 15 min | |
 | Undelivered events are kept | 30 days, then a full comparison | |
+| [Notifications](notifications.md) in the list | 90 days | the log goes further back |
+| Turn of the process that sends mails | 1 min, anew with each mail | longer than a mail takes, short enough for a code |
 | Copy of the audit log off the machine | every minute | a restore must know what was ended after the backup |
 | New signing key | every 90 days, published 7 days before use | |
 | New password | at least 15 characters | NIST 800-63B-4 for passwords that stand alone |

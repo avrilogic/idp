@@ -1,16 +1,15 @@
 # Notifications
 
-**Feature**: `015-notifications` | **Created**: 2026-12-28 | **Status**: mails and outbox built; the list in idp and the choice of ways wait for Jean's
-word on the draft
+**Feature**: `015-notifications` | **Created**: 2026-12-28 | **Status**: built, not released
 
 **Input**: Jean, 2026-12-28: mails that look good, made from templates; people choose what comes and on which way; it has to work with several
 processes, of which only one sends, so that an event does not arrive twice. The same module goes into the template afterwards.
 
-How mails are made and sent: [docu/mail.md](../../docu/mail.md).
+How it works: [docu/notifications.md](../../docu/notifications.md). How mails are made and sent: [docu/mail.md](../../docu/mail.md). How it was built: [plan](plan.md).
 
-## Every mail of today
+## Every mail before this
 
-Read from `letters.rs` on 2026-12-28. *Who* is every confirmed address of the person, unless it says something else.
+Read from `letters.rs` on 2026-12-28. Each went to every confirmed address of the person, unless it says something else.
 
 | Mail | When | Kind |
 |---|---|---|
@@ -66,6 +65,15 @@ Read from `letters.rs` on 2026-12-28. *Who* is every confirmed address of the pe
 2. **Given** a kind that guards the account, **then** nobody can switch its mail off, neither on the page nor by a call.
 3. **Given** somebody who never chose anything, **then** they get fewer mails than before, and none of those that guard the account is missing.
 
+### US5 Several addresses (P2)
+
+Jean, 2026-12-28, on the draft: an account often has more than one address, if only because Google is linked.
+
+1. **Given** two addresses, **when** a key is made, **then** the mail goes to the one that was chosen for mails, and not to both.
+2. **Given** two addresses, **when** the way into the account changes, **then** both get the mail.
+3. **Given** more than one address, **then** each kind can have its own; with only one, the page does not speak of it.
+4. **When** a chosen address is removed, **then** its mails go to the one for all mails, or to the primary one.
+
 ## Requirements
 
 - **FR-1501** Every mail is `multipart/alternative`, text first. Both parts come from one description of the mail, so they cannot differ.
@@ -77,6 +85,10 @@ Read from `letters.rs` on 2026-12-28. *Who* is every confirmed address of the pe
 - **FR-1507** A mail that is sent again after a crash has the same `Message-ID`.
 - **FR-1508** Codes, links and what guards the account come by mail at once and always.
 - **FR-1509** A way is a value of its own per kind, so that another one (push) is one more value and no new page.
+- **FR-1510** What changes the way into the account, or opened it with a linked account, goes to every confirmed address. Everything else goes to one.
+- **FR-1511** Choosing the address for mails needs a fresh sign-in, is logged, and is told to every address.
+- **FR-1512** What an open page asks by itself does not keep a session alive.
+- **FR-1513** A previous version of idp runs on the new tables (FR-1309).
 
 ## What cannot be promised
 

@@ -76,7 +76,7 @@ The pictures of the README and the [user guide](user-guide.md) come out of the b
 ```sh
 cd webui && npm run build
 IDP_BIN=../backend/target/debug/idp IDP_PICTURES=<folder> IDP_PICTURE_SCALE=2 IDP_PICTURE_MODE=light \
-  npm run test:browser -- guide looks agents
+  npm run test:browser -- guide looks agents notifications
 ```
 
 What the guide shows of them lies in `docu/images`, cut to what matters and saved as WebP, 1600 pixels wide.
@@ -121,7 +121,7 @@ needs it before anybody is signed in; a small script in `app.html` sets it befor
 - **A new look:** a line in `looks.ts` and `frames.ts`, a style sheet imported in `app.css`, five components.
 - **Another default:** `defaultLook` in `looks.ts` and `data-look` in `app.html`; a test checks that they agree.
 - **Toasts** belong to the look too: the part *What has just been done* in each style sheet.
-- **Check it:** `looks.test.ts`, `steps.test.ts` and `administration.test.ts` in `webui/tests/browser` go through all looks, colours, light
+- **Check it:** `looks.test.ts`, `steps.test.ts`, `notifications.test.ts` and `administration.test.ts` in `webui/tests/browser` go through all looks, colours, light
   and dark, wide and narrow, and name what is too faint, too small, cut off or beside the page.
 
 ## shadcn-svelte components

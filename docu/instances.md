@@ -138,7 +138,7 @@ What "the later one wins" would mean for each kind. This is the reason for the r
 | Works once | `codes`, `requests`, `mail_codes`, `accounts.recovery`, `accounts.app_step`, `seen_assertions`, `attempts`, `invitations` | **never.** It needs one place that decides. For codes from the app the standard says so: [never accept one twice](https://www.rfc-editor.org/rfc/rfc6238.txt) |
 | Exists once | `addresses.email`, `usernames`, `groups.name` in a tenant, `passkeys.credential_id`, `upstream_links` by subject, `tenant_hosts` | **never.** Kanidm makes [both sides a conflict](https://github.com/kanidm/kanidm/blob/master/server/lib/src/plugins/attrunique.rs): then nobody has the name |
 | Counts against guessing | `failures`, `accounts.failures_in_a_row`, `known_browsers`, `mail_codes.tries` | no. Each instance counts for itself, so one guesses twice as often. FreeIPA [lives with it](https://www.freeipa.org/page/V4/Replicated_lockout) |
-| One does it | `signing_keys`, `installation` (`epoch`, internal CA), `tenants.rights_state`, `bundles`, the outboxes `mails` and `logouts`, all that runs every minute | **never.** Two would send mails twice and make two next keys |
+| One does it | `signing_keys`, `installation` (`epoch`, internal CA), `tenants.rights_state`, `bundles`, the outboxes `mails` (with `mail_turns`) and `logouts`, the mail of the day, all that runs every minute | **never.** Two would send mails twice and make two next keys |
 | Log | `audit`, `audit_seals` | it cannot be merged: the entries are numbered and sealed one after the other. Two logs, for ever |
 
 With way 2 this table has no consequence. That is its whole charm.

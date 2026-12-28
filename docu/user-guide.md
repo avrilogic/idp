@@ -38,7 +38,7 @@ The second program does not ask again: you are signed in at idp already.
 | Where you are signed in | each line is a browser, each stop a program. Press a stop to sign out of that program, or *Sign out* at the end of a line for the whole browser. A stop on two lines means: signed in from both |
 | How you sign in | add a passkey or an authenticator app, change the password. With the first of them come ten recovery codes: print them, or keep them where you keep your passwords |
 | Keys and agents | what works in your place ([below](#keys-and-agents)) |
-| Your name and addresses | several addresses are possible; programs know you by the main one |
+| Your name and addresses | several addresses are possible; programs know you by the main one. *What you are told* leads to [what comes, and how](#what-you-are-told) |
 | What happened | every sign-in and every change, with time and address. Something you do not know? Change your password: that signs out everybody else |
 
 What matters most, idp lets you do only if you have signed in within the last 15 minutes. Otherwise it asks once more.
@@ -52,6 +52,17 @@ What matters most, idp lets you do only if you have signed in within the last 15
 - Nothing left of it all? An administrator can let you begin anew, and should know for certain that it is you.
 
 A new password by this way signs you out everywhere and ends all your keys.
+
+## What you are told
+
+The bell shows what happened: a new browser, a new key, an answer, an agent that asks you for something. *Mark all as read* sets it back; what waits for
+your answer stays until it has one.
+
+![The bell with what is new](images/bell.webp)
+
+By mail comes only what is urgent, and one mail a day with the rest. *Account → What you are told* changes that for each kind, and says which of your
+addresses the mails go to. Whatever changes the way into your account always comes by mail, at once and to all your addresses: whoever got into it would
+switch that off first. [More](notifications.md).
 
 ## Keys and agents
 
@@ -72,7 +83,7 @@ host in the title where the app comes from? For a script you make a key yourself
 ## Reporting a problem
 
 *User menu → Report a problem*, if your administrator has set it up. A picture can go along, and the dialog shows word for word what else does.
-The answer comes by mail. [More](reports.md).
+The answer stands at the bell and comes by mail. [More](reports.md).
 
 # For administrators
 
