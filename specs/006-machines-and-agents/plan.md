@@ -14,7 +14,7 @@
 
 | | Decided | Why |
 |---|---|---|
-| M1 | **A key is the service account.** One thing with a name, an owner, a kind (*agent* or *script*), limits, an end, and a secret that can be made anew. No second level of accounts with keys below them | "Jean (agent: claude)" needs one name. Rights are the owner's in any case (FR-502), so an account of its own would have nothing of its own |
+| M1 | **A key is the service account.** One thing with a name, an owner, a kind (*agent* or *script*), limits, an end, and a secret that can be made anew. No second level of accounts with keys below them | "Jean (agent: claude)" needs one name. Rights are the owner's in any case (FR-502), so an account of its own would have nothing of its own. Supplement of 2026-12-28 ([S1](../016-service-identity/spec.md#decisions-that-are-jeans)): this holds for whatever works in place of a person. A program that works for itself is no key and gets roles of its own |
 | M2 | **A connection over OAuth is the same thing** with a secret that changes by itself. In the lists, the bundle, the log and when it ends nothing tells them apart | One way to check, one to end |
 | M3 | **Keys travel in the bundle of rights**, as hashes, format 2. No list of its own, no introspection, no signed access tokens | The bundle arrives within two seconds, is kept on disk, says how fresh it is and stops counting when it is too old. Whoever is suspended is not in it, so their keys end with them |
 | M4 | So a key works at **programs whose kit reads format 2**, thus with a manifest. Others are not offered | Without a manifest idp could not say what *read only* is |
