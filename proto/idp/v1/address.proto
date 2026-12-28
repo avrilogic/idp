@@ -17,6 +17,9 @@ service AddressService {
   rpc ConfirmAddress(ConfirmAddressRequest) returns (ConfirmAddressResponse);
   // SetPrimaryAddress chooses the one that programs are told.
   rpc SetPrimaryAddress(SetPrimaryAddressRequest) returns (SetPrimaryAddressResponse);
+  // SetMailAddress chooses where mails go that do not go to every address. The
+  // primary one is no choice of its own: mails then follow it.
+  rpc SetMailAddress(SetMailAddressRequest) returns (SetMailAddressResponse);
   // RemoveAddress takes one away. If it is older than the primary one, it
   // opens the way back for 7 days more.
   rpc RemoveAddress(RemoveAddressRequest) returns (RemoveAddressResponse);
@@ -28,6 +31,8 @@ message Address {
   bool primary = 3;
   // Set if it was removed and still opens the way back.
   google.protobuf.Timestamp recovery_until = 4;
+  // Whether mails go there that do not go to every address.
+  bool mails = 5;
 }
 
 message ListAddressesRequest {}
@@ -56,6 +61,12 @@ message SetPrimaryAddressRequest {
 }
 
 message SetPrimaryAddressResponse {}
+
+message SetMailAddressRequest {
+  string id = 1;
+}
+
+message SetMailAddressResponse {}
 
 message RemoveAddressRequest {
   string id = 1;

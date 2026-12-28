@@ -26,6 +26,16 @@ pub struct Wish {
     pub refused_at: Option<Time>,
 }
 
+/// A wish that waits for an answer, in words that its owner knows.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Open {
+    pub wish: Wish,
+    /// The name of the key.
+    pub key: String,
+    pub program: String,
+    pub action: String,
+}
+
 /// The program that a wish is about.
 #[derive(Clone, Copy, Debug)]
 pub enum About<'a> {
@@ -121,6 +131,29 @@ impl Service {
                 "too many wishes wait for an answer already",
             )),
         }
+    }
+
+    /// What waits for an answer of somebody, the newest first.
+    pub async fn open_wishes(&self, t: TenantId, owner: Uuid) -> Result<Vec<Open>> {
+        let mut all = self.store.wishes(t, owner).await?;
+        if all.is_empty() {
+            return Ok(vec![]);
+        }
+        let keys = self.store.of_owner(t, owner).await?;
+        let places = self.programs.places(t, owner).await?;
+        let open = |wish: Wish| {
+            let key = keys.iter().find(|k| k.data().id == wish.key)?;
+            let place = places.iter().find(|p| p.id == wish.program);
+            let action = place.and_then(|p| p.action(&wish.action));
+            Some(Open {
+                key: key.data().name.clone(),
+                program: place.map_or(&wish.program, |p| &p.name).clone(),
+                action: action.map_or(&wish.action, |a| &a.title).clone(),
+                wish,
+            })
+        };
+        all.sort_by_key(|w| std::cmp::Reverse((w.asked_at, w.id)));
+        Ok(all.into_iter().filter_map(open).collect())
     }
 
     async fn wish_of(&self, owner: &Owner<'_>, id: Uuid) -> Result<Wish> {

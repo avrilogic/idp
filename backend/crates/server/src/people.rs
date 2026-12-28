@@ -14,8 +14,12 @@ pub struct Reporters(pub Arc<account::Service>);
 
 #[async_trait]
 impl report::Post for Reporters {
-    async fn answer(&self, to: Actor, number: i32, text: &str) -> Result<()> {
-        let news = account::News::Answer(number, text.to_owned());
+    async fn answer(&self, to: Actor, a: &report::Answer) -> Result<()> {
+        let news = account::News::Answer {
+            number: a.number,
+            text: a.text.clone(),
+            cursor: a.cursor,
+        };
         self.0.tell_person(to.tenant, to.id, news).await
     }
 }

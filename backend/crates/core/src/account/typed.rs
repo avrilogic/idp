@@ -133,7 +133,7 @@ impl Service {
                 browser: client.browser.clone(),
                 address: client.address.clone(),
             };
-            self.post.tell(t, me.account.confirmed_emails(), news).await;
+            self.post.tell(t, me.account.reader(), news).await;
         }
         Ok(Some(me))
     }
@@ -210,7 +210,7 @@ impl Service {
         note.after = Some(format!("client:{}", place.id));
         self.store.save(&account, ends, &note).await?;
         let news = News::PasswordChangedIn(place.name.to_owned());
-        self.post.tell(t, account.confirmed_emails(), news).await;
+        self.post.tell(t, account.reader(), news).await;
         Ok(true)
     }
 
@@ -295,7 +295,7 @@ impl Service {
     /// Writes to somebody what happened with their account elsewhere in idp.
     pub async fn tell_person(&self, t: TenantId, account: Uuid, news: News) -> Result<()> {
         if let Some(a) = self.store.by_id(t, account).await? {
-            self.post.tell(t, a.confirmed_emails(), news).await;
+            self.post.tell(t, a.reader(), news).await;
         }
         Ok(())
     }

@@ -1,8 +1,8 @@
 //! Sends mails over SMTP with STARTTLS.
 
-use idp_core::kernel::{Kind, Result, async_trait, refusal};
+use idp_core::kernel::{Kind, Result, Uuid, async_trait, refusal};
 use idp_core::mail::{Mail, Mailer};
-use lettre::message::{Mailbox, header::ContentType};
+use lettre::message::{Mailbox, MultiPart};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
@@ -20,6 +20,10 @@ pub struct Settings {
 
 /// So long somebody who waits for a page waits for the mail server.
 const PATIENCE: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// So long the whole of sending may take; the rest of a turn
+/// (`idp_core::mail::TURN`) is for writing it down.
+const SENDING: std::time::Duration = std::time::Duration::from_secs(40);
 
 /// Implements the core's `Mailer`.
 pub struct Sender {
@@ -70,17 +74,20 @@ impl Mailer for Sender {
         ))
     }
 
-    async fn send(&self, m: &Mail) -> Result<()> {
+    async fn send(&self, id: Uuid, m: &Mail) -> Result<()> {
         let to: Mailbox =
             m.to.parse()
                 .map_err(|_| refusal(Kind::Invalid, "enter a valid e-mail address"))?;
+        let letter = m.letter.clone();
         let message = Message::builder()
             .from(self.from.clone())
             .to(to)
-            .subject(&m.subject)
-            .header(ContentType::TEXT_PLAIN)
-            .body(m.text.clone())?;
-        self.transport.send(message).await?;
+            .subject(letter.subject)
+            // Sent once more after a crash, it is still the same mail.
+            .message_id(Some(format!("<{id}@{}>", self.from.email.domain())))
+            .multipart(MultiPart::alternative_plain_html(letter.text, letter.html))?;
+        let sent = tokio::time::timeout(SENDING, self.transport.send(message)).await;
+        sent.map_err(|_| refusal(Kind::Precondition, "the mail server took too long"))??;
         Ok(())
     }
 }

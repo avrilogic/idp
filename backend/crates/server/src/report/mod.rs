@@ -12,7 +12,7 @@ mod tests {
     use axum::http::HeaderMap;
     use axum::routing::post;
     use idp_core::kernel::{Actor, Duration, Result, TenantId, Uuid, async_trait};
-    use idp_core::report::{Post, Service};
+    use idp_core::report::{Answer, Post, Service};
     use time::format_description::well_known::Rfc3339;
 
     use super::{pg, postgate};
@@ -23,9 +23,9 @@ mod tests {
 
     #[async_trait]
     impl Post for Told {
-        async fn answer(&self, to: Actor, number: i32, text: &str) -> Result<()> {
+        async fn answer(&self, to: Actor, a: &Answer) -> Result<()> {
             let mut told = self.0.lock().unwrap();
-            told.push((to, number, text.to_owned()));
+            told.push((to, a.number, a.text.clone()));
             Ok(())
         }
     }

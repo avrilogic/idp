@@ -3,7 +3,7 @@
 //! `agent` wants to know from the others: the programs, and how to reach people.
 
 use std::collections::BTreeSet;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use axum::body::to_bytes;
 use axum::extract::{Request, State};
@@ -14,7 +14,8 @@ use axum::{Extension, Router};
 use idp_core::agent::{
     About, Action, Asking, Failure, Level, Place, Post, Programs, Redeeming, Service, Tokens,
 };
-use idp_core::kernel::{Clock, Error, Kind, Result, TenantId, Time, Uuid, async_trait};
+use idp_core::kernel::{Actor, Clock, Error, Kind, Result, TenantId, Time, Uuid, async_trait};
+use idp_core::notification::{self, Waiting, Waits};
 use idp_core::permission::{self, Program, RoleName};
 use idp_core::provider::{self, Params, Problem, Site, Visitor};
 use idp_core::{account, agent};
@@ -332,6 +333,32 @@ fn roles(p: &Program, now: Time) -> Vec<(String, BTreeSet<String>)> {
         Some((title, p.role_actions(&role, now)))
     };
     its.chain(own).filter_map(named).collect()
+}
+
+/// The wishes of agents, on top of the list of their owner until they have an
+/// answer. The service of the agents comes later: it needs the accounts, and
+/// they need whoever tells people something.
+#[derive(Default)]
+pub struct Wishes(pub OnceLock<Arc<agent::Service>>);
+
+#[async_trait]
+impl Waits for Wishes {
+    async fn waiting(&self, who: Actor) -> Result<Vec<Waiting>> {
+        let Some(agents) = self.0.get() else {
+            return Ok(vec![]);
+        };
+        let all = agents.open_wishes(who.tenant, who.id).await?;
+        // Never why: these are words of the agent, and nobody has checked them.
+        let waiting = |w: agent::Open| Waiting {
+            id: w.wish.id,
+            kind: notification::Kind::Asks,
+            title: format!("{} asks you for something", w.key),
+            text: format!("It would like to do this in {}: {}.", w.program, w.action),
+            target: "/account#keys".into(),
+            at: w.wish.asked_at,
+        };
+        Ok(all.into_iter().map(waiting).collect())
+    }
 }
 
 /// Writes to the owners of keys.

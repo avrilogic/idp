@@ -28,7 +28,7 @@ pub use ports::{
     Store,
 };
 pub use token::{Sort, read};
-pub use wish::{About, MAX_OPEN, NO_LENGTH, Wish};
+pub use wish::{About, MAX_OPEN, NO_LENGTH, Open, Wish};
 
 /// Nobody needs more, and a page still shows them.
 const MAX_KEYS: usize = 100;

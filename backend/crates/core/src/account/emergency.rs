@@ -96,7 +96,7 @@ impl Service {
     pub async fn tell_admins(&self, t: TenantId, news: News) -> Result<()> {
         for id in self.store.admins(t).await? {
             if let Some(a) = self.store.by_id(t, id).await? {
-                self.post.tell(t, a.confirmed_emails(), news.clone()).await;
+                self.post.tell(t, a.reader(), news.clone()).await;
             }
         }
         Ok(())

@@ -56,6 +56,7 @@ const SIGNED_IN: &[&str] = &[
     "/idp.v1.AddressService/AskAddress",
     "/idp.v1.AddressService/ConfirmAddress",
     "/idp.v1.AddressService/SetPrimaryAddress",
+    "/idp.v1.AddressService/SetMailAddress",
     "/idp.v1.AddressService/RemoveAddress",
     "/idp.v1.LogService/ListOwnEntries",
     "/idp.v1.FactorService/GetFactors",
@@ -86,6 +87,12 @@ const SIGNED_IN: &[&str] = &[
     "/idp.v1.AgentService/ConnectApp",
     "/idp.v1.AgentService/RefuseApp",
     "/idp.v1.ReportService/SubmitReport",
+    "/idp.v1.NotificationService/LookAtBell",
+    "/idp.v1.NotificationService/ListNotifications",
+    "/idp.v1.NotificationService/MarkRead",
+    "/idp.v1.NotificationService/GetWays",
+    "/idp.v1.NotificationService/ChoosePreset",
+    "/idp.v1.NotificationService/ChooseWay",
 ];
 
 const ADMIN: &[&str] = &[

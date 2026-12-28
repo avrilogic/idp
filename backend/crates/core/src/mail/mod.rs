@@ -8,12 +8,19 @@ use crate::kernel::{
     Clock, Duration, Error, Ids, Kind, Result, TenantId, Time, Uuid, async_trait, refusal,
 };
 
-/// One plain-text mail to one address.
+/// One mail to one address.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mail {
     pub to: String,
+    pub letter: Letter,
+}
+
+/// What it says, twice: a mail program shows the one that it can.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Letter {
     pub subject: String,
     pub text: String,
+    pub html: String,
 }
 
 /// A mail until the mail server has taken it.
@@ -26,6 +33,9 @@ pub struct Waiting {
     pub tries: i32,
     /// When it is worth nothing any more: a code runs out.
     pub expires_at: Time,
+    /// The hash of what it tells and whom, if several processes may notice it:
+    /// the same is written down once.
+    pub event: Option<Vec<u8>>,
 }
 
 /// Hands mails to a mail server.
@@ -33,31 +43,53 @@ pub struct Waiting {
 pub trait Mailer: Send + Sync {
     /// Refuses if the mail server does not answer.
     async fn ready(&self) -> Result<()>;
-    async fn send(&self, m: &Mail) -> Result<()>;
+    /// `id` stays the same when a mail is sent again. Gives up well within
+    /// `TURN`, or somebody else would send the same mail meanwhile.
+    async fn send(&self, id: Uuid, m: &Mail) -> Result<()>;
 }
 
-/// Keeps the mails that wait.
+/// What there is to do for one who wants to send.
+#[derive(Debug, PartialEq)]
+pub enum Next {
+    /// This one, within the turn that began just now.
+    Send(Box<Waiting>),
+    /// Nothing is due, and the turn is over.
+    Nothing,
+    /// Somebody else is sending. They look again after each mail, so they also
+    /// send what was written down before this question.
+    NotMyTurn,
+}
+
+/// Keeps the mails that wait, and whose turn it is to send them.
 #[async_trait]
 pub trait Store: Send + Sync {
+    /// Leaves out what has an event that is there already.
     async fn add(&self, mails: &[Waiting], now: Time) -> Result<()>;
-    /// Returns what is due and puts it off until `again`, so that nobody else
-    /// sends it meanwhile.
-    async fn take(&self, t: TenantId, now: Time, again: Time) -> Result<Vec<Waiting>>;
+    /// Begins or goes on with the turn of `sender`, unless somebody else has
+    /// it, and takes the mail that runs out first. It is due again after the
+    /// turn, in case its sender is gone then.
+    async fn next(&self, t: TenantId, sender: Uuid, now: Time) -> Result<Next>;
     /// It was tried once more in vain.
     async fn put_off(&self, m: &Waiting, until: Time) -> Result<()>;
-    async fn remove(&self, m: &Waiting) -> Result<()>;
+    /// It is sent, or too old. Only its event stays.
+    async fn done(&self, m: &Waiting, now: Time) -> Result<()>;
+    /// Forgets the events of mails that were done before.
+    async fn forget(&self, t: TenantId, before: Time) -> Result<()>;
 }
 
-/// So long somebody who took a mail has to send it. Longer than the mail
-/// server may think about it.
-const TAKEN: Duration = Duration::minutes(5);
+/// So long one process alone sends, counted anew with each mail. If it is gone,
+/// another one goes on after that.
+pub const TURN: Duration = Duration::minutes(1);
 /// The longest pause between two tries.
 const LONGEST_PAUSE: Duration = Duration::hours(1);
+/// So long an event is not told once more.
+const REMEMBERED: Duration = Duration::days(30);
 
 pub struct Service {
     pub store: Arc<dyn Store>,
     /// None if no mail server is set.
     pub mailer: Option<Arc<dyn Mailer>>,
+    pub hash: fn(&str) -> Vec<u8>,
     pub now: Clock,
     pub new_id: Ids,
 }
@@ -77,14 +109,16 @@ impl Service {
         mailer.ready().await
     }
 
-    /// Lets the same mail wait for each address; `deliver` sends it. `length`
-    /// is how long it is worth sending.
+    /// Lets the same letter wait for each address; `deliver` sends it. `length`
+    /// is how long it is worth sending. An `event` that several processes may
+    /// notice is told to each address once.
     pub async fn post(
         &self,
         t: TenantId,
         to: Vec<String>,
-        (subject, text): (&str, &str),
+        letter: &Letter,
         length: Duration,
+        event: Option<&str>,
     ) -> Result<()> {
         if self.mailer.is_none() {
             return Err(no_server());
@@ -93,10 +127,10 @@ impl Service {
         let mails = to.into_iter().map(|to| Waiting {
             tenant: t,
             id: (self.new_id)(),
+            event: event.map(|e| (self.hash)(&format!("{e}\n{to}"))),
             mail: Mail {
                 to,
-                subject: subject.to_owned(),
-                text: text.to_owned(),
+                letter: letter.clone(),
             },
             tries: 0,
             expires_at: now + length,
@@ -104,32 +138,41 @@ impl Service {
         self.store.add(&mails.collect::<Vec<_>>(), now).await
     }
 
-    /// Sends what is due. Returns the subjects of what did not go out, each
-    /// with the reason; it is tried again until it runs out.
+    /// Sends what is due, unless somebody else does. Returns the subjects of
+    /// what did not go out, each with the reason; it is tried again until it
+    /// runs out.
     pub async fn deliver(&self, t: TenantId) -> Result<Vec<(String, Error)>> {
         let Some(mailer) = &self.mailer else {
             return Ok(vec![]);
         };
-        let now = (self.now)();
+        let sender = (self.new_id)();
         let mut failed = vec![];
-        for m in self.store.take(t, now, now + TAKEN).await? {
-            if m.expires_at <= now {
+        while let Next::Send(m) = self.store.next(t, sender, (self.now)()).await? {
+            let subject = &m.mail.letter.subject;
+            if m.expires_at <= (self.now)() {
                 let late = refusal(Kind::Precondition, "given up: it is too old");
-                self.store.remove(&m).await?;
-                failed.push((m.mail.subject, late));
-            } else if let Err(e) = mailer.send(&m.mail).await {
-                self.store.put_off(&m, now + pause(m.tries)).await?;
-                failed.push((m.mail.subject, e));
+                failed.push((subject.clone(), late));
+                self.store.done(&m, (self.now)()).await?;
+            } else if let Err(e) = mailer.send(m.id, &m.mail).await {
+                failed.push((subject.clone(), e));
+                let until = (self.now)() + pause(m.tries);
+                self.store.put_off(&m, until).await?;
             } else {
-                self.store.remove(&m).await?;
+                self.store.done(&m, (self.now)()).await?;
             }
         }
         Ok(failed)
     }
 
+    /// Drops what is over.
+    pub async fn tidy(&self, t: TenantId) -> Result<()> {
+        self.store.forget(t, (self.now)() - REMEMBERED).await
+    }
+
     /// Sends one mail right now and says what the mail server says to it.
     pub async fn send_now(&self, m: &Mail) -> Result<()> {
-        self.mailer.as_ref().ok_or_else(no_server)?.send(m).await
+        let mailer = self.mailer.as_ref().ok_or_else(no_server)?;
+        mailer.send((self.new_id)(), m).await
     }
 }
 

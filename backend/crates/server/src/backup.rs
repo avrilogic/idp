@@ -51,6 +51,7 @@ pub const KEPT: &[&str] = &[
     "rules",
     "upstreams",
     "upstream_links",
+    "notification_ways",
     "audit",
     "audit_seals",
 ];
@@ -442,7 +443,7 @@ mod tests {
     /// Drawn from nothing that lasts: whoever has the backup gets no session,
     /// no code and no signing key.
     const LEFT_OUT: &str = "attempts sessions failures signing_keys requests service_sessions codes \
-         access_tokens seen_assertions mails invitations invitation_groups mail_codes logouts bundles pairings askings \
+         access_tokens seen_assertions mails mail_turns notifications invitations invitation_groups mail_codes logouts bundles pairings askings \
          program_tokens streams events agent_requests agent_codes agent_tokens agent_wishes";
 
     #[test]

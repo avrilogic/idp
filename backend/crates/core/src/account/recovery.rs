@@ -107,7 +107,7 @@ impl Service {
         note.after = Some(format!("address:{}", account.address(&link.email)?));
         self.store.save(&account, ends, &note).await?;
         // Also to those that are gone now.
-        let to = found.account.confirmed_emails();
+        let to = found.account.reader();
         self.post.tell(t, to, News::CameBack).await;
         Ok(())
     }
@@ -154,7 +154,7 @@ impl Service {
         let mut note = self.about(by, "account.plan_reset", who.0);
         note.after = a.data().reset_to.map(|id| format!("address:{id}"));
         self.store.save(&a, Ends::Nothing, &note).await?;
-        let to = a.confirmed_emails();
+        let to = a.reader();
         self.post.tell(t, to, News::ResetPlanned(at)).await;
         Ok(())
     }
@@ -174,7 +174,7 @@ impl Service {
         a.stop_reset()?;
         let note = self.about(by, "account.stop_reset", a.data().id);
         self.store.save(&a, Ends::Nothing, &note).await?;
-        let (t, to) = (a.data().tenant, a.confirmed_emails());
+        let (t, to) = (a.data().tenant, a.reader());
         self.post.tell(t, to, News::ResetStopped).await;
         Ok(())
     }
@@ -184,7 +184,7 @@ impl Service {
     /// Only for the command line: whoever has the machine needs no delay.
     pub async fn start_over(&self, t: TenantId, by: &Origin, email: &str) -> Result<String> {
         let mut a = self.find(t, email).await?;
-        let (id, to, email) = (a.data().id, a.confirmed_emails(), clean_email(email)?);
+        let (id, to, email) = (a.data().id, a.reader(), clean_email(email)?);
         let password = self.secrets.new_password();
         let hash = self.secrets.hash_password(&password).await?;
         let ends = a.start_over(&email, hash, (self.now)())?;
@@ -219,7 +219,7 @@ impl Service {
         let ends = a.leave((self.now)())?;
         let note = self.about(by, "account.leave", a.data().id);
         self.store.save(&a, ends, &note).await?;
-        let (t, to) = (a.data().tenant, a.confirmed_emails());
+        let (t, to) = (a.data().tenant, a.reader());
         self.post.tell(t, to, News::Leaving).await;
         Ok(())
     }
@@ -238,7 +238,7 @@ impl Service {
             let Some(mut a) = self.store.by_id(t, id).await? else {
                 continue;
             };
-            let (to, stays) = (a.confirmed_emails(), a.data().reset_to);
+            let (to, stays) = (a.reader(), a.data().reset_to);
             if a.is_over(now) {
                 let note: Note = self.about(&by, "account.purge", id);
                 self.store.remove(t, id, &note).await?;

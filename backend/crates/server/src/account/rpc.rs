@@ -1063,11 +1063,13 @@ impl pb::AddressService for Handler {
         ctx: RequestContext,
         _: ServiceRequest<'_, pb::ListAddressesRequest>,
     ) -> ServiceResult<pb::ListAddressesResponse> {
-        let all = me(&ctx)?.account.data().emails.iter();
-        let addresses = all.map(|e| pb::Address {
+        let account = &me(&ctx)?.account;
+        let mails = account.reader().address;
+        let addresses = account.data().emails.iter().map(|e| pb::Address {
             id: e.id.to_string(),
             email: e.email.clone(),
             primary: e.primary,
+            mails: e.recovery_until.is_none() && e.email == mails,
             recovery_until: e.recovery_until.map(time).into(),
             ..Default::default()
         });
@@ -1110,6 +1112,17 @@ impl pb::AddressService for Handler {
         let done = self.service.set_primary_address(me(&ctx)?, which, &client);
         done.await.map_err(to_connect)?;
         Response::ok(pb::SetPrimaryAddressResponse::default())
+    }
+
+    async fn set_mail_address(
+        &self,
+        ctx: RequestContext,
+        r: ServiceRequest<'_, pb::SetMailAddressRequest>,
+    ) -> ServiceResult<pb::SetMailAddressResponse> {
+        let (which, client) = (id(r.id)?, self.client_of(&ctx));
+        let done = self.service.set_mail_address(me(&ctx)?, which, &client);
+        done.await.map_err(to_connect)?;
+        Response::ok(pb::SetMailAddressResponse::default())
     }
 
     async fn remove_address(

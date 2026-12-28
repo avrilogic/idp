@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file idp/v1/address.proto.
  */
 export const file_idp_v1_address: GenFile = /*@__PURE__*/
-  fileDesc("ChRpZHAvdjEvYWRkcmVzcy5wcm90bxIGaWRwLnYxImkKB0FkZHJlc3MSCgoCaWQYASABKAkSDQoFZW1haWwYAiABKAkSDwoHcHJpbWFyeRgDIAEoCBIyCg5yZWNvdmVyeV91bnRpbBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiFgoUTGlzdEFkZHJlc3Nlc1JlcXVlc3QiOwoVTGlzdEFkZHJlc3Nlc1Jlc3BvbnNlEiIKCWFkZHJlc3NlcxgBIAMoCzIPLmlkcC52MS5BZGRyZXNzIiIKEUFza0FkZHJlc3NSZXF1ZXN0Eg0KBWVtYWlsGAEgASgJIiUKEkFza0FkZHJlc3NSZXNwb25zZRIPCgdjb2RlX2lkGAEgASgJIjYKFUNvbmZpcm1BZGRyZXNzUmVxdWVzdBIPCgdjb2RlX2lkGAEgASgJEgwKBGNvZGUYAiABKAkiGAoWQ29uZmlybUFkZHJlc3NSZXNwb25zZSImChhTZXRQcmltYXJ5QWRkcmVzc1JlcXVlc3QSCgoCaWQYASABKAkiGwoZU2V0UHJpbWFyeUFkZHJlc3NSZXNwb25zZSIiChRSZW1vdmVBZGRyZXNzUmVxdWVzdBIKCgJpZBgBIAEoCSIXChVSZW1vdmVBZGRyZXNzUmVzcG9uc2UynAMKDkFkZHJlc3NTZXJ2aWNlEkwKDUxpc3RBZGRyZXNzZXMSHC5pZHAudjEuTGlzdEFkZHJlc3Nlc1JlcXVlc3QaHS5pZHAudjEuTGlzdEFkZHJlc3Nlc1Jlc3BvbnNlEkMKCkFza0FkZHJlc3MSGS5pZHAudjEuQXNrQWRkcmVzc1JlcXVlc3QaGi5pZHAudjEuQXNrQWRkcmVzc1Jlc3BvbnNlEk8KDkNvbmZpcm1BZGRyZXNzEh0uaWRwLnYxLkNvbmZpcm1BZGRyZXNzUmVxdWVzdBoeLmlkcC52MS5Db25maXJtQWRkcmVzc1Jlc3BvbnNlElgKEVNldFByaW1hcnlBZGRyZXNzEiAuaWRwLnYxLlNldFByaW1hcnlBZGRyZXNzUmVxdWVzdBohLmlkcC52MS5TZXRQcmltYXJ5QWRkcmVzc1Jlc3BvbnNlEkwKDVJlbW92ZUFkZHJlc3MSHC5pZHAudjEuUmVtb3ZlQWRkcmVzc1JlcXVlc3QaHS5pZHAudjEuUmVtb3ZlQWRkcmVzc1Jlc3BvbnNlQmkKCmNvbS5pZHAudjFCDEFkZHJlc3NQcm90b1ABWhRpZHAvZ2VuL2lkcC92MTtpZHB2MaICA0lYWKoCBklkcC5WMcoCBklkcFxWMeICEklkcFxWMVxHUEJNZXRhZGF0YeoCB0lkcDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChRpZHAvdjEvYWRkcmVzcy5wcm90bxIGaWRwLnYxIngKB0FkZHJlc3MSCgoCaWQYASABKAkSDQoFZW1haWwYAiABKAkSDwoHcHJpbWFyeRgDIAEoCBIyCg5yZWNvdmVyeV91bnRpbBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFbWFpbHMYBSABKAgiFgoUTGlzdEFkZHJlc3Nlc1JlcXVlc3QiOwoVTGlzdEFkZHJlc3Nlc1Jlc3BvbnNlEiIKCWFkZHJlc3NlcxgBIAMoCzIPLmlkcC52MS5BZGRyZXNzIiIKEUFza0FkZHJlc3NSZXF1ZXN0Eg0KBWVtYWlsGAEgASgJIiUKEkFza0FkZHJlc3NSZXNwb25zZRIPCgdjb2RlX2lkGAEgASgJIjYKFUNvbmZpcm1BZGRyZXNzUmVxdWVzdBIPCgdjb2RlX2lkGAEgASgJEgwKBGNvZGUYAiABKAkiGAoWQ29uZmlybUFkZHJlc3NSZXNwb25zZSImChhTZXRQcmltYXJ5QWRkcmVzc1JlcXVlc3QSCgoCaWQYASABKAkiGwoZU2V0UHJpbWFyeUFkZHJlc3NSZXNwb25zZSIjChVTZXRNYWlsQWRkcmVzc1JlcXVlc3QSCgoCaWQYASABKAkiGAoWU2V0TWFpbEFkZHJlc3NSZXNwb25zZSIiChRSZW1vdmVBZGRyZXNzUmVxdWVzdBIKCgJpZBgBIAEoCSIXChVSZW1vdmVBZGRyZXNzUmVzcG9uc2Uy7QMKDkFkZHJlc3NTZXJ2aWNlEkwKDUxpc3RBZGRyZXNzZXMSHC5pZHAudjEuTGlzdEFkZHJlc3Nlc1JlcXVlc3QaHS5pZHAudjEuTGlzdEFkZHJlc3Nlc1Jlc3BvbnNlEkMKCkFza0FkZHJlc3MSGS5pZHAudjEuQXNrQWRkcmVzc1JlcXVlc3QaGi5pZHAudjEuQXNrQWRkcmVzc1Jlc3BvbnNlEk8KDkNvbmZpcm1BZGRyZXNzEh0uaWRwLnYxLkNvbmZpcm1BZGRyZXNzUmVxdWVzdBoeLmlkcC52MS5Db25maXJtQWRkcmVzc1Jlc3BvbnNlElgKEVNldFByaW1hcnlBZGRyZXNzEiAuaWRwLnYxLlNldFByaW1hcnlBZGRyZXNzUmVxdWVzdBohLmlkcC52MS5TZXRQcmltYXJ5QWRkcmVzc1Jlc3BvbnNlEk8KDlNldE1haWxBZGRyZXNzEh0uaWRwLnYxLlNldE1haWxBZGRyZXNzUmVxdWVzdBoeLmlkcC52MS5TZXRNYWlsQWRkcmVzc1Jlc3BvbnNlEkwKDVJlbW92ZUFkZHJlc3MSHC5pZHAudjEuUmVtb3ZlQWRkcmVzc1JlcXVlc3QaHS5pZHAudjEuUmVtb3ZlQWRkcmVzc1Jlc3BvbnNlQmkKCmNvbS5pZHAudjFCDEFkZHJlc3NQcm90b1ABWhRpZHAvZ2VuL2lkcC92MTtpZHB2MaICA0lYWKoCBklkcC5WMcoCBklkcFxWMeICEklkcFxWMVxHUEJNZXRhZGF0YeoCB0lkcDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message idp.v1.Address
@@ -39,6 +39,13 @@ export type Address = Message<"idp.v1.Address"> & {
    * @generated from field: google.protobuf.Timestamp recovery_until = 4;
    */
   recoveryUntil?: Timestamp | undefined;
+
+  /**
+   * Whether mails go there that do not go to every address.
+   *
+   * @generated from field: bool mails = 5;
+   */
+  mails: boolean;
 };
 
 /**
@@ -178,6 +185,36 @@ export const SetPrimaryAddressResponseSchema: GenMessage<SetPrimaryAddressRespon
   messageDesc(file_idp_v1_address, 8);
 
 /**
+ * @generated from message idp.v1.SetMailAddressRequest
+ */
+export type SetMailAddressRequest = Message<"idp.v1.SetMailAddressRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message idp.v1.SetMailAddressRequest.
+ * Use `create(SetMailAddressRequestSchema)` to create a new message.
+ */
+export const SetMailAddressRequestSchema: GenMessage<SetMailAddressRequest> = /*@__PURE__*/
+  messageDesc(file_idp_v1_address, 9);
+
+/**
+ * @generated from message idp.v1.SetMailAddressResponse
+ */
+export type SetMailAddressResponse = Message<"idp.v1.SetMailAddressResponse"> & {
+};
+
+/**
+ * Describes the message idp.v1.SetMailAddressResponse.
+ * Use `create(SetMailAddressResponseSchema)` to create a new message.
+ */
+export const SetMailAddressResponseSchema: GenMessage<SetMailAddressResponse> = /*@__PURE__*/
+  messageDesc(file_idp_v1_address, 10);
+
+/**
  * @generated from message idp.v1.RemoveAddressRequest
  */
 export type RemoveAddressRequest = Message<"idp.v1.RemoveAddressRequest"> & {
@@ -192,7 +229,7 @@ export type RemoveAddressRequest = Message<"idp.v1.RemoveAddressRequest"> & {
  * Use `create(RemoveAddressRequestSchema)` to create a new message.
  */
 export const RemoveAddressRequestSchema: GenMessage<RemoveAddressRequest> = /*@__PURE__*/
-  messageDesc(file_idp_v1_address, 9);
+  messageDesc(file_idp_v1_address, 11);
 
 /**
  * @generated from message idp.v1.RemoveAddressResponse
@@ -205,7 +242,7 @@ export type RemoveAddressResponse = Message<"idp.v1.RemoveAddressResponse"> & {
  * Use `create(RemoveAddressResponseSchema)` to create a new message.
  */
 export const RemoveAddressResponseSchema: GenMessage<RemoveAddressResponse> = /*@__PURE__*/
-  messageDesc(file_idp_v1_address, 10);
+  messageDesc(file_idp_v1_address, 12);
 
 /**
  * AddressService is for the signed-in person: the addresses of their account.
@@ -254,6 +291,17 @@ export const AddressService: GenService<{
     methodKind: "unary";
     input: typeof SetPrimaryAddressRequestSchema;
     output: typeof SetPrimaryAddressResponseSchema;
+  },
+  /**
+   * SetMailAddress chooses where mails go that do not go to every address. The
+   * primary one is no choice of its own: mails then follow it.
+   *
+   * @generated from rpc idp.v1.AddressService.SetMailAddress
+   */
+  setMailAddress: {
+    methodKind: "unary";
+    input: typeof SetMailAddressRequestSchema;
+    output: typeof SetMailAddressResponseSchema;
   },
   /**
    * RemoveAddress takes one away. If it is older than the primary one, it

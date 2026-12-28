@@ -14,6 +14,7 @@ fn main() {
             "idp/v1/log.proto",
             "idp/v1/me.proto",
             "idp/v1/move.proto",
+            "idp/v1/notification.proto",
             "idp/v1/outpost.proto",
             "idp/v1/pairing.proto",
             "idp/v1/people.proto",

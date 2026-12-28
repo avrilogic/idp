@@ -69,11 +69,26 @@ impl Service {
         self.apply(me, change, client).await
     }
 
+    /// Chooses where mails go that do not go to every address.
+    pub async fn set_mail_address(&self, me: &SignedIn, id: Uuid, client: &Client) -> Result<()> {
+        let mut account = self.proven(me)?;
+        let ends = account.set_mail_address(id)?;
+        let news = News::MailAddress(account.reader().address);
+        let change = Change {
+            account,
+            ends,
+            action: "address.set_mail",
+            which: (None, Some(format!("address:{id}"))),
+            news: Some(news),
+        };
+        self.apply(me, change, client).await
+    }
+
     /// Takes an address away. It is told about it, too, and still opens the way
     /// back for a while.
     pub async fn remove_address(&self, me: &SignedIn, id: Uuid, client: &Client) -> Result<()> {
         let mut account = self.proven(me)?;
-        let to = account.confirmed_emails();
+        let to = account.reader();
         let (ends, email) = account.remove_address(id, (self.now)())?;
         let change = Change {
             account,

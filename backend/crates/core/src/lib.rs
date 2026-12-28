@@ -10,6 +10,7 @@ pub mod instance;
 pub mod kernel;
 pub mod keys;
 pub mod mail;
+pub mod notification;
 pub mod outpost;
 pub mod permission;
 pub mod provider;

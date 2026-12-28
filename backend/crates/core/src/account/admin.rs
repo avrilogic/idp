@@ -147,7 +147,7 @@ impl Service {
         };
         let note = self.about(by, action, who.0);
         self.store.save(&a, ends, &note).await?;
-        let (to, news) = (a.confirmed_emails(), News::AdminRight(admin));
+        let (to, news) = (a.reader(), News::AdminRight(admin));
         self.post.tell(t, to, news).await;
         Ok(())
     }

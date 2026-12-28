@@ -37,8 +37,38 @@ pub struct Email {
     pub email: String,
     pub confirmed_at: Option<Time>,
     pub primary: bool,
+    /// The owner chose it for mails; without one it is the primary one.
+    pub mailed: bool,
     /// The owner removed it; until then it opens the way back and nothing else.
     pub recovery_until: Option<Time>,
+}
+
+/// Whom news about an account is for, and where they get it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reader {
+    pub account: Uuid,
+    /// The one address for whatever does not go to all of them.
+    pub address: String,
+    /// The confirmed addresses.
+    pub own: Vec<(Uuid, String)>,
+    /// Those that were removed and still open the way back.
+    pub old: Vec<String>,
+}
+
+impl Reader {
+    /// Every address that opens the account. Somebody may have taken over one
+    /// mailbox; the others still warn the owner.
+    pub fn everywhere(&self) -> Vec<String> {
+        let own = self.own.iter().map(|(_, email)| email);
+        own.chain(&self.old).cloned().collect()
+    }
+
+    /// The address that was chosen for something, if it is still there.
+    pub fn at(&self, chosen: Option<Uuid>) -> &str {
+        let mut own = self.own.iter();
+        let found = own.find(|(id, _)| Some(*id) == chosen);
+        found.map_or(&self.address, |(_, email)| email)
+    }
 }
 
 /// What an account consists of.
@@ -129,6 +159,7 @@ impl Account {
                 email: clean_email(email)?,
                 confirmed_at: Some(now),
                 primary: true,
+                mailed: false,
                 recovery_until: None,
             }],
             password_set_at: password.is_some().then_some(now),
@@ -161,12 +192,17 @@ impl Account {
         all.find(|e| e.primary).map_or("", |e| &e.email)
     }
 
-    /// Where mails about its safety go: every confirmed address.
-    pub fn confirmed_emails(&self) -> Vec<String> {
-        let all = self.0.emails.iter();
-        all.filter(|e| e.confirmed_at.is_some())
-            .map(|e| e.email.clone())
-            .collect()
+    /// Where its mails go.
+    pub fn reader(&self) -> Reader {
+        let all = self.0.emails.iter().filter(|e| e.confirmed_at.is_some());
+        let (own, old): (Vec<_>, Vec<_>) = all.partition(|e| e.recovery_until.is_none());
+        let chosen = own.iter().find(|e| e.mailed);
+        Reader {
+            account: self.0.id,
+            address: chosen.map_or(self.email(), |e| &e.email).to_owned(),
+            own: own.iter().map(|e| (e.id, e.email.clone())).collect(),
+            old: old.iter().map(|e| e.email.clone()).collect(),
+        }
     }
 
     /// Refuses unless the account may be used. Only somebody who has proved
@@ -290,6 +326,7 @@ impl Account {
             email,
             confirmed_at: Some(now),
             primary: false,
+            mailed: false,
             recovery_until: None,
         });
         self.0.version += 1;
@@ -304,6 +341,22 @@ impl Account {
         }
         for e in &mut self.0.emails {
             e.primary = e.id == id;
+            e.mailed &= !e.primary;
+        }
+        self.0.version += 1;
+        Ok(Ends::Nothing)
+    }
+
+    /// Chooses where mails go that do not go to every address. The primary one
+    /// is no choice of its own: mails follow it then.
+    pub fn set_mail_address(&mut self, id: Uuid) -> Result<Ends> {
+        self.check_open()?;
+        let mut all = self.0.emails.iter();
+        if !all.any(|e| e.id == id && e.recovery_until.is_none()) {
+            return Err(no_address());
+        }
+        for e in &mut self.0.emails {
+            e.mailed = e.id == id && !e.primary;
         }
         self.0.version += 1;
         Ok(Ends::Nothing)
@@ -335,6 +388,7 @@ impl Account {
         let email = e.email.clone();
         if e.confirmed_at < since {
             e.recovery_until = Some(now + OLD_ADDRESS_LENGTH);
+            e.mailed = false;
         } else {
             self.0.emails.remove(at);
         }
@@ -377,9 +431,12 @@ impl Account {
         Ok(Ends::Everything)
     }
 
+    /// Mails go there as well: whoever locked the owner out may have chosen
+    /// another address for them.
     fn lead_to(&mut self, id: Uuid) {
         for e in &mut self.0.emails {
             e.primary = e.id == id;
+            e.mailed = false;
             if e.primary {
                 e.recovery_until = None;
             }
@@ -992,8 +1049,8 @@ pub(super) mod tests {
         a.remove_address(one, later).unwrap();
         assert!(!a.known_as(first), "nobody signs in with it");
         assert_eq!(
-            a.confirmed_emails(),
-            [first, second],
+            a.reader().everywhere(),
+            [second, first],
             "it is told what happens"
         );
         assert!(a.set_primary_address(one).is_err());
@@ -1024,7 +1081,7 @@ pub(super) mod tests {
         assert!(a.found_by("t1@example.test", now), "older than the primary");
         let stolen = a.clone();
 
-        let alone = |a: &Account| a.confirmed_emails() == [owner] && a.known_as(owner);
+        let alone = |a: &Account| a.reader().everywhere() == [owner] && a.known_as(owner);
         a.recover(owner, "new".into(), now).unwrap();
         assert!(alone(&a));
         let mut a = stolen.clone();
@@ -1243,6 +1300,45 @@ pub(super) mod tests {
         assert_eq!((a.0.recovery.len(), a.0.version), (1, before + 2));
     }
 
+    /// News of every day has one address, whatever opens the account has all.
+    #[test]
+    fn one_address_gets_the_mails() {
+        let (first, second) = ("ada@example.test", "new@example.test");
+        let (one, two) = (Uuid::from_u128(2), Uuid::from_u128(3));
+        let mut a = account();
+        let later = Time::UNIX_EPOCH + Duration::HOUR;
+        a.add_address(two, second, later).unwrap();
+        assert_eq!(a.reader().address, first, "nobody chose one");
+        a.set_mail_address(two).unwrap();
+        let r = a.reader();
+        assert_eq!((r.address.as_str(), a.email()), (second, first));
+        assert_eq!(r.everywhere(), [first, second]);
+        assert_eq!((r.at(Some(one)), r.at(None)), (first, second));
+        assert_eq!(r.at(Some(Uuid::from_u128(9))), second, "that one is gone");
+        assert!(a.set_mail_address(Uuid::from_u128(9)).is_err());
+
+        let mut gone = a.clone();
+        gone.remove_address(two, later).unwrap();
+        assert_eq!(gone.reader().address, first, "back to the primary one");
+
+        // The primary one is no choice: mails go along with it.
+        a.set_primary_address(two).unwrap();
+        a.set_primary_address(one).unwrap();
+        assert_eq!(a.reader().address, first);
+        a.set_mail_address(two).unwrap();
+        a.set_mail_address(one).unwrap();
+        a.set_primary_address(two).unwrap();
+        assert_eq!(a.reader().address, second);
+
+        // A removed one gets nothing but what every address gets, and a choice
+        // does not outlive the one who locked the owner out.
+        a.remove_address(one, later).unwrap();
+        assert!(a.set_mail_address(one).is_err());
+        assert_eq!(a.reader().at(Some(one)), second);
+        a.recover(first, "new".into(), later).unwrap();
+        assert_eq!(a.reader().address, first);
+    }
+
     #[test]
     fn mails_go_to_confirmed_addresses_only() {
         let mut a = account();
@@ -1251,9 +1347,10 @@ pub(super) mod tests {
             email: "typed@example.test".into(),
             confirmed_at: None,
             primary: false,
+            mailed: false,
             recovery_until: None,
         });
-        assert_eq!(a.confirmed_emails(), ["ada@example.test"]);
+        assert_eq!(a.reader().everywhere(), ["ada@example.test"]);
         assert_eq!(a.email(), "ada@example.test");
     }
 }

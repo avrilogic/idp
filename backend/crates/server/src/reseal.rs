@@ -169,7 +169,7 @@ mod tests {
     const OTHERS: &str = "access_tokens.token agent_codes.code agent_requests.browser agent_requests.request \
          agent_tokens.parent agent_tokens.token agents.old_secret agents.secret attempts.act \
          attempts.browser audit_seals.hash bundles.hash client_secrets.hash codes.code failures.who invitations.token \
-         known_browsers.browser mail_codes.link outposts.line outposts.told pairings.key \
+         known_browsers.browser mail_codes.link mails.event notifications.event outposts.line outposts.told pairings.key \
          passkeys.credential_id photos.data program_tokens.token requests.browser \
          requests.reference seen_assertions.assertion sessions.token";
 

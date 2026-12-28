@@ -37,7 +37,7 @@ impl Service {
         let account = &change.account;
         self.store.save(account, change.ends, &note).await?;
         if let Some(news) = change.news {
-            let to = account.confirmed_emails();
+            let to = account.reader();
             self.post.tell(me.session.tenant, to, news).await;
         }
         Ok(())

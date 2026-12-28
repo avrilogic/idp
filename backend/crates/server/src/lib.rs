@@ -25,9 +25,12 @@ pub mod letters;
 pub mod logouts;
 pub mod mail;
 pub mod moves;
+pub mod news;
+pub mod notification;
 pub mod outpost;
 pub mod outposts;
 pub mod pairing;
+pub mod paper;
 pub mod passkey;
 pub mod people;
 pub mod permission;
@@ -63,12 +66,12 @@ use connectrpc::PeerAddr;
 use connectrpc::{ConnectRpcService, Limits};
 use idp_api::v1::{
     AddressServiceExt, AgentServiceExt, FactorServiceExt, HealthServiceExt, JoinServiceExt,
-    LogServiceExt, MailServiceExt, MeServiceExt, MoveServiceExt, OutpostServiceExt,
-    PairingServiceExt, PeopleServiceExt, ProgramServiceExt, RecoveryServiceExt, ReportServiceExt,
+    LogServiceExt, MailServiceExt, MeServiceExt, MoveServiceExt, NotificationServiceExt,
+    OutpostServiceExt, PairingServiceExt, PeopleServiceExt, ProgramServiceExt, RecoveryServiceExt, ReportServiceExt,
     RightsServiceExt, SettingsServiceExt, SignInServiceExt, UpstreamServiceExt, VisitServiceExt,
 };
 use idp_core::account::{Method as Way, News, Session, Strength};
-use idp_core::kernel::{Duration as Span, Origin, Result, Time, Uuid};
+use idp_core::kernel::{Duration as Span, Origin, Result, TenantId, Time, Uuid};
 use idp_core::mail::Mailer;
 use idp_core::provider::{Login, Site, Visitor};
 use idp_core::tenant::Side;
@@ -86,7 +89,7 @@ use crate::pairing::Lines;
 use crate::seal::Keys;
 use crate::sites::Sites;
 
-const SERVICES: [&str; 20] = [
+const SERVICES: [&str; 21] = [
     "HealthService",
     "SignInService",
     "JoinService",
@@ -107,6 +110,7 @@ const SERVICES: [&str; 20] = [
     "OutpostService",
     "AgentService",
     "ReportService",
+    "NotificationService",
 ];
 
 /// Given by whoever builds the image.
@@ -215,11 +219,20 @@ impl Parts {
                 keys: sealing.clone(),
             }),
             mailer,
+            hash: secrets::digest,
             now,
             new_id: Uuid::now_v7,
         });
+        let wishes = Arc::new(agents::Wishes::default());
         let letters = Letters {
             mails,
+            notifications: Arc::new(idp_core::notification::Service {
+                store: Arc::new(notification::pg::Store(db.clone())),
+                waits: wishes.clone(),
+                hash: secrets::digest,
+                now,
+                new_id: Uuid::now_v7,
+            }),
             sites: sites.clone(),
             sending: Arc::default(),
         };
@@ -295,21 +308,23 @@ impl Parts {
             now,
             new_id: Uuid::now_v7,
         });
-        Ok(Parts {
-            agents: Arc::new(idp_core::agent::Service {
-                store: Arc::new(agent::pg::Store(db.clone())),
-                programs: Arc::new(agents::Places {
-                    rights: rights.clone(),
-                    provider: provider.clone(),
-                    now,
-                }),
-                documents: Arc::new(agent::document::Fetcher::new(cfg.plain_http)),
-                secrets: secrets.clone(),
-                post: Arc::new(agents::Owners(accounts.clone())),
-                plain_http: cfg.plain_http,
+        let agents = Arc::new(idp_core::agent::Service {
+            store: Arc::new(agent::pg::Store(db.clone())),
+            programs: Arc::new(agents::Places {
+                rights: rights.clone(),
+                provider: provider.clone(),
                 now,
-                new_id: Uuid::now_v7,
             }),
+            documents: Arc::new(agent::document::Fetcher::new(cfg.plain_http)),
+            secrets: secrets.clone(),
+            post: Arc::new(agents::Owners(accounts.clone())),
+            plain_http: cfg.plain_http,
+            now,
+            new_id: Uuid::now_v7,
+        });
+        wishes.0.get_or_init(|| agents.clone());
+        Ok(Parts {
+            agents,
             health: Arc::new(Health {
                 db: db.clone(),
                 sites: sites.clone(),
@@ -371,6 +386,12 @@ impl Parts {
             if let Err(e) = self.accounts.tidy(t).await {
                 tracing::error!(error = %e, tenant = %t.0, "tidying up failed");
             }
+            if let Err(e) = self.send_the_day(t).await {
+                tracing::error!(error = %e, tenant = %t.0, "the daily mails were not written");
+            }
+            if let Err(e) = self.letters.tidy(t).await {
+                tracing::error!(error = %e, tenant = %t.0, "tidying up after news failed");
+            }
             self.letters.deliver(t).await;
             // By itself: a program that is away does not hold up the rest.
             let logouts = self.logouts();
@@ -406,6 +427,20 @@ impl Parts {
         if let Err(e) = self.tell_what_is_late().await {
             tracing::error!(error = %e, "nobody was told that a backup is late");
         }
+    }
+
+    /// Writes the mails of the day, once the hour has struck. If it stops in the
+    /// middle, the next one writes the same mails, and they go out once.
+    async fn send_the_day(&self, t: TenantId) -> Result<()> {
+        for day in self.letters.notifications.due(t).await? {
+            let person = self.accounts.by_id(t, day.account).await?;
+            // Whoever cannot sign in gets no mails of every day.
+            if let Some(a) = person.filter(|a| a.check_open().is_ok()) {
+                self.letters.summary(t, &a.reader(), &day).await?;
+            }
+            self.letters.notifications.told(t, &day).await?;
+        }
+        Ok(())
     }
 
     /// Tells the logs and the administrators when another instance writes, or
@@ -446,8 +481,15 @@ impl Parts {
             note.after = Some(said.clone());
             let news = match action {
                 "instance.together" | "instance.single" => None,
-                "instance.alone" => Some(News::Alone(new.writer)),
-                _ => Some(News::Writes(new.writer, by_person)),
+                "instance.alone" => Some(News::Alone {
+                    writer: new.writer,
+                    since: new.alone.as_ref().map_or(Time::UNIX_EPOCH, |a| a.since),
+                }),
+                _ => Some(News::Writes {
+                    writer: new.writer,
+                    by_person,
+                    term: new.term,
+                }),
             };
             self.accounts.note_instance(t, &note, news).await?;
         }
@@ -589,6 +631,7 @@ impl Parts {
         let rpc = LogServiceExt::register(Arc::new(audit::rpc::Handler(self.log.clone())), rpc);
         let mails = mail::rpc::Handler {
             service: self.letters.mails.clone(),
+            writer: Arc::new(self.letters.clone()),
             server: cfg.smtp_host.clone(),
             from: cfg.mail_from.clone(),
         };
@@ -609,6 +652,8 @@ impl Parts {
         let rpc = AgentServiceExt::register(Arc::new(agents_rpc), rpc);
         let reports = report::rpc::Handler(self.reports.clone());
         let rpc = ReportServiceExt::register(Arc::new(reports), rpc);
+        let notifications = notification::rpc::Handler(self.letters.notifications.clone());
+        let rpc = NotificationServiceExt::register(Arc::new(notifications), rpc);
         let rpc = ConnectRpcService::new(rpc)
             .with_limits(
                 Limits::default()

@@ -35,7 +35,8 @@ pub use join::{INVITATION_LENGTH, Invitation, Joined, Newcomer, With};
 pub use limits::{Guess, HERE_WINDOW, IN_A_ROW, NETWORK_WINDOW, PROGRAM_WINDOW, Tally};
 pub use mailbox::{Asked, CODE_LENGTH, LINK_LENGTH, MAIL_WINDOW, Mailed, Purpose, Secret};
 pub use model::{
-    Account, Data, Email, Ends, FirstKey, LEAVING_LENGTH, OLD_ADDRESS_LENGTH, RESET_DELAY, State,
+    Account, Data, Email, Ends, FirstKey, LEAVING_LENGTH, OLD_ADDRESS_LENGTH, RESET_DELAY, Reader,
+    State,
 };
 pub use password::{MAX_PASSWORD, MIN_PASSWORD};
 pub use people::{Parts, Service};

@@ -87,8 +87,13 @@ const NO_OTHERS: &str = "DELETE FROM addresses a USING e, addresses o \
 const NOT_PRIMARY: &str = "UPDATE addresses a SET is_primary = false FROM e \
      WHERE a.tenant_id = e.tenant AND a.account_id::text = e.id AND is_primary \
            AND EXISTS (SELECT FROM addresses n WHERE n.tenant_id = e.tenant AND 'address:' || n.id = e.after)";
-const PRIMARY: &str = "UPDATE addresses a SET is_primary = true, recovery_until = NULL FROM e \
+const PRIMARY: &str = "UPDATE addresses a SET is_primary = true, mailed = false, recovery_until = NULL FROM e \
      WHERE a.tenant_id = e.tenant AND 'address:' || a.id = e.after AND NOT is_primary";
+/// Mails follow the primary address again.
+const NOT_MAILED: &str = "UPDATE addresses a SET mailed = false FROM e \
+     WHERE a.tenant_id = e.tenant AND a.account_id::text = e.id AND mailed";
+const MAILED: &str = "UPDATE addresses a SET mailed = true FROM e \
+     WHERE a.tenant_id = e.tenant AND 'address:' || a.id = e.after AND NOT is_primary AND recovery_until IS NULL";
 const NO_ROLE: &str = "UPDATE grants g SET taken_by = e.actor, taken_at = e.at FROM e \
      WHERE g.tenant_id = e.tenant AND 'grant:' || g.id = split_part(e.before, ' ', 1) AND taken_at IS NULL";
 /// An account whose right address came after the backup keeps the wrong ones:
@@ -129,6 +134,7 @@ fn meaning(action: &str) -> Option<Meaning> {
             NO_LINKS,
             NO_CODES,
             NO_YOUNGER,
+            NOT_MAILED,
             NOT_PRIMARY,
             PRIMARY,
             NO_KEYS,
@@ -189,6 +195,8 @@ fn meaning(action: &str) -> Option<Meaning> {
         "passkey.remove" => ends(&["DELETE FROM passkeys p USING e \
              WHERE p.tenant_id = e.tenant AND 'passkey:' || p.id = e.before"]),
         "address.set_primary" => ends(&[NOT_PRIMARY, PRIMARY]),
+        "address.set_mail" => ends(&[NOT_MAILED, MAILED]),
+        "notifications.choose" => lost("which news somebody gets on which way"),
         // The last one of an account stays: without it there is no way back.
         "address.remove" => Meaning {
             ends: &["DELETE FROM addresses a USING e \

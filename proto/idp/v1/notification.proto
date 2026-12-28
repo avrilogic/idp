@@ -1,0 +1,145 @@
+syntax = "proto3";
+
+package idp.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// NotificationService is for the signed-in person: what idp tells them, and on
+// which ways (docu/notifications.md).
+service NotificationService {
+  // LookAtBell returns the number at the bell. Pages ask again and again.
+  rpc LookAtBell(LookAtBellRequest) returns (LookAtBellResponse);
+  rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse);
+  // MarkRead: they are not new any more. What waits for an answer stays.
+  rpc MarkRead(MarkReadRequest) returns (MarkReadResponse);
+  rpc GetWays(GetWaysRequest) returns (GetWaysResponse);
+  rpc ChoosePreset(ChoosePresetRequest) returns (ChoosePresetResponse);
+  // ChooseWay changes one kind. `failed_precondition`: this kind does not allow
+  // it, because it guards the account.
+  rpc ChooseWay(ChooseWayRequest) returns (ChooseWayResponse);
+}
+
+enum NotificationKind {
+  NOTIFICATION_KIND_UNSPECIFIED = 0;
+  // The account opens in another way from now on.
+  NOTIFICATION_KIND_ACCOUNT = 1;
+  // Somebody signed in where they never did before.
+  NOTIFICATION_KIND_SIGN_IN = 2;
+  // To administrators: somebody was at the machine, or it is under attack.
+  NOTIFICATION_KIND_MACHINE = 3;
+  // Keys and apps that work in their place.
+  NOTIFICATION_KIND_KEYS = 4;
+  // An agent asks them.
+  NOTIFICATION_KIND_ASKS = 5;
+  // Answers to their reports.
+  NOTIFICATION_KIND_ANSWERS = 6;
+  // To administrators: something stands still.
+  NOTIFICATION_KIND_STANDS = 7;
+  // To administrators: somebody handed the work to another instance.
+  NOTIFICATION_KIND_WRITES = 8;
+}
+
+enum MailWay {
+  MAIL_WAY_UNSPECIFIED = 0;
+  MAIL_WAY_AT_ONCE = 1;
+  // One mail in the morning with everything since the last one.
+  MAIL_WAY_DAILY = 2;
+  MAIL_WAY_NEVER = 3;
+}
+
+enum WaysPreset {
+  WAYS_PRESET_UNSPECIFIED = 0;
+  // By mail at once only what cannot wait.
+  WAYS_PRESET_QUIET = 1;
+  // Everything by mail, at once.
+  WAYS_PRESET_ALL = 2;
+  WAYS_PRESET_OWN = 3;
+}
+
+message Notification {
+  string id = 1;
+  NotificationKind kind = 2;
+  string title = 3;
+  string text = 4;
+  // The page that it is about, as a path.
+  string target = 5;
+  google.protobuf.Timestamp at = 6;
+  bool read = 7;
+}
+
+message LookAtBellRequest {}
+
+message LookAtBellResponse {
+  // What is new, and what waits for an answer.
+  int64 count = 1;
+}
+
+message ListNotificationsRequest {
+  bool only_new = 1;
+  // Only those about administration, or only the others.
+  optional bool administration = 2;
+  // Only what came before this one; empty for the newest.
+  string before = 3;
+}
+
+message ListNotificationsResponse {
+  // Waits for an answer, whatever the request asks for. The id is the one of
+  // the wish (AgentService). Only with the newest entries.
+  repeated Notification waiting = 1;
+  // The newest first, at most 40.
+  repeated Notification entries = 2;
+  bool more = 3;
+  // As in LookAtBell.
+  int64 count = 4;
+}
+
+message MarkReadRequest {
+  repeated string ids = 1;
+  // This one and all before it.
+  string until = 2;
+}
+
+message MarkReadResponse {
+  int64 count = 1;
+}
+
+message Way {
+  NotificationKind kind = 1;
+  bool administration = 2;
+  // Whether it is in the list in idp.
+  bool listed = 3;
+  MailWay mail = 4;
+  // What there is to choose from.
+  repeated MailWay mails = 5;
+  // Where its mails go; empty: to the one address for mails (AddressService).
+  string address_id = 6;
+}
+
+message GetWaysRequest {}
+
+message GetWaysResponse {
+  WaysPreset preset = 1;
+  // The kinds that leave a choice.
+  repeated Way ways = 2;
+}
+
+message ChoosePresetRequest {
+  WaysPreset preset = 1;
+}
+
+message ChoosePresetResponse {
+  WaysPreset preset = 1;
+  repeated Way ways = 2;
+}
+
+message ChooseWayRequest {
+  NotificationKind kind = 1;
+  bool listed = 2;
+  MailWay mail = 3;
+  string address_id = 4;
+}
+
+message ChooseWayResponse {
+  WaysPreset preset = 1;
+  repeated Way ways = 2;
+}

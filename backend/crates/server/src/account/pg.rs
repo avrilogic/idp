@@ -203,7 +203,7 @@ impl Store {
         .await?;
         let Some(row) = row else { return Ok(None) };
         let emails = sqlx::query(
-            "SELECT id, email, confirmed_at, is_primary, recovery_until FROM addresses \
+            "SELECT id, email, confirmed_at, is_primary, mailed, recovery_until FROM addresses \
              WHERE tenant_id = $1 AND account_id = $2 ORDER BY id",
         )
         .bind(t.0)
@@ -216,6 +216,7 @@ impl Store {
                 email: e.try_get("email")?,
                 confirmed_at: e.try_get("confirmed_at")?,
                 primary: e.try_get("is_primary")?,
+                mailed: e.try_get("mailed")?,
                 recovery_until: e.try_get("recovery_until")?,
             })
         });
@@ -412,6 +413,7 @@ impl Store {
 async fn write_addresses(tx: &mut Tx, a: &Data) -> Result<()> {
     let ids: Vec<Uuid> = a.emails.iter().map(|e| e.id).collect();
     let primary = a.emails.iter().find(|e| e.primary).map(|e| e.id);
+    let mailed = a.emails.iter().find(|e| e.mailed).map(|e| e.id);
     sqlx::query(
         "DELETE FROM addresses WHERE tenant_id = $1 AND account_id = $2 AND id <> ALL ($3)",
     )
@@ -420,23 +422,27 @@ async fn write_addresses(tx: &mut Tx, a: &Data) -> Result<()> {
     .bind(&ids)
     .execute(tx.on())
     .await?;
-    // The old primary first: there is only one at any time.
+    // The old primary first: there is only one at any time. The same goes for
+    // the one that mails go to.
     sqlx::query(
-        "UPDATE addresses SET is_primary = false \
-         WHERE tenant_id = $1 AND account_id = $2 AND id <> $3 AND is_primary",
+        "UPDATE addresses SET is_primary = is_primary AND id = $3, \
+                              mailed = mailed AND id IS NOT DISTINCT FROM $4 \
+         WHERE tenant_id = $1 AND account_id = $2 \
+           AND (is_primary AND id <> $3 OR mailed AND id IS DISTINCT FROM $4)",
     )
     .bind(a.tenant.0)
     .bind(a.id)
     .bind(primary)
+    .bind(mailed)
     .execute(tx.on())
     .await?;
     for e in &a.emails {
         let written = sqlx::query(
             "INSERT INTO addresses AS e (tenant_id, id, account_id, email, confirmed_at, is_primary, \
-                                         recovery_until) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7) \
-             ON CONFLICT (tenant_id, id) DO UPDATE SET is_primary = $6, recovery_until = $7 \
-             WHERE e.is_primary <> $6 OR e.recovery_until IS DISTINCT FROM $7",
+                                         recovery_until, mailed) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8) \
+             ON CONFLICT (tenant_id, id) DO UPDATE SET is_primary = $6, recovery_until = $7, mailed = $8 \
+             WHERE e.is_primary <> $6 OR e.recovery_until IS DISTINCT FROM $7 OR e.mailed <> $8",
         )
         .bind(a.tenant.0)
         .bind(e.id)
@@ -445,6 +451,7 @@ async fn write_addresses(tx: &mut Tx, a: &Data) -> Result<()> {
         .bind(e.confirmed_at)
         .bind(e.primary)
         .bind(e.recovery_until)
+        .bind(e.mailed)
         .execute(tx.on())
         .await;
         match written {
@@ -1460,7 +1467,7 @@ mod tests {
 
     use idp_core::account::{
         ATTEMPT_LENGTH, Allowed, Arrived, Client, Codes as _, Duties, Entered, IN_A_ROW, Letter,
-        Moving, Newcomer, News, Offered, PROOF_LENGTH, Parts, Passkeys, Place, Post,
+        Moving, Newcomer, News, Offered, PROOF_LENGTH, Parts, Passkeys, Place, Post, Reader,
         RECOVERY_CODES, SESSION_LENGTH, Secrets, Service, SignedIn, Site, Store as _, Stranger,
         Upstreams, With,
     };
@@ -1611,7 +1618,11 @@ mod tests {
 
     #[async_trait]
     impl Post for Letters {
-        async fn tell(&self, _: TenantId, to: Vec<String>, news: News) {
+        async fn tell(&self, _: TenantId, to: Reader, news: News) {
+            let to = match news.is_for_every_address() {
+                true => to.everywhere(),
+                false => vec![to.address],
+            };
             let to = to.into_iter().map(|to| (to, news.clone()));
             self.0.lock().unwrap().extend(to);
         }
@@ -2190,9 +2201,26 @@ mod tests {
                 .find(|e| !e.primary)
                 .unwrap()
                 .id;
+
+            // Her mails go where she wants them. That is a change every address
+            // hears of; what happens every day is not.
+            w.letters.take();
+            w.service.set_mail_address(&me, id, &here).await.unwrap();
+            let to = |w: &World| {
+                let letters = std::mem::take(&mut *w.letters.0.lock().unwrap());
+                letters.into_iter().map(|(to, _)| to).collect::<Vec<_>>()
+            };
+            assert_eq!(to(&w), [EMAIL, other]);
+            w.sign_in(t, PASSWORD, &from("m")).await.unwrap();
+            assert_eq!(to(&w), [other], "a new browser");
+            let read = w.store.by_id(t, ada).await.unwrap().unwrap();
+            assert_eq!((read.email(), &*read.reader().address), (EMAIL, other));
+
+            let me = w.service.authenticate(t, &token, &here).await.unwrap();
             w.service.set_primary_address(&me, id, &here).await.unwrap();
             let ada = w.store.by_id(t, ada).await.unwrap().unwrap();
             assert_eq!(ada.email(), other);
+            assert!(!ada.data().emails.iter().any(|e| e.mailed));
         })
         .await;
     }

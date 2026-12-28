@@ -201,7 +201,7 @@ impl Health {
     pub async fn of(&self, t: TenantId, now: Time) -> Result<Vec<Item>> {
         let mut tx = self.db.tenant(t).await?;
         let row = sqlx::query(
-            "SELECT (SELECT count(*) FROM mails WHERE tenant_id = $1) AS mails, \
+            "SELECT (SELECT count(*) FROM mails WHERE tenant_id = $1 AND done_at IS NULL) AS mails, \
                     (SELECT coalesce(max(tries), 0) FROM mails WHERE tenant_id = $1) AS mail_tries, \
                     (SELECT count(*) FROM logouts WHERE tenant_id = $1) AS logouts, \
                     (SELECT coalesce(max(tries), 0) FROM logouts WHERE tenant_id = $1) AS logout_tries, \

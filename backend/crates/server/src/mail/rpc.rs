@@ -4,13 +4,21 @@ use std::sync::Arc;
 
 use connectrpc::{RequestContext, Response, ServiceRequest, ServiceResult};
 use idp_api::v1 as pb;
-use idp_core::kernel::{Error, Kind, refusal};
-use idp_core::mail::{Mail, Service};
+use idp_core::kernel::{Error, Kind, TenantId, async_trait, refusal};
+use idp_core::mail::{Letter, Mail, Service};
 
 use crate::rpcx::{admin, to_connect};
 
+/// Writes the mail that shows whether mail works. It looks like the others, so
+/// whoever sends it sees them as well.
+#[async_trait]
+pub trait Writer: Send + Sync {
+    async fn test_mail(&self, t: TenantId) -> Letter;
+}
+
 pub struct Handler {
     pub service: Arc<Service>,
+    pub writer: Arc<dyn Writer>,
     /// As it is set in the environment (docu/mail.md).
     pub server: String,
     pub from: String,
@@ -35,11 +43,10 @@ impl pb::MailService for Handler {
         ctx: RequestContext,
         r: ServiceRequest<'_, pb::SendTestMailRequest>,
     ) -> ServiceResult<pb::SendTestMailResponse> {
-        admin(&ctx)?;
+        let t = admin(&ctx)?.tenant;
         let mail = Mail {
             to: r.to.to_owned(),
-            subject: "Test mail".to_owned(),
-            text: "This mail shows that mail works.\n".to_owned(),
+            letter: self.writer.test_mail(t).await,
         };
         // An administrator may read what the mail server says.
         self.service.send_now(&mail).await.map_err(|e| {

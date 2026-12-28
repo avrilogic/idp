@@ -1,24 +1,32 @@
-//! The mails idp writes. Connects the small ports of the modules with the
-//! mail server.
+//! Everything idp tells people: finds out which way each of them chose, writes
+//! the mail and keeps the entry of the list. Connects the small ports of the
+//! modules with the modules `notification` and `mail`.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use idp_core::account::{
-    CODE_LENGTH, INVITATION_LENGTH, LINK_LENGTH, Late, Letter, News, OnMachine, Post, Site,
+    CODE_LENGTH, INVITATION_LENGTH, LINK_LENGTH, Letter, News, Post, Reader, Site,
 };
-use idp_core::kernel::{Duration, Result, TenantId, Time, async_trait};
-use idp_core::mail::Service;
+use idp_core::kernel::{Actor, Duration, Result, TenantId, async_trait};
+use idp_core::notification::{Mail, Summary, Ways};
+use idp_core::{mail, notification};
 use tokio::sync::RwLock;
 
+use crate::news::{day, when, write};
+use crate::paper::{Block, Head, House, Paper, Thing};
 use crate::sites::Sites;
 
 /// How long a mail about an account is worth sending while the mail server is
 /// away.
 const NEWS_LENGTH: Duration = Duration::days(3);
+/// So many things one daily mail names; for the others there is the list.
+const NAMED: usize = 20;
 
 #[derive(Clone)]
 pub struct Letters {
-    pub mails: Arc<Service>,
+    pub mails: Arc<mail::Service>,
+    pub notifications: Arc<notification::Service>,
     pub sites: Sites,
     /// Held by whoever is sending in the background.
     pub sending: Arc<RwLock<()>>,
@@ -43,10 +51,11 @@ impl Letters {
         &self,
         t: TenantId,
         to: Vec<String>,
-        (subject, text): (&str, &str),
+        letter: &mail::Letter,
         length: Duration,
+        event: Option<&str>,
     ) -> Result<()> {
-        self.mails.post(t, to, (subject, text), length).await?;
+        self.mails.post(t, to, letter, length, event).await?;
         let me = self.clone();
         let sending = self.sending.clone().read_owned().await;
         tokio::spawn(async move {
@@ -56,439 +65,113 @@ impl Letters {
         Ok(())
     }
 
+    /// Without the address of the page a mail is still worth sending.
+    async fn house(&self, t: TenantId) -> House {
+        match self.sites.tenants.by_id(t).await {
+            Ok(found) => House {
+                origin: Some(self.sites.origin(&found)),
+                name: found.name,
+            },
+            Err(e) => {
+                tracing::error!(error = %e, "a mail goes out without its links");
+                House {
+                    name: "idp".into(),
+                    origin: None,
+                }
+            }
+        }
+    }
+
+    /// Writes the mail of the day: one to each address that something goes to.
+    pub async fn summary(&self, t: TenantId, to: &Reader, s: &Summary) -> Result<()> {
+        let mut by_address: BTreeMap<&str, Vec<&notification::Entry>> = BTreeMap::new();
+        for (address, e) in &s.entries {
+            by_address.entry(to.at(*address)).or_default().push(e);
+        }
+        if self.mails.mailer.is_none() {
+            return Ok(());
+        }
+        let house = self.house(t).await;
+        for (address, all) in by_address {
+            let letter = summary(&all, day(s.until)).letter(&house);
+            let event = format!("day {} {}", to.account, s.until.unix_timestamp());
+            let to = vec![address.to_owned()];
+            let posted = self.post(t, to, &letter, NEWS_LENGTH, Some(&event));
+            posted.await?;
+        }
+        Ok(())
+    }
+
+    /// Drops what is over, in the list and in the outbox.
+    pub async fn tidy(&self, t: TenantId) -> Result<()> {
+        self.notifications.tidy(t).await?;
+        self.mails.tidy(t).await
+    }
+
     /// Waits for what is on its way. A command would end before.
     pub async fn sent(&self) {
         drop(self.sending.write().await);
     }
 }
 
-/// What to do if it was somebody else. Every mail about a change ends so.
-const NOT_YOU: &str = "If this was not you, sign in, remove what you do not know under Account, sign out all \
-                       other browsers, and tell your administrator.\n";
-
-/// Subject and text for what happened.
-fn write(news: &News) -> (&'static str, String) {
-    let (subject, text) = match news {
-        News::TypingPauses(program) => {
-            return (
-                "Many wrong passwords came through a program",
-                format!(
-                    "Within an hour, 100 wrong passwords were typed in {program}. For now nobody can type one \
-                     there; people sign in here instead, and nobody got in.\n\
-                     \n\
-                     Somebody may be guessing, or the program itself is not in good hands. If you do not know \
-                     why, take away under Administration, Programs that passwords may be typed there.\n"
-                ),
-            );
-        }
-        News::PasswordRests => {
-            return (
-                    "Your password was switched off",
-                    "Somebody entered a wrong password or code for your account 100 times in a row.\n\
-                     \n\
-                     To stop them, your password does not work any more, not even the right one.\n\
-                     Browsers you have used before are not affected and can still sign in, and so can \
-                     your passkeys. Signing in with a passkey switches the password on again.\n\
-                     \n\
-                     Otherwise ask your administrator to switch it on. Nobody got in.\n"
-                        .to_owned(),
-                );
-        }
-        News::NewBrowser {
-            at,
-            browser,
-            address,
-        } => (
-            "Somebody signed in with a new browser",
-            format!(
-                "Your account was opened with a browser that it has not seen before:\n\n    \
-                 {}\n    {} UTC\n    from the network address {address}",
-                browser_name(browser),
-                when(*at)
-            ),
-        ),
-        News::NewPlace {
-            program,
-            at,
-            browser,
-            address,
-        } => (
-            "Somebody typed your password in a new place",
-            format!(
-                "Your address and password were typed in {program}, from a network that your account \
-                 has not seen before:\n\n    {}\n    {} UTC\n    from the network address {address}",
-                browser_name(browser),
-                when(*at)
-            ),
-        ),
-        News::PasswordChanged => (
-            "Your password was changed",
-            "Your account has a new password.".to_owned(),
-        ),
-        News::PasswordChangedIn(program) => (
-            "Your password was changed",
-            format!(
-                "Your account has a new password. Somebody who is signed in to {program} set it there."
-            ),
-        ),
-        News::MovedIn(program) => (
-            "An account now belongs to yours",
-            format!(
-                "Your account in {program} is opened with this one from now on. The password that you had \
-                 there is gone."
-            ),
-        ),
-        News::MovesOut(program) => (
-            "An account leaves yours",
-            format!(
-                "Your account in {program} gets a password of its own again. This one does not open it any \
-                 more then, and signing out here does not end what goes on there."
-            ),
-        ),
-        News::KeyMade(name) => (
-            "A key was made for your account",
-            format!(
-                "The key \"{name}\" works in your place from now on, in the programs and with the limits that \
-                 were chosen for it."
-            ),
-        ),
-        News::KeyWidened(name) => (
-            "A key may do more now",
-            format!(
-                "The key \"{name}\", which works in your place, may do more than before, or for longer."
-            ),
-        ),
-        News::KeyRenewed(name) => (
-            "A key has a new secret",
-            format!(
-                "The key \"{name}\", which works in your place, has a new secret. Whoever has the one before \
-                 can use it for another day at most."
-            ),
-        ),
-        News::AppConnected(name, host) => (
-            "An app was connected with your account",
-            format!(
-                "The app from {host} works in your place from now on, in one program and with the limit that \
-                 was chosen for it. Under Account it is called \"{name}\"."
-            ),
-        ),
-        News::Answer(number, text) => {
-            return (
-                "An answer to what you reported",
-                format!(
-                    "There is an answer to your report #{number}:\n\n{text}\n\n\
-                     Nobody reads replies to this mail. If something is still wrong, report it once more and \
-                     name the number.\n"
-                ),
-            );
-        }
-        // Nothing has changed, so nothing about what to do if it was not you.
-        // What it asks for and why are its own words, and not for a mail.
-        News::KeyWishes(name) => {
-            return (
-                "An agent asks you for something",
-                format!(
-                    "\"{name}\", which works in your place, would like to do something that it may not do.\n\
-                     \n\
-                     Sign in and look under Account, Keys and agents. You can say yes or no there. As long as \
-                     you say nothing, nothing changes.\n"
-                ),
-            );
-        }
-        News::AppCutOff(name) => {
-            return (
-                "The connection of an app was ended",
-                format!(
-                    "\"{name}\", an app that worked in your place, showed a secret that it had used before. \
-                     Either something went wrong in the app, or somebody has a copy.\n\
-                     \n\
-                     To be safe the connection was ended. If you still use the app, connect it again. If you \
-                     do not know it, tell your administrator.\n"
-                ),
-            );
-        }
-        News::PasswordRemoved => (
-            "Your password was removed",
-            "Your account has no password any more. You sign in with a passkey.".to_owned(),
-        ),
-        News::PasskeyAdded(name) => (
-            "A passkey was added",
-            format!("Your account can now be opened with the passkey \"{name}\"."),
-        ),
-        News::PasskeyRemoved(name) => (
-            "A passkey was removed",
-            format!("The passkey \"{name}\" does not open your account any more."),
-        ),
-        News::AppAdded => (
-            "An authenticator app was added",
-            "Your account now takes the codes of a new authenticator app.".to_owned(),
-        ),
-        News::AppRemoved => (
-            "The authenticator app was removed",
-            "Your account does not take the codes of your authenticator app any more.".to_owned(),
-        ),
-        News::Linked(what) => (
-            "Another account opens yours",
-            format!("{what} was linked to your account and can sign in to it."),
-        ),
-        News::Unlinked(what) => (
-            "A linked account was removed",
-            format!("{what} does not open your account any more."),
-        ),
-        News::RecoveryCodesNew => (
-            "You have new recovery codes",
-            "Your account has new recovery codes. The old ones do not work any more.".to_owned(),
-        ),
-        News::AdminRight(true) => (
-            "You are an administrator now",
-            "Your account may administer this service. For that it needs a passkey or an \
-                 authenticator app."
-                .to_owned(),
-        ),
-        News::AdminRight(false) => (
-            "You are no administrator any more",
-            "Your account may not administer this service any more.".to_owned(),
-        ),
-        News::RecoveryCodeUsed(left) => (
-            "A recovery code was used",
-            format!("Somebody signed in to your account with a recovery code. Codes left: {left}."),
-        ),
-        News::AddressAdded(email) => (
-            "An address was added",
-            format!("Your account can now also be opened with the address {email}."),
-        ),
-        News::AddressRemoved(email) => {
-            return (
-                "An address was removed",
-                format!(
-                    "The address {email} was removed from your account.\n\
-                         \n\
-                         If this was not you: go to the sign-in page, choose \"Cannot sign in?\" and enter \
-                         {email}. If it was yours before the others, that works for 7 days. Then remove the \
-                         addresses you do not know.\n"
-                ),
-            );
-        }
-        News::PrimaryAddress(email) => (
-            "Your primary address was changed",
-            format!("Programs now know you by the address {email}."),
-        ),
-        News::CameBack => (
-            "Your account has a new password",
-            "Somebody opened your account with a link that was sent by mail, and set a new \
-                 password. All browsers are signed out, and linked accounts such as Google are \
-                 not linked any more. Addresses that were added after the one that got the link \
-                 are removed from the account."
-                .to_owned(),
-        ),
-        News::ResetPlanned(at) => {
-            return (
-                "Your ways to sign in will be removed",
-                format!(
-                    "An administrator will take away your password, passkeys, app and recovery codes, \
-                         because you lost them, and every address of the account but one. This happens after {} UTC. \
-                         After that you set a new password with a link that is sent to that address.\n\
-                         \n\
-                         If you did not ask for it and can sign in, sign in and stop it under Account.\n",
-                    when(*at)
-                ),
-            );
-        }
-        News::ResetStopped => (
-            "Your ways to sign in stay",
-            "The planned removal of your password, passkeys, app and recovery codes was stopped."
-                .to_owned(),
-        ),
-        News::Reset => {
-            return (
-                    "Your ways to sign in were removed",
-                    "Your old password, passkeys, app and recovery codes do not work any more, and only one \
-                     address belongs to your account now. If nobody gave you a new password: go to the \
-                     sign-in page, choose \"Cannot sign in?\" and enter that address.\n"
-                        .to_owned(),
-                );
-        }
-        News::OnMachine(what) => {
-            let (subject, done) = match what {
-                OnMachine::Link => (
-                    "Emergency: a link to sign in was made",
-                    "made a link that signs an administrator in without password or passkey. It works once, \
-                     for 15 minutes",
-                ),
-                OnMachine::SignedOut => (
-                    "Emergency: everybody was signed out",
-                    "signed everybody out",
-                ),
-                OnMachine::SigningKeys => (
-                    "Emergency: the signing keys were replaced",
-                    "replaced the keys that programs check sign-ins with",
-                ),
-                OnMachine::Restored => (
-                    "Emergency: idp was restored from a backup",
-                    "restored idp from a backup. Everybody has to sign in again, and what was changed since the \
-                     backup may be missing: look at your passkeys and addresses",
-                ),
-                OnMachine::SealingKey => (
-                    "The sealing key was changed",
-                    "changed the key that protects passwords and secrets in the database",
-                ),
-            };
-            return (
-                subject,
-                format!(
-                    "Somebody who has access to the machine idp runs on {done}.\n\n\
-                     You get this mail because you are an administrator. If it was neither you nor somebody \
-                     you know of, somebody else has access to the machine: act at once.\n"
-                ),
-            );
-        }
-        News::Writes(n, by_person) => {
-            return (
-                "Another instance of idp writes now",
-                format!(
-                    "Instance {n} of idp answers people now{}.\n\nThe other one has to be made its copy again: \
-                     follow.sh there (docu/deployment.md, \"A second instance\"). Until then there is one machine \
-                     only.\n",
-                    if *by_person {
-                        ". Somebody who has access to the machine wanted it so"
-                    } else {
-                        ", because the other one was gone. Nobody had to do anything, and nothing that was \
-                         confirmed is lost"
-                    }
-                ),
-            );
-        }
-        News::Alone(n) => {
-            return (
-                "idp has no copy at the moment",
-                format!(
-                    "Instance {n} of idp goes on alone: the other one does not answer. People notice nothing, but \
-                     if this machine breaks now, what is changed from now on is lost.\n\nWhen the other one is \
-                     back, it follows by itself. See Administration, Health.\n"
-                ),
-            );
-        }
-        News::Late(what, since) => {
-            let (subject, what) = match what {
-                Late::Backup => ("The backup is late", "a backup"),
-                Late::Journal => ("The journal is late", "the journal, the copy of the log"),
-                Late::Disk => {
-                    return (
-                        "The disk of idp is nearly full",
-                        "The disk on which idp and its backups lie is more than 85 % full. Once it is full, nobody can \
-                         sign in any more. Make room now, while everything still runs.\n\n\
-                         See Administration, Health.\n"
-                            .to_owned(),
-                    );
-                }
-                Late::Copy => {
-                    return (
-                        "The second instance of idp is still missing",
-                        "There is still one machine only. What was changed since the other one is gone would be \
-                         lost with it.\n\nSee Administration, Health, and `idp instance status` on both machines.\n"
-                            .to_owned(),
-                    );
-                }
-                Late::Witness => {
-                    return (
-                        "The witness of idp does not answer",
-                        "Two instances and a witness decide who writes. Without the witness no instance takes over \
-                         by itself, and the one that writes closes if it loses the other one as well.\n\n\
-                         See Administration, Health.\n"
-                            .to_owned(),
-                    );
-                }
-                Late::Stranger => {
-                    return (
-                        "Somebody wanted to be the other instance of idp",
-                        "Somebody in your network came to the port between the two instances with a key that is not \
-                         known, and was refused. If you have just made a new key for one of them: its certificate is \
-                         missing at the other one. Otherwise find out who it was; the log of the service says \
-                         when.\n"
-                            .to_owned(),
-                    );
-                }
-            };
-            let since = since.map_or(String::new(), |at| {
-                format!(
-                    " since {} {:02}:{:02} UTC",
-                    at.date(),
-                    at.hour(),
-                    at.minute()
-                )
-            });
-            return (
-                subject,
-                format!(
-                    "idp could not write {what}{since}. If the machine breaks now, what was changed since is \
-                     lost.\n\nSee Administration, Health, and the log of the service: is the disk full, or the \
-                     folder gone?\n"
-                ),
-            );
-        }
-        News::Leaving => {
-            return (
-                    "Your account was removed",
-                    "Nobody can sign in with your account any more. After 30 days it is gone for good. Until \
-                     then an administrator can bring it back; ask them if this was not meant to happen.\n"
-                        .to_owned(),
-                );
-        }
+/// The mail of the day.
+fn summary(all: &[&notification::Entry], day: String) -> Paper {
+    let title = match all.len() {
+        1 => "One thing since yesterday".to_owned(),
+        n => format!("{n} things since yesterday"),
     };
-    (subject, format!("{text}\n\n{NOT_YOU}"))
-}
-
-/// What a mail calls a browser, e.g. "Firefox on Windows". It says itself what
-/// it is, so only these words get into a mail. The page does the same
-/// (webui/src/lib/account/browser.ts).
-fn browser_name(agent: &str) -> String {
-    // The order matters: Edge and Opera also say Chrome, Chrome also Safari.
-    let browsers = [
-        (&["Edg/", "EdgA/"][..], "Edge"),
-        (&["OPR/"], "Opera"),
-        (&["Firefox/", "FxiOS/"], "Firefox"),
-        (&["Chrome/", "CriOS/"], "Chrome"),
-        (&["Safari/"], "Safari"),
-    ];
-    let systems = [
-        (&["iPhone", "iPad"][..], "iOS"),
-        (&["Android"], "Android"),
-        (&["Windows"], "Windows"),
-        (&["Mac OS X"], "macOS"),
-        (&["Linux"], "Linux"),
-    ];
-    let find = |list: &[(&[&str], &'static str)]| {
-        let found = list
-            .iter()
-            .find(|(says, _)| says.iter().any(|s| agent.contains(s)));
-        found.map(|(_, name)| *name)
-    };
-    match (find(&browsers), find(&systems)) {
-        (Some(browser), Some(system)) => format!("{browser} on {system}"),
-        (Some(one), None) | (None, Some(one)) => one.to_owned(),
-        (None, None) => "a browser of an unknown kind".to_owned(),
+    let things = all.iter().take(NAMED).map(|e| Thing {
+        title: e.title.clone(),
+        text: e.text.clone(),
+        at: when(e.at),
+    });
+    let mut blocks = vec![Block::Things(things.collect())];
+    if let Some(more @ 1..) = all.len().checked_sub(NAMED) {
+        blocks.push(Block::Quiet(format!("And {more} more in idp.")));
     }
-}
-
-/// To the minute, e.g. "2026-12-25 18:30".
-fn when(t: Time) -> String {
-    let (h, m) = (t.hour(), t.minute());
-    format!("{} {h:02}:{m:02}", t.date())
+    let list = "/notifications".to_owned();
+    blocks.push(Block::Button("See them in idp", list));
+    blocks.push(Block::Quiet(
+        "If one of these was not you, end it under Account and tell your administrator.".into(),
+    ));
+    Paper {
+        subject: title.clone(),
+        head: Head::Title(title, day),
+        blocks,
+        foot: "You get one mail a day for this.".into(),
+        choose: true,
+    }
 }
 
 #[async_trait]
 impl Post for Letters {
-    async fn tell(&self, t: TenantId, to: Vec<String>, news: News) {
-        let (subject, mut text) = write(&news);
-        if matches!(news, News::NewBrowser { .. } | News::NewPlace { .. }) {
-            // Without the address of the page the mail is still worth sending.
-            match self.sites.origin_of(t).await {
-                Ok(site) => text.push_str(&format!("\nYour browsers: {site}/account#browsers\n")),
-                Err(e) => tracing::error!(error = %e, "a mail goes out without its link"),
-            }
+    async fn tell(&self, t: TenantId, to: Reader, news: News) {
+        let sheet = write(&news);
+        let who = Actor {
+            tenant: t,
+            id: to.account,
+        };
+        let ways = self.notifications.ways(who).await.unwrap_or_else(|e| {
+            tracing::error!(error = %e, "nobody knows what they chose");
+            Ways::default()
+        });
+        let way = ways.way(sheet.kind());
+        // Each for itself: if one fails, the other one still tells it.
+        if let Err(e) = self.notifications.keep(who, &sheet.entry(), way).await {
+            tracing::error!(error = %e, "news is missing in a list");
         }
-        if let Err(e) = self.post(t, to, (subject, &text), NEWS_LENGTH).await {
-            tracing::error!(error = %e, subject, "a mail was not written");
+        if way.mail != Mail::AtOnce || self.mails.mailer.is_none() {
+            return;
+        }
+        let to = match news.is_for_every_address() {
+            true => to.everywhere(),
+            false => vec![to.at(way.address).to_owned()],
+        };
+        let event = sheet.name().map(str::to_owned);
+        let letter = sheet.paper().letter(&self.house(t).await);
+        let posted = self.post(t, to, &letter, NEWS_LENGTH, event.as_deref());
+        if let Err(e) = posted.await {
+            tracing::error!(error = %e, subject = letter.subject, "a mail was not written");
         }
     }
 
@@ -497,75 +180,96 @@ impl Post for Letters {
     }
 
     async fn send(&self, site: &Site, to: &str, letter: Letter) -> Result<()> {
-        let name = &site.name;
-        let (subject, text, length) = match letter {
-            Letter::Invitation(link) => (
-                format!("Your invitation to {name}"),
-                format!(
-                    "You are invited to open an account at {name}. This link is for you alone and works \
-                     for 14 days:\n\n{link}\n\n\
-                     If you do not expect this, ignore it: there is no account until you open one.\n"
-                ),
-                INVITATION_LENGTH,
-            ),
-            Letter::Code(code) => (
-                format!("{} {} is your code for {name}", &code[..4], &code[4..]),
-                format!(
-                    "Your code for {name}:\n\n    {} {}\n\n\
-                     It works for 10 minutes, on the page where you asked for it. Nobody at {name} will \
-                     ever ask you for it.\n\
-                     If you did not ask for it, ignore this mail.\n",
-                    &code[..4],
-                    &code[4..]
-                ),
-                CODE_LENGTH,
-            ),
-            Letter::WayBack(link) => (
-                format!("Your way back to {name}"),
-                format!(
-                    "With this link you set a new password for your account at {name}. It works once, for \
-                     an hour:\n\n{link}\n\n\
-                     If you did not ask for it, ignore this mail: nothing has changed.\n"
-                ),
-                LINK_LENGTH,
-            ),
-            Letter::NoWayBack(why) => (
-                format!("About your account at {name}"),
-                format!(
-                    "Somebody asked for a link to set a new password for your account at {name}. There is \
-                     none: {why}.\n\n\
-                     If that was not you, ignore this mail: nothing has changed.\n"
-                ),
-                LINK_LENGTH,
-            ),
+        let (paper, length) = letter_to(&site.name, letter);
+        let house = House {
+            name: site.name.clone(),
+            origin: Some(site.origin.clone()),
         };
         let to = vec![to.to_owned()];
-        self.post(site.tenant, to, (&subject, &text), length).await
+        let letter = paper.letter(&house);
+        self.post(site.tenant, to, &letter, length, None).await
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn browsers_have_names() {
-        for (agent, name) in [
+/// A mail that somebody waits for, and how long it is worth sending.
+fn letter_to(name: &str, letter: Letter) -> (Paper, Duration) {
+    let ignore = "If you did not ask for it, ignore this mail: nothing has changed.";
+    let (subject, head, blocks, length) = match letter {
+        Letter::Invitation(link) => (
+            format!("Your invitation to {name}"),
+            None,
+            vec![
+                Block::Text(format!("You are invited to open an account at {name}.")),
+                Block::Link("Open an account", link),
+                Block::Quiet(
+                    "The link is for you alone and works for 14 days. If you do not expect this, ignore it: there is \
+                     no account until you open one."
+                        .into(),
+                ),
+            ],
+            INVITATION_LENGTH,
+        ),
+        Letter::Code(code) => {
+            let code = format!("{} {}", &code[..4], &code[4..]);
             (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) \
-                 Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0",
-                "Edge on Windows",
-            ),
-            (
-                "Mozilla/5.0 (X11; Linux x86_64; rv:152.0) Gecko/20100101 Firefox/152.0",
-                "Firefox on Linux",
-            ),
-            (
-                "Visit https://evil.example.test now",
-                "a browser of an unknown kind",
-            ),
-        ] {
-            assert_eq!(browser_name(agent), name);
+                format!("{code} is your code for {name}"),
+                Some(Head::Code(code)),
+                vec![
+                    Block::Text("It works for 10 minutes, on the page where you asked for it.".into()),
+                    Block::Quiet(format!(
+                        "Nobody at {name} will ever ask you for it. If you did not ask for a code, ignore this mail."
+                    )),
+                ],
+                CODE_LENGTH,
+            )
         }
+        Letter::WayBack(link) => (
+            format!("Your way back to {name}"),
+            None,
+            vec![
+                Block::Text(format!("With this link you set a new password for your account at {name}.")),
+                Block::Link("Set a new password", link),
+                Block::Quiet(format!("It works once, for an hour. {ignore}")),
+            ],
+            LINK_LENGTH,
+        ),
+        Letter::NoWayBack(why) => (
+            format!("About your account at {name}"),
+            None,
+            vec![
+                Block::Text(format!(
+                    "Somebody asked for a link to set a new password for your account at {name}. There is none: {why}."
+                )),
+                Block::Quiet("If that was not you, ignore this mail: nothing has changed.".into()),
+            ],
+            LINK_LENGTH,
+        ),
+    };
+    let head = head.unwrap_or_else(|| Head::Title(subject.clone(), String::new()));
+    let paper = Paper {
+        subject,
+        head,
+        blocks,
+        foot: String::new(),
+        choose: false,
+    };
+    (paper, length)
+}
+
+#[async_trait]
+impl crate::mail::rpc::Writer for Letters {
+    async fn test_mail(&self, t: TenantId) -> mail::Letter {
+        let paper = Paper {
+            subject: "Test mail".into(),
+            head: Head::Title("Mail works".into(), String::new()),
+            blocks: vec![
+                Block::Text("This mail shows that mail works.".into()),
+                Block::Quiet("All mails of idp look like this one, light or dark as the mail program is.".into()),
+                Block::Button("Open Administration, Settings", "/admin/settings".into()),
+            ],
+            foot: String::new(),
+            choose: false,
+        };
+        paper.letter(&self.house(t).await)
     }
 }

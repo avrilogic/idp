@@ -77,7 +77,7 @@ pub trait Store: Send + Sync {
 /// Writes to the person who reported.
 #[async_trait]
 pub trait Post: Send + Sync {
-    async fn answer(&self, to: Actor, number: i32, text: &str) -> Result<()>;
+    async fn answer(&self, to: Actor, a: &Answer) -> Result<()>;
 }
 
 pub struct Service {
@@ -132,12 +132,13 @@ impl Service {
             return Ok(());
         };
         let oldest = (self.now)() - WORTH_TELLING;
-        for a in inbox.answers(self.store.read_until().await?).await? {
+        for mut a in inbox.answers(self.store.read_until().await?).await? {
+            a.text = a.text.trim().to_owned();
             if let Some(to) = a.to
-                && !a.text.trim().is_empty()
+                && !a.text.is_empty()
                 && a.at > oldest
             {
-                post.answer(to, a.number, a.text.trim()).await?;
+                post.answer(to, &a).await?;
             }
             self.store.set_read_until(a.cursor).await?;
         }

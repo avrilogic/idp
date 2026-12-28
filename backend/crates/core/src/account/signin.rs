@@ -276,7 +276,7 @@ impl Service {
                 },
             );
         }
-        let (to, left) = (account.confirmed_emails(), account.data().recovery.len());
+        let (to, left) = (account.reader(), account.data().recovery.len());
         let proof = Proof {
             account,
             checked,
@@ -449,8 +449,9 @@ impl Service {
                 at: now,
                 browser: client.browser.clone(),
                 address: client.address.clone(),
+                linked: me.session.methods.contains(&Method::Upstream),
             };
-            let to = me.account.confirmed_emails();
+            let to = me.account.reader();
             self.post.tell(t, to, news).await;
         }
         Ok(token)
@@ -527,7 +528,7 @@ impl Service {
 
     pub(super) async fn was_wrong(&self, tally: Tally, account: &Account) {
         if tally.is_last() {
-            let (t, to) = (account.data().tenant, account.confirmed_emails());
+            let (t, to) = (account.data().tenant, account.reader());
             self.post.tell(t, to, News::PasswordRests).await;
         }
     }

@@ -1,6 +1,6 @@
 use super::{
-    Account, Asked, Attempt, Ends, Group, Guess, Invitation, Listed, Mailed, Passkey, Session,
-    Tally,
+    Account, Asked, Attempt, Ends, Group, Guess, Invitation, Listed, Mailed, Passkey, Reader,
+    Session, Tally,
 };
 use crate::kernel::{Actor, Note, Result, TenantId, Time, Uuid, async_trait};
 
@@ -245,7 +245,7 @@ pub trait Codes: Send + Sync {
     fn step(&self, seed: &[u8], code: &str, now: Time) -> Option<i64>;
 }
 
-/// What people learn by mail about their account.
+/// What people learn about their account.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum News {
     /// Too many wrong passwords or codes: they count no more.
@@ -279,6 +279,8 @@ pub enum News {
         /// What the browser calls itself (User-Agent).
         browser: String,
         address: String,
+        /// Whether an account elsewhere vouched for them, e.g. Google.
+        linked: bool,
     },
     /// The password was typed in a program, from a network that the account has
     /// not seen before.
@@ -298,6 +300,8 @@ pub enum News {
     AddressAdded(String),
     AddressRemoved(String),
     PrimaryAddress(String),
+    /// Mails that do not go to every address go to this one from now on.
+    MailAddress(String),
     /// Somebody set a new password with a link by mail.
     CameBack,
     /// Then, everything they sign in with is taken away.
@@ -306,8 +310,13 @@ pub enum News {
     Reset,
     /// The account was removed.
     Leaving,
-    /// The operator answers their report with this number.
-    Answer(i32, String),
+    /// The operator answers their report with this number. The cursor is one of
+    /// its own for each answer.
+    Answer {
+        number: i32,
+        text: String,
+        cursor: i64,
+    },
     /// To every administrator.
     OnMachine(OnMachine),
     /// To every administrator: too many wrong passwords came through this
@@ -317,9 +326,62 @@ pub enum News {
     Late(Late, Option<Time>),
     /// To every administrator: this one of two instances writes now, and
     /// whether somebody wanted it so.
-    Writes(u8, bool),
+    Writes {
+        writer: u8,
+        by_person: bool,
+        term: i64,
+    },
     /// To every administrator: it goes on without the other one.
-    Alone(u8),
+    Alone { writer: u8, since: Time },
+}
+
+impl News {
+    /// Whether every address is told, and not only the one that was chosen for
+    /// mails: the account opens in another way from now on, or was opened by
+    /// somebody who has one of the mailboxes. Then this mailbox may be the one
+    /// in the wrong hands (T15).
+    pub fn is_for_every_address(&self) -> bool {
+        match self {
+            News::PasswordRests
+            | News::PasswordChanged
+            | News::PasswordChangedIn(_)
+            | News::MovedIn(_)
+            | News::MovesOut(_)
+            | News::PasswordRemoved
+            | News::PasskeyAdded(_)
+            | News::PasskeyRemoved(_)
+            | News::AppAdded
+            | News::AppRemoved
+            | News::RecoveryCodesNew
+            | News::RecoveryCodeUsed(_)
+            | News::Linked(_)
+            | News::Unlinked(_)
+            | News::AdminRight(_)
+            | News::AddressAdded(_)
+            | News::AddressRemoved(_)
+            | News::PrimaryAddress(_)
+            | News::MailAddress(_)
+            | News::CameBack
+            | News::ResetPlanned(_)
+            | News::ResetStopped
+            | News::Reset
+            | News::Leaving => true,
+            News::NewBrowser { linked, .. } => *linked,
+            News::NewPlace { .. }
+            | News::KeyMade(_)
+            | News::KeyWidened(_)
+            | News::KeyRenewed(_)
+            | News::AppConnected(..)
+            | News::KeyWishes(_)
+            | News::AppCutOff(_)
+            | News::Answer { .. }
+            | News::OnMachine(_)
+            | News::TypingPauses(_)
+            | News::Late(..)
+            | News::Writes { .. }
+            | News::Alone { .. } => false,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -369,7 +431,7 @@ pub enum Letter {
 pub trait Post: Send + Sync {
     /// Tells people about their account. The change has happened already, so
     /// this never fails; and it does not wait for the mail server.
-    async fn tell(&self, t: TenantId, to: Vec<String>, news: News);
+    async fn tell(&self, t: TenantId, to: Reader, news: News);
     /// Refuses if no mail can go out at the moment. Asked before something is
     /// begun that is worth nothing without its letter.
     async fn ready(&self) -> Result<()>;
