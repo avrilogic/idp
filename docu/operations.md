@@ -134,6 +134,7 @@ once in 10 s.
 - Every night after 2:00 UTC, and before a new version changes the tables, idp writes a **backup** into the folder
   `IDP_BACKUP_DIR`: one file, encrypted with `age` to the public backup key (post-quantum, since a stolen file can be
   kept for years). 30 daily ones stay, and the first of each month for a year.
+- A backup is named after its second. If there is one of this second already, the next one waits until the second is over.
 - **Every minute the journal**: the new audit entries with their seal, a file of its own each time, encrypted
   to the same key. It stays for 35 days.
 - **Two other machines fetch the folder**; idp has no access to them. So whoever has taken over idp's

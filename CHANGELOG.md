@@ -2,6 +2,11 @@
 
 What changed for people who run idp or connect a program. The rules for the numbers: [docu/releases.md](docu/releases.md).
 
+## Not released yet
+
+- **The backup after an update is there again.** An instance that took over the writing and brought the tables up to date in the same second had only the
+  backup from before: the one with the new tables was refused, since both had the same name, and came the night after. Now it waits for the next second.
+
 ## 1.1.0 (2026-12-28)
 
 - **A key for an agent may have no end**, like one for a script: *No end* under *How long*, also for a key that is there already. 90 days stay what a new key

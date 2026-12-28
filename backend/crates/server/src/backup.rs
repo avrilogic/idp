@@ -296,10 +296,24 @@ impl Backups {
         Ok(())
     }
 
+    /// `now`, or the next second that no backup is named after, when it has
+    /// come: a new version writes one before it changes the tables and one as
+    /// the new writer, often in the same second. To be asked before the
+    /// snapshot, since a restore reads the journal from this time on.
+    async fn free_second(&self, mut now: Time) -> Time {
+        while self.dir.join(name(What::Backup, now)).exists() {
+            let next = now.truncate_to_second() + Duration::SECOND;
+            tokio::time::sleep((next - now).unsigned_abs()).await;
+            now = next;
+        }
+        now
+    }
+
     /// Writes a backup and throws away what is too old. Returns the file and
     /// how many rows it has.
     pub async fn dump(&self, now: Time) -> Result<(String, u64)> {
         let _turn = self.turn.lock().await;
+        let now = self.free_second(now).await;
         let mut tx = self.db.snapshot().await?;
         let ids: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM tenants ORDER BY id")
             .fetch_all(&mut *tx)
@@ -422,6 +436,8 @@ mod tests {
 
     use super::*;
     use crate::db::testdb;
+    use crate::now;
+    use crate::seal::Keys;
 
     /// Drawn from nothing that lasts: whoever has the backup gets no session,
     /// no code and no signing key.
@@ -474,6 +490,30 @@ mod tests {
             last_night(before),
             at - Duration::seconds(7) - Duration::DAY
         );
+    }
+
+    /// As when a new writer brings the tables up to date: one before, one after.
+    #[tokio::test]
+    async fn two_of_one_second_are_two_files() {
+        testdb::with(async |db| {
+            let keys = Keys::parse(&Keys::new_line()).unwrap();
+            db.check_key(&keys).await.unwrap();
+            let dir = std::env::temp_dir().join(format!("idp-{}", Uuid::now_v7()));
+            let backups = Backups::new(db, dir.to_str().unwrap(), &new_key().1).unwrap();
+            let at = now();
+            let (first, _) = backups.dump(at).await.unwrap();
+            let before = fs::read(dir.join(&first)).unwrap();
+            let (second, _) = backups.dump(at).await.unwrap();
+
+            assert_eq!(backups.count(What::Backup).unwrap(), 2);
+            assert_eq!(fs::read(dir.join(&first)).unwrap(), before, "as it was");
+            // A restore reads the journal from this time on: it must not lie
+            // after what the backup has.
+            let made = made_at(What::Backup, &second).unwrap();
+            assert!(at < made && made <= now(), "{at} {made}");
+            fs::remove_dir_all(dir).unwrap();
+        })
+        .await;
     }
 
     #[test]
