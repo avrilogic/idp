@@ -60,12 +60,25 @@ it('a key works at once, where and as long as its owner wants', async () => {
 	await refused(b.agent.changeKey({ ...wanted, id, version: 1n }), Code.Aborted);
 	await refused(b.agent.makeKey(wanted), Code.AlreadyExists);
 	await refused(b.agent.makeKey({ ...wanted, name: 'more', limits: [{ programId: notes.id, actions: ['page.edit'] }] }), Code.InvalidArgument);
-	await refused(b.agent.makeKey({ ...wanted, name: 'for ever', until: undefined }), Code.InvalidArgument);
 
 	await refused(other.browser.agent.endKey({ id }), Code.NotFound);
 	await refused(other.browser.agent.endKeyOf({ id }), Code.PermissionDenied);
 	const [gone] = await Promise.all([notes.hears(both, (n) => !Object.keys(n.keys!).length), b.agent.endKey({ id })]);
 	expect(holder(gone, next)).toBeUndefined();
+});
+
+/** FR-501. */
+it('a key of an agent goes on until somebody ends it, if its owner wants that', async () => {
+	const [notes, { browser: b, email }] = await Promise.all([fieldNotes(), newPerson()]);
+	await notes.lets(email);
+	const { key } = await b.agent.makeKey({ name: 'for ever', agent: true, limits: [reading(notes.id)] });
+	const heard = await notes.bundle();
+	const held = holder(heard, key)!;
+	expect([held.agent, 'until' in held]).toEqual([true, false]);
+	const [mine] = (await b.agent.listKeys({})).keys;
+	expect([mine!.until, mine!.ended]).toEqual([undefined, false]);
+	const [gone] = await Promise.all([notes.hears(heard, (n) => !Object.keys(n.keys!).length), b.agent.endKey({ id: mine!.id })]);
+	expect(holder(gone, key)).toBeUndefined();
 });
 
 /** Story 2: with a library that knows nothing of idp. */
@@ -105,6 +118,7 @@ it('an app connects itself, and its person decides', async () => {
 	expect(look.program!.id).toBe(notes.id);
 	const yes = { request, name: look.name, until: inDays(90), limit: reading(notes.id) };
 	await refused(b.agent.connectApp({ ...yes, limit: reading(other.id) }), Code.InvalidArgument);
+	await refused(b.agent.connectApp({ ...yes, until: undefined }), Code.InvalidArgument);
 	const { address } = await b.agent.connectApp(yes);
 	await refused(b.agent.connectApp(yes), Code.NotFound);
 	expect((await mailsTo(email)).map((m) => m.Subject)).toEqual(['An app was connected with your account']);

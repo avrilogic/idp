@@ -268,7 +268,8 @@ flowchart LR
 
 | | Decided | Why |
 |---|---|---|
-| Kinds | *agent*: decides by itself what it does, ends after a year at most. *Script*: may have no end | a script does tomorrow what it did today |
+| Kinds | *agent*: decides by itself what it does. *Script*: does tomorrow what it did today | the log and the owner's list say which one it was |
+| End | 90 days to begin with. *No end* is there to choose, for both kinds; the connection of an app ends after a year at most | keys that run out unnoticed stop several programs at once. An app is connected again with one click, a key has to be carried to where it is used |
 | A connection of an app | is a key too, for one program, with a secret that changes by itself | one list, one way to check, one way to end it |
 | Limit | *look*, *look and change* or single actions by name. What manages only by name, `person_only` and what wants a proof never | a new version of a program can bring actions to a key, but none that manages |
 | Making one, letting it do more, a new secret, connecting an app | wants a sign-in of the last 15 minutes, and a mail goes out | T32, T58 |

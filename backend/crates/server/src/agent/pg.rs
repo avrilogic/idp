@@ -1047,6 +1047,37 @@ mod tests {
         .await;
     }
 
+    /// FR-501: what its owner made for an agent may go on without an end, an app may not.
+    #[tokio::test]
+    async fn a_key_without_end() {
+        testdb::with(async |db| {
+            let w = World::new(db).await;
+            let (s, origin) = (&w.service, w.origin());
+            let me = w.owner(&origin, true);
+            let endless = Wanted {
+                until: None,
+                ..wanted("claude")
+            };
+            let key = s.make(&me, true, endless.clone()).await.unwrap();
+            let k = s.holder(w.t, &key).await.unwrap().unwrap();
+            assert_eq!((k.data().agent, k.data().until), (true, None));
+            // One that has an end can lose it, and get it back.
+            s.change(&me, (k.data().id, 1), wanted("claude"))
+                .await
+                .unwrap();
+            s.change(&me, (k.data().id, 2), endless).await.unwrap();
+            assert!(w.holds(&key).await);
+
+            w.connect("Claude app").await;
+            let forever =
+                "UPDATE agents SET until = NULL WHERE tenant_id = $1 AND client IS NOT NULL";
+            let mut tx = w.db.tenant(w.t).await.unwrap();
+            let done = sqlx::query(forever).bind(w.t.0).execute(tx.on()).await;
+            assert!(done.is_err());
+        })
+        .await;
+    }
+
     /// Story 2, FR-504.
     #[tokio::test]
     async fn a_connection() {

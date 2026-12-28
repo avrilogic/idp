@@ -26,7 +26,7 @@
 	const loaded = new Loaded(async () => {
 		const { keys, programs } = await agent.listKeys({});
 		const key = keys.find((k) => k.id === params.id);
-		if (key) reset({ newState: { name: key.name, agent: key.agent, until: key.until ? 'same' : 'never', day: '', may: fromLimits(key.limits) } });
+		if (key) reset({ newState: { name: key.name, agent: key.agent, app: !!key.app, until: key.until ? 'same' : 'never', day: '', may: fromLimits(key.limits) } });
 		// It keeps what it has in a program that its owner cannot use now.
 		const away = (key?.limits ?? []).filter((l) => !programs.some((p) => p.id === l.programId));
 		return { key, programs, away: away.map((l) => l.programId) };
@@ -34,7 +34,7 @@
 	onMount(() => void loaded.load());
 
 	let made = $state('');
-	const { form, errors, submitting, enhance, reset } = createForm(schema, { name: '', agent: true, until: '90', day: '', may: [] as string[] }, async (f) => {
+	const { form, errors, submitting, enhance, reset } = createForm(schema, { name: '', agent: true, app: false, until: '90', day: '', may: [] as string[] }, async (f) => {
 		const key = loaded.value?.key;
 		const its = { name: f.name, until: untilOf(f, key?.until), limits: toLimits(f.may) };
 		if (key) {
@@ -49,10 +49,6 @@
 		['agent', 'An agent that decides by itself'],
 		['script', 'A script that always does the same']
 	] as const;
-	function setKind(kind: string) {
-		$form.agent = kind === 'agent';
-		if ($form.agent && $form.until === 'never') $form.until = '90';
-	}
 	const title = $derived(params.id ? (loaded.value?.key?.name ?? 'Key') : 'Make a key');
 	/** The ticked ones; a new one begins with looking only. */
 	function setPrograms(ids: string[], programs: KeyProgram[]) {
@@ -90,10 +86,10 @@
 					</FormField>
 					{#if !key}
 						<FormField label="Who uses it">
-							{#snippet children(attrs)}<Choose class="w-full" options={kinds} disabled={$submitting} bind:value={() => ($form.agent ? 'agent' : 'script'), setKind} {...attrs} />{/snippet}
+							{#snippet children(attrs)}<Choose class="w-full" options={kinds} disabled={$submitting} bind:value={() => ($form.agent ? 'agent' : 'script'), (kind) => ($form.agent = kind === 'agent')} {...attrs} />{/snippet}
 						</FormField>
 					{/if}
-					<Lasting bind:until={$form.until} bind:day={$form.day} agent={$form.agent} before={key?.until} errors={$errors.day} disabled={$submitting} />
+					<Lasting bind:until={$form.until} bind:day={$form.day} app={$form.app} before={key?.until} errors={$errors.day} disabled={$submitting} />
 				</div>
 			</Section>
 			<Section id="may" title="What it may do">

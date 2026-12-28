@@ -63,7 +63,7 @@
 	const failed = (message: string) => (error = message);
 	const { form, errors, submitting, enhance } = createForm(
 		schema,
-		{ name: '', agent: true, until: '90', day: '', may: [] as string[] },
+		{ name: '', agent: true, app: true, until: '90', day: '', may: [] as string[] },
 		(f) => answer(() => confirm.around(() => agent.connectApp({ request, name: f.name, until: untilOf(f), limit: toLimits(f.may)[0] }))),
 		{ failed }
 	);
@@ -106,7 +106,7 @@
 		<form method="POST" novalidate use:enhance>
 			<MayIn {program} bind:may={$form.may} disabled={busy} />
 			{#if $errors.may?._errors?.length}<p class="text-sm text-destructive" role="alert">{$errors.may._errors[0]}</p>{/if}
-			<Lasting bind:until={$form.until} bind:day={$form.day} agent errors={$errors.day} disabled={busy} />
+			<Lasting bind:until={$form.until} bind:day={$form.day} app errors={$errors.day} disabled={busy} />
 			<Button type="submit" disabled={busy || nothing || !ready}>{busy ? 'One moment…' : 'Yes, let it in'}</Button>
 			<Button type="button" variant="outline" disabled={busy} onclick={refuse}>No</Button>
 		</form>

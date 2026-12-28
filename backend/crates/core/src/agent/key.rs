@@ -9,7 +9,7 @@ use crate::kernel::{Duration, Error, Kind, Result, TenantId, Time, Uuid, refusal
 
 const MAX_NAME: usize = 50;
 const MAX_LIMITS: usize = 50;
-/// An agent gets an end, at most so far away (FR-501).
+/// An app that connects itself gets an end, at most so far away (FR-501).
 pub const LONGEST: Duration = Duration::days(366);
 /// The secret before goes on for so long, if its owner wants that.
 const OVERLAP: Duration = Duration::DAY;
@@ -112,8 +112,8 @@ impl Key {
         if client.is_some() && wanted.limits.len() > 1 {
             return Err(one_program());
         }
+        check_until(client.is_some(), wanted.until, now)?;
         let agent = agent || client.is_some();
-        check_until(agent, wanted.until, now)?;
         Ok(Key(KeyData {
             tenant,
             id,
@@ -147,7 +147,7 @@ impl Key {
     pub(super) fn change(&mut self, wanted: Wanted, places: &[Place], now: Time) -> Result<bool> {
         let k = &mut self.0;
         if k.until != wanted.until {
-            check_until(k.agent, wanted.until, now)?;
+            check_until(k.client.is_some(), wanted.until, now)?;
         }
         let name = clean_name(&wanted.name)?;
         let limits = k.check_limits(wanted.limits, places)?;
@@ -278,11 +278,13 @@ pub(super) fn clean_name(name: &str) -> Result<String> {
     Ok(name)
 }
 
-fn check_until(agent: bool, until: Option<Time>, now: Time) -> Result<()> {
+/// A key that its owner made goes on for as long as they say, also without an end:
+/// one that stops by itself takes programs with it that nobody thinks of (FR-501).
+fn check_until(app: bool, until: Option<Time>, now: Time) -> Result<()> {
     match until {
-        None if agent => invalid("an agent needs an end"),
+        None if app => invalid("an app needs an end"),
         Some(end) if end <= now => invalid("the end must be later than now"),
-        Some(end) if agent && end > now + LONGEST => invalid("an agent ends after a year at most"),
+        Some(end) if app && end > now + LONGEST => invalid("an app ends after a year at most"),
         _ => Ok(()),
     }
 }

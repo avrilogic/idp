@@ -18,7 +18,7 @@ A key is not a second you. It may do what you chose for it **and** what you may 
 
 **Before you say yes to an app**, look at two things: did you start this yourself just now, and is the host in the title where the app comes from? What it calls itself, anybody can write. If somebody sent you the link, say no.
 
-- An agent always has an end, after a year at most. A script may go on without one.
+- A key ends on the day that you choose; *No end* lets it go on until you end it. Look through the list from time to time: it says when each one was last used. An app that connected itself always has an end, after a year at most.
 - You choose *Only look*, *Look and change*, or single things. The first two follow the program: what a new version adds counts at once, and **so does an action that a new version calls *read* and no longer *change***, for keys that may only look. What manages (people, settings) is never part of the first two; it has to be chosen by name, and some things no key can do at all.
 - One key can be for several programs. Each of them sees it when it is used, so one that is broken into could use it at the others. **One key for each program is better**; an app that connects itself always gets one of its own, and never another program.
 - Making a key, letting it do more, a new secret and connecting an app ask you to sign in once more if you have not done so for 15 minutes, and send you a mail.

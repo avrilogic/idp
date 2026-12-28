@@ -69,7 +69,7 @@ export const everywhere = (key: Key, programs: Map<string, Named>): string =>
 		})
 		.join('. ');
 
-/** How long a key lasts, in days. An agent always has an end. */
+/** How long a key lasts, in days. The connection of an app always has an end. */
 const spans = [
 	['7', 'For a week'],
 	['30', 'For a month'],
@@ -77,10 +77,10 @@ const spans = [
 	['365', 'For a year'],
 	['date', 'Until a day…']
 ] as const;
-export const spansFor = (agent: boolean, now?: Timestamp): (readonly [string, string])[] => [
+export const spansFor = (app: boolean, now?: Timestamp): (readonly [string, string])[] => [
 	...(now ? [['same', `Until ${onDay(now)}, as before`] as const] : []),
 	...spans,
-	...(agent ? [] : [['never', 'No end'] as const])
+	...(app ? [] : [['never', 'No end'] as const])
 ];
 /** When it ends. `before`: what "as before" means. */
 export function untilOf(form: { until: string; day: string }, before?: Timestamp): Timestamp | undefined {

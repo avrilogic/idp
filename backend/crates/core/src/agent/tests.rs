@@ -4,6 +4,8 @@ use super::*;
 use crate::kernel::Duration;
 
 const NOW: Time = Time::UNIX_EPOCH;
+/// In days: no end.
+const FOREVER: i64 = 1_000_000;
 
 fn action(name: &str, level: Option<Level>) -> Action {
     Action {
@@ -80,15 +82,14 @@ fn kind<T>(r: Result<T>) -> Option<Kind> {
 fn what_a_key_can_be() {
     let key = make(true, wanted(days(90), reading())).unwrap();
     assert_eq!(key.data().name, "claude");
-    make(true, wanted(days(366), reading())).unwrap();
-    make(false, wanted(None, reading())).unwrap();
-    make(false, wanted(days(2000), reading())).unwrap();
+    for agent in [true, false] {
+        make(agent, wanted(None, reading())).unwrap();
+        make(agent, wanted(days(2000), reading())).unwrap();
+    }
     let chosen = |name: &str| vec![limit(None, &[name])];
     make(true, wanted(days(1), chosen("people.manage"))).unwrap();
     for (says, agent, until, limits) in [
-        ("an agent without an end", true, None, reading()),
-        ("more than a year", true, days(367), reading()),
-        ("an end that is over", false, days(0), reading()),
+        ("an end that is over", true, days(0), reading()),
         ("no program", true, days(1), vec![]),
         ("nothing in it", true, days(1), vec![limit(None, &[])]),
         ("twice", true, days(1), [reading(), reading()].concat()),
@@ -129,6 +130,7 @@ fn wider_or_not() {
         ("one less", 90, reading(), false),
         ("sooner", 30, reading(), false),
         ("later", 91, reading(), true),
+        ("no end", FOREVER, reading(), true),
         (
             "a higher level",
             90,
@@ -155,7 +157,8 @@ fn wider_or_not() {
         ),
     ] {
         let mut key = start.clone();
-        let w = wanted(days(until), limits);
+        let until = days(until).filter(|_| until != FOREVER);
+        let w = wanted(until, limits);
         assert_eq!(key.change(w, &[notes()], NOW).unwrap(), wider, "{says}");
         assert_eq!(key.data().version, 2);
     }
@@ -226,15 +229,16 @@ fn a_connection_has_one_program() {
             ..notes()
         },
     ];
-    let connect = |limits| {
+    let connect_until = |until, limits| {
         let ids = (
             TenantId(Uuid::nil()),
             Uuid::from_u128(1),
             Uuid::from_u128(2),
         );
         let client = Some("https://app.example/client.json".to_owned());
-        Key::new(ids, (true, client), wanted(days(90), limits), &places, NOW)
+        Key::new(ids, (true, client), wanted(until, limits), &places, NOW)
     };
+    let connect = |limits| connect_until(days(90), limits);
     let wiki = || Limit::of("wiki", Level::Read);
     let both = || [reading(), vec![wiki()]].concat();
     assert_eq!(kind(connect(both())), Some(Kind::Forbidden));
@@ -246,6 +250,13 @@ fn a_connection_has_one_program() {
     let allowed = key.allow("wiki", "page.edit", &places);
     assert_eq!(kind(allowed), Some(Kind::Forbidden));
     key.allow("notes", "page.edit", &places).unwrap();
+    // FR-501: and it always has an end.
+    connect_until(days(366), reading()).unwrap();
+    for until in [None, days(367)] {
+        assert_eq!(kind(connect_until(until, reading())), Some(Kind::Invalid));
+        let changed = key.change(wanted(until, reading()), &places, NOW);
+        assert_eq!(kind(changed), Some(Kind::Invalid));
+    }
     let mut by_hand = make(true, wanted(days(90), reading())).unwrap();
     by_hand
         .change(wanted(days(90), both()), &places, NOW)

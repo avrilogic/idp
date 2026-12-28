@@ -96,14 +96,15 @@ it('form and backend agree about keys', async () => {
 	const [{ browser, email }, { id, lets }] = await Promise.all([newPerson(), fieldNotes()]);
 	await lets(email);
 	const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-	const right = { name: 'claude', agent: true, until: '90', day: '', may: [`${id} @read`] };
+	const right = { name: 'claude', agent: true, app: false, until: '90', day: '', may: [`${id} @read`] };
 	const odds = [
 		{ name: '' },
 		{ name: 'x'.repeat(50) },
 		{ name: 'x'.repeat(51) },
 		{ name: 'a year', until: '365' },
-		{ name: 'too long', until: 'date', day: day(370) },
-		{ name: 'a script', until: 'date', day: day(370), agent: false },
+		{ name: 'more than a year', until: 'date', day: day(370) },
+		{ name: 'no end', until: 'never' },
+		{ name: 'a script', until: 'never', agent: false },
 		{ name: 'over', until: 'date', day: day(-2) },
 		{ name: 'nowhere', may: [] },
 		{ name: 'nothing', may: [`${id} @some`] },

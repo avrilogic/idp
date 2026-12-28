@@ -48,6 +48,8 @@ export const key = v.pipe(
 	v.object({
 		name: text('The name', 50),
 		agent: v.boolean(),
+		/** It connects itself, and always gets an end. */
+		app: v.boolean(),
 		/** Out of `spansFor`. */
 		until: v.string(),
 		day: v.string(),
@@ -59,7 +61,7 @@ export const key = v.pipe(
 		['day']
 	),
 	v.forward(
-		v.check((f) => !f.agent || f.until !== 'date' || Number(endOf(f)) <= Date.now() + YEAR, 'An agent ends after a year at most.'),
+		v.check((f) => !f.app || f.until !== 'date' || Number(endOf(f)) <= Date.now() + YEAR, 'An app ends after a year at most.'),
 		['day']
 	),
 	v.forward(

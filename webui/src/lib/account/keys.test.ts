@@ -37,7 +37,7 @@ describe('what a form holds', () => {
 
 	it('is refused early', () => {
 		const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-		const right = { name: 'claude', agent: true, until: '90', day: '', may: ['notes @read'] };
+		const right = { name: 'claude', agent: true, app: false, until: '90', day: '', may: ['notes @read'] };
 		for (const [odd, fine] of [
 			[{}, true],
 			[{ name: '' }, false],
@@ -47,8 +47,9 @@ describe('what a form holds', () => {
 			[{ until: 'date' }, false],
 			[{ until: 'date', day: day(-2) }, false],
 			[{ until: 'date', day: day(30) }, true],
-			[{ until: 'date', day: day(400) }, false],
-			[{ until: 'date', day: day(400), agent: false }, true]
+			[{ until: 'date', day: day(400) }, true],
+			[{ until: 'never' }, true],
+			[{ until: 'date', day: day(400), app: true }, false]
 		] as const) {
 			expect(safeParse(schema, { ...right, ...odd }).success, JSON.stringify(odd)).toBe(fine);
 		}
@@ -56,8 +57,8 @@ describe('what a form holds', () => {
 });
 
 describe('how long', () => {
-	it('has an end for an agent, always', () => {
-		const names = (agent: boolean) => spansFor(agent).map(([value]) => value);
+	it('has an end for an app, always', () => {
+		const names = (app: boolean) => spansFor(app).map(([value]) => value);
 		expect(names(true)).not.toContain('never');
 		expect(names(false)).toContain('never');
 		const before = timestampFromDate(new Date('2027-03-01'));

@@ -130,7 +130,8 @@ One place for them; the other pages refer to it.
 | Session at idp | 30 days, 14 days unused | as in the template |
 | [Step-up](accounts.md#step-up-once-more-for-what-matters): administration, changes of factors, sensitive actions of services | sign-in no older than 15 min, with the strongest factor | a stolen cookie must not be enough |
 | Giving rights, resetting factors, adding services, their keys or redirect addresses | a touch of the passkey each time | a program in a signed-in browser must not be enough |
-| [Key of an agent](accounts.md#machines-and-agents) | a year at most, 90 days to begin with | nobody remembers it after that |
+| [Key of an agent or a script](accounts.md#machines-and-agents) | 90 days to begin with, any day or no end if its owner chooses that | one that runs out unnoticed stops programs |
+| Connection of an app | a year at most, 90 days to begin with | nobody remembers it after that |
 | Connected app: secret for the program, question that waits for a yes, code | 1 h, 15 min, 60 s | as short as people and programs can stand |
 | Old secret after a new one | a day for a key, 30 s for an app | nothing stands still while it is replaced |
 | New tokens of a connected app, and calls for more of any key | 60 and 30 an hour | enough for several processes; what runs wild stops, and loses nothing |

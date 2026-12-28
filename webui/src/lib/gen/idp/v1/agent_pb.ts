@@ -314,6 +314,8 @@ export type MakeKeyRequest = Message<"idp.v1.MakeKeyRequest"> & {
   agent: boolean;
 
   /**
+   * Unset: it has no end.
+   *
    * @generated from field: google.protobuf.Timestamp until = 3;
    */
   until?: Timestamp | undefined;
@@ -368,6 +370,8 @@ export type ChangeKeyRequest = Message<"idp.v1.ChangeKeyRequest"> & {
   name: string;
 
   /**
+   * Unset: it has no end, which the connection of an app cannot have.
+   *
    * @generated from field: google.protobuf.Timestamp until = 4;
    */
   until?: Timestamp | undefined;
@@ -630,6 +634,8 @@ export type ConnectAppRequest = Message<"idp.v1.ConnectAppRequest"> & {
   name: string;
 
   /**
+   * Needed, after a year at most.
+   *
    * @generated from field: google.protobuf.Timestamp until = 3;
    */
   until?: Timestamp | undefined;

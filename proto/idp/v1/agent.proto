@@ -116,6 +116,7 @@ message ListKeysResponse {
 message MakeKeyRequest {
   string name = 1;
   bool agent = 2;
+  // Unset: it has no end.
   google.protobuf.Timestamp until = 3;
   repeated KeyLimit limits = 4;
 }
@@ -128,6 +129,7 @@ message ChangeKeyRequest {
   string id = 1;
   int64 version = 2;
   string name = 3;
+  // Unset: it has no end, which the connection of an app cannot have.
   google.protobuf.Timestamp until = 4;
   repeated KeyLimit limits = 5;
 }
@@ -187,6 +189,7 @@ message LookAtAppResponse {
 message ConnectAppRequest {
   string request = 1;
   string name = 2;
+  // Needed, after a year at most.
   google.protobuf.Timestamp until = 3;
   KeyLimit limit = 4;
 }

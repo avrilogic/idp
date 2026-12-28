@@ -9,16 +9,16 @@
 	let {
 		until = $bindable(),
 		day = $bindable(),
-		agent,
+		app = false,
 		before,
 		errors,
 		disabled = false
-	}: { until: string; day: string; agent: boolean; /** When it ends as it is now. */ before?: Timestamp; /** About the day. */ errors?: string[]; disabled?: boolean } = $props();
+	}: { until: string; day: string; /** One that connects itself. */ app?: boolean; /** When it ends as it is now. */ before?: Timestamp; /** About the day. */ errors?: string[]; disabled?: boolean } = $props();
 </script>
 
 <div class="grid gap-3">
 	<FormField label="How long">
-		{#snippet children(attrs)}<Choose class="w-full" options={spansFor(agent, before)} {disabled} bind:value={until} {...attrs} />{/snippet}
+		{#snippet children(attrs)}<Choose class="w-full" options={spansFor(app, before)} {disabled} bind:value={until} {...attrs} />{/snippet}
 	</FormField>
 	{#if until === 'date'}
 		<FormField label="The last day" {errors}>
