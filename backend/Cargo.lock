@@ -1859,7 +1859,7 @@ dependencies = [
 
 [[package]]
 name = "idp-api"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "buffa",
  "buffa-types",
@@ -1871,7 +1871,7 @@ dependencies = [
 
 [[package]]
 name = "idp-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "idp-rights",
@@ -1908,7 +1908,7 @@ checksum = "f008bbb984987b1418e0869845e797d7a5754012f913dee99b7f844006164111"
 
 [[package]]
 name = "idp-server"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "age",
  "argon2",
