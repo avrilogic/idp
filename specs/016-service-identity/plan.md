@@ -1,6 +1,6 @@
 # Plan: Service identity
 
-**Date**: 2026-12-28 | **Spec**: [spec.md](spec.md) | **State**: draft. It rests on the recommendations for [S1 to S4](spec.md#decisions-that-are-jeans), which are open. Nothing is built
+**Date**: 2026-12-28 | **Spec**: [spec.md](spec.md) | **State**: [S1 to S4](spec.md#decisions-that-are-jeans) are decided as recommended, and this plan rests on them. Not built
 
 ## Summary
 

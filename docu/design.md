@@ -222,4 +222,5 @@ Jean is the author. All four decided on 2026-12-24.
 Everything else on these pages is decided unless Jean objects. The
 [constitution](../.specify/memory/constitution.md) got the additions this
 design needs (version 1.1.0). Five more decisions, about [permissions](permissions.md#decisions-that-are-jeans),
-followed on 2026-12-25 (version 1.2.0), and seven about [pairing](pairing.md#decisions-that-are-jeans) on 2026-12-26 (version 1.2.1).
+followed on 2026-12-25 (version 1.2.0), seven about [pairing](pairing.md#decisions-that-are-jeans) on 2026-12-26 (version 1.2.1), and four about
+[programs that act for themselves](../specs/016-service-identity/spec.md#decisions-that-are-jeans) on 2026-12-28.

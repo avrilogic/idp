@@ -22,7 +22,7 @@ is the author, "we" and "our" are his; Ada and Bob are invented. "The template" 
 | 014 Reports | built in 1.0.0 | *Report a problem* in the user menu, answers by mail | [spec](014-reports/spec.md) |
 | 007 Tenants for others | not built | operators, tenant admins, own domain | [spec](007-tenants/spec.md) |
 | 008 SAML and more providers | not built, only if an app needs it | SAML as provider; GitHub, Apple | [spec](008-saml-and-providers/spec.md) |
-| 016 Service identity | draft, waits for [decisions](016-service-identity/spec.md#decisions-that-are-jeans) | a program gets a role in another program itself, instead of working with the key of a person | [spec](016-service-identity/spec.md), [plan](016-service-identity/plan.md) |
+| 016 Service identity | [decided](016-service-identity/spec.md#decisions-that-are-jeans), not built | a program gets a role in another program itself, instead of working with the key of a person | [spec](016-service-identity/spec.md), [plan](016-service-identity/plan.md) |
 
 They stand in the order in which they were built. The numbers are older: some phases were cut out of others, or put before them.
 

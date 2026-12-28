@@ -1,6 +1,6 @@
 # Feature Specification: Service identity, a program acts for itself
 
-**Created**: 2026-12-28 · **Status**: draft, waits for [four decisions](#decisions-that-are-jeans); nothing is built ·
+**Created**: 2026-12-28 · **Status**: [decided](#decisions-that-are-jeans), not built ·
 **Needs**: cut A of [004](../004-permissions/spec.md), [006](../006-machines-and-agents/spec.md), cut 1 of [012](../012-pairing/spec.md)
 
 **Input**: a program that is connected with idp gets a role in another program itself, instead of working there with the key of a person.
@@ -156,9 +156,9 @@ Order for each pair: the kit of the one that answers, its manifest, its sentence
 
 ## Decisions that are Jean's
 
-The plan rests on the recommendations. [What hangs on each](plan.md#if-a-decision-is-changed).
+All four decided on 2026-12-28, as recommended. [What hangs on each](plan.md#if-a-decision-is-changed), should one be changed.
 
-| # | Question | Recommended | Instead | Hard to change later? |
+| # | Question | Decision | What it was weighed against | Hard to change later? |
 |---|---|---|---|---|
 | S1 | Does M1 get a supplement? | **yes:** "M1 holds for whatever works in place of a person. A program that works for itself is no key: it gets roles of its own, from an administrator." No new kind of account; the program that is there already is the identity | no: keys without an end go on doing this work | no |
 | S2 | How does a program prove itself at another? | **by a proof that it signs itself**, for one program, 60 s, once. Works while idp is away, idp keeps and issues nothing | by a token that idp issues every hour: less code in the kit, but every pair stands still an hour after idp does ([compared](plan.md#how-a-program-proves-itself)) | **yes**: it stands in every kit |
