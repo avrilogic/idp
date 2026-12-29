@@ -39,6 +39,9 @@ pub const OWN_SCOPES: &[&str] = &["ssf.read", "ssf.manage"];
 /// To ask what somebody may do in it (AuthZEN). Never without being named: a
 /// program that wants its events has no use for it.
 pub const ASK_SCOPE: &str = "access.evaluate";
+/// To keep a channel open over which idp asks. By name only, too: a token that
+/// opens one does nothing else.
+pub const CHANNEL_SCOPE: &str = "channel";
 const OWN_TOKEN_LENGTH: Duration = Duration::minutes(10);
 
 /// A token of a program, which stands for nobody but itself.
@@ -114,7 +117,10 @@ impl Service {
         let now = (self.now)();
         let shown = grant.verifier.map(|v| self.secrets.challenge(&v));
         code.check(grant.redirect.as_deref(), shown.as_deref(), now)?;
-        let person = self.people.person(t, session.account).await?;
+        let person = self
+            .people
+            .person(t, session.account, &session.client)
+            .await?;
         let person = person.ok_or_else(wrong_code)?;
 
         let mut all = vec![
@@ -179,7 +185,10 @@ impl Service {
         let Some((token, session)) = self.valid(t, token).await? else {
             return Ok(None);
         };
-        let person = self.people.person(t, session.account).await?;
+        let person = self
+            .people
+            .person(t, session.account, &session.client)
+            .await?;
         let client = self.store.client(t, &session.client).await?;
         let both = person.zip(client);
         Ok(both.map(|(p, client)| claims::person(&p, &client, &token.scopes)))
@@ -246,10 +255,11 @@ impl Service {
             Some(some) => some.split_whitespace().map(str::to_owned).collect(),
             None => OWN_SCOPES.iter().map(|s| (*s).to_owned()).collect(),
         };
-        let known = |s: &String| s == ASK_SCOPE || OWN_SCOPES.contains(&s.as_str());
+        let known = |s: &String| {
+            [ASK_SCOPE, CHANNEL_SCOPE].contains(&s.as_str()) || OWN_SCOPES.contains(&s.as_str())
+        };
         if scopes.is_empty() || !scopes.iter().all(known) {
-            let text =
-                "a program gets ssf.read, ssf.manage and access.evaluate for itself, nothing else";
+            let text = "a program gets ssf.read, ssf.manage, access.evaluate and channel for itself, nothing else";
             return Err(problem("invalid_scope", text).into());
         }
         let text = self.secrets.new_token();

@@ -96,8 +96,9 @@ The first command prints the program's secret, once. In the program enter:
 | `sub` | always | the account, the same in every program, for ever. **Know people by this**, never by their address |
 | `sid` | always | this sign-in, for signing out |
 | `auth_time`, `acr`, `amr` | always | when and how the person proved who they are |
-| `email`, `email_verified` | `email` | idp hands out confirmed addresses only |
+| `email`, `email_verified` | `email` | idp hands out confirmed addresses only. It is the primary one, or [the one somebody chose for this program](notifications.md#the-address-a-program-knows) |
 | `name` | `profile` | |
+| `locale` | `profile` | the language somebody chose in idp, such as `de` or `pt-BR`; left out if they did not say |
 | `preferred_username` | `profile` | the username, if the person has one. Administrators give it, and nobody else ever gets the same |
 | `groups` | `groups` | the names of the person's groups, but only of those that are assigned to this program. Of the others it learns nothing |
 
@@ -244,6 +245,22 @@ How both sides look in the code: [guide of idp-kit](https://github.com/avrilogic
 | 401 from the other one | wrong id or issuer in the settings of the one that calls, clocks more than a minute apart, a proof used twice, or no role there |
 | 403 | the role does not contain it, or a rule stands in the way: *Why not?* answers that for programs, too |
 | Before it had a key of a person | let both work beside each other for a few days, then end the key |
+
+## Settings on the page of idp
+
+People can set what a program tells them, and how, in idp beside everything else ([how it looks](notifications.md#in-your-programs)). The program keeps its
+own page, its own rules and the settings themselves. It needs a kit with the package `channel`, which keeps a two-way stream open to idp.
+
+| The program | |
+|---|---|
+| fetches a token | `client_credentials` with `scope=channel`, and only that scope. The kit does it, and opens the next channel before the token ends |
+| says who it is asked about | an account by its `sub`; the program looks it up as it does for events |
+| answers with its kinds | in its own words, in the language of the question if it speaks it: name, a sentence, a heading, and which ways there are to choose from |
+| refuses | in its own words, for example what guards an account. idp shows them |
+| never needs | an address that idp could reach, or a second place for the settings |
+
+One that has no kit, or an older one, stands on the page with the remark that its settings are on its own pages.
+How to write it: [guide of idp-kit](https://github.com/avrilogic/idp-kit/blob/master/docu/use.md), and [the contract](../specs/017-settings-of-programs/contracts/channel.md).
 
 ## If something does not work
 

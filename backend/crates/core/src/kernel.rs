@@ -29,6 +29,8 @@ pub enum Kind {
     Conflict,
     /// A limit is reached for now.
     Exhausted,
+    /// Somebody else has to answer, and does not.
+    Away,
 }
 
 /// A refusal carries a text for the caller. A fault is everything else: it is

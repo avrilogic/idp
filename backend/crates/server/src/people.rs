@@ -28,7 +28,7 @@ pub struct People(pub Arc<account::Service>);
 
 #[async_trait]
 impl provider::People for People {
-    async fn person(&self, t: TenantId, account: Uuid) -> Result<Option<Person>> {
+    async fn person(&self, t: TenantId, account: Uuid, program: &str) -> Result<Option<Person>> {
         let found = self.0.by_id(t, account).await?;
         let Some(a) = found.filter(|a| a.check_open().is_ok()) else {
             return Ok(None);
@@ -43,7 +43,8 @@ impl provider::People for People {
             id: a.data().id,
             name: a.data().name.clone(),
             username: a.data().username.clone(),
-            email: a.email().to_owned(),
+            language: a.data().language.clone(),
+            email: a.email_for(program).to_owned(),
             groups: groups.filter(own).collect(),
         }))
     }

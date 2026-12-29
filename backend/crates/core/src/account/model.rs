@@ -39,6 +39,8 @@ pub struct Email {
     pub primary: bool,
     /// The owner chose it for mails; without one it is the primary one.
     pub mailed: bool,
+    /// The programs that know the owner by it. The others know the primary one.
+    pub programs: Vec<String>,
     /// The owner removed it; until then it opens the way back and nothing else.
     pub recovery_until: Option<Time>,
 }
@@ -82,6 +84,8 @@ pub struct Data {
     pub name: String,
     /// For software that knows people by such a name. Only admins set it.
     pub username: Option<String>,
+    /// The language that its person reads (BCP 47), if they said so.
+    pub language: Option<String>,
     /// The groups it is in.
     pub groups: Vec<Uuid>,
     pub emails: Vec<Email>,
@@ -153,6 +157,7 @@ impl Account {
             state: State::Active,
             name: clean_name(name)?,
             username: None,
+            language: None,
             groups: vec![],
             emails: vec![Email {
                 id: email_id,
@@ -160,6 +165,7 @@ impl Account {
                 confirmed_at: Some(now),
                 primary: true,
                 mailed: false,
+                programs: vec![],
                 recovery_until: None,
             }],
             password_set_at: password.is_some().then_some(now),
@@ -190,6 +196,13 @@ impl Account {
     pub fn email(&self) -> &str {
         let mut all = self.0.emails.iter();
         all.find(|e| e.primary).map_or("", |e| &e.email)
+    }
+
+    /// The one that a program knows.
+    pub fn email_for(&self, program: &str) -> &str {
+        let mut all = self.0.emails.iter();
+        let chosen = all.find(|e| e.programs.iter().any(|p| p == program));
+        chosen.map_or(self.email(), |e| &e.email)
     }
 
     /// Where its mails go.
@@ -327,6 +340,7 @@ impl Account {
             confirmed_at: Some(now),
             primary: false,
             mailed: false,
+            programs: vec![],
             recovery_until: None,
         });
         self.0.version += 1;
@@ -342,6 +356,27 @@ impl Account {
         for e in &mut self.0.emails {
             e.primary = e.id == id;
             e.mailed &= !e.primary;
+            if e.primary {
+                e.programs.clear();
+            }
+        }
+        self.0.version += 1;
+        Ok(Ends::Nothing)
+    }
+
+    /// Chooses the address that a program knows; None: the primary one, whichever
+    /// that is. The primary one is no choice of its own here either.
+    pub fn set_program_address(&mut self, program: &str, id: Option<Uuid>) -> Result<Ends> {
+        self.check_open()?;
+        let mut all = self.0.emails.iter();
+        if id.is_some_and(|id| !all.any(|e| e.id == id && e.recovery_until.is_none())) {
+            return Err(no_address());
+        }
+        for e in &mut self.0.emails {
+            e.programs.retain(|p| p != program);
+            if Some(e.id) == id && !e.primary {
+                e.programs.push(program.to_owned());
+            }
         }
         self.0.version += 1;
         Ok(Ends::Nothing)
@@ -389,6 +424,7 @@ impl Account {
         if e.confirmed_at < since {
             e.recovery_until = Some(now + OLD_ADDRESS_LENGTH);
             e.mailed = false;
+            e.programs.clear();
         } else {
             self.0.emails.remove(at);
         }
@@ -431,12 +467,13 @@ impl Account {
         Ok(Ends::Everything)
     }
 
-    /// Mails go there as well: whoever locked the owner out may have chosen
-    /// another address for them.
+    /// Mails go there as well, and programs know it: whoever locked the owner out
+    /// may have chosen another address for them.
     fn lead_to(&mut self, id: Uuid) {
         for e in &mut self.0.emails {
             e.primary = e.id == id;
             e.mailed = false;
+            e.programs.clear();
             if e.primary {
                 e.recovery_until = None;
             }
@@ -546,6 +583,18 @@ impl Account {
             ));
         }
         self.0.username = Some(name).filter(|n| !n.is_empty());
+        self.0.version += 1;
+        Ok(Ends::Nothing)
+    }
+
+    /// Takes the language that the person reads; an empty one takes it away.
+    pub fn set_language(&mut self, tag: &str) -> Result<Ends> {
+        self.check_open()?;
+        if !tag.is_empty() && !is_language(tag) {
+            let text = "this is no language that idp knows how to name";
+            return Err(refusal(Kind::Invalid, text));
+        }
+        self.0.language = Some(tag.to_owned()).filter(|t| !t.is_empty());
         self.0.version += 1;
         Ok(Ends::Nothing)
     }
@@ -857,6 +906,19 @@ pub(super) fn clean_name(s: &str) -> Result<String> {
         ));
     }
     Ok(s.to_owned())
+}
+
+/// A tag such as `de`, `pt-BR` or `zh-Hant-TW`: programs get it as it is.
+fn is_language(tag: &str) -> bool {
+    let mut parts = tag.split('-').peekable();
+    let lower = |s: &str| s.bytes().all(|b| b.is_ascii_lowercase());
+    let first = |s: &str| (2..=3).contains(&s.len()) && lower(s);
+    let script = |s: &str| s.len() == 4 && s.as_bytes()[0].is_ascii_uppercase() && lower(&s[1..]);
+    let country = |s: &str| s.len() == 2 && s.bytes().all(|b| b.is_ascii_uppercase());
+    let begins = tag.is_ascii() && parts.next().is_some_and(first);
+    parts.next_if(|s| script(s));
+    parts.next_if(|s| country(s));
+    begins && parts.next().is_none()
 }
 
 #[cfg(test)]
@@ -1339,6 +1401,73 @@ pub(super) mod tests {
         assert_eq!(a.reader().address, first);
     }
 
+    /// A program may know another address, and nobody else sees a difference.
+    #[test]
+    fn a_program_knows_the_chosen_address() {
+        let (first, second) = ("ada@example.test", "new@example.test");
+        let (one, two) = (Uuid::from_u128(2), Uuid::from_u128(3));
+        let mut a = account();
+        let later = Time::UNIX_EPOCH + Duration::HOUR;
+        a.add_address(two, second, later).unwrap();
+        a.set_program_address("notes", Some(two)).unwrap();
+        let known = |a: &Account| {
+            (
+                a.email_for("notes").to_owned(),
+                a.email_for("wiki").to_owned(),
+            )
+        };
+        assert_eq!(known(&a), (second.into(), first.into()));
+        assert_eq!((a.email(), &*a.reader().address), (first, first));
+        let other = Some(Uuid::from_u128(9));
+        assert!(a.set_program_address("notes", other).is_err());
+        assert_eq!(known(&a).0, second, "a refusal changes nothing");
+
+        // The primary one is no choice of its own: the program goes along.
+        let mut back = a.clone();
+        back.set_program_address("notes", None).unwrap();
+        assert_eq!(known(&back).0, first);
+        back.set_program_address("notes", Some(one)).unwrap();
+        back.set_primary_address(two).unwrap();
+        assert_eq!(known(&back), (second.into(), second.into()));
+        a.set_primary_address(two).unwrap();
+        a.set_primary_address(one).unwrap();
+        assert_eq!(known(&a).0, first);
+
+        // It does not outlive its address, nor whoever locked the owner out (T67).
+        a.set_program_address("notes", Some(two)).unwrap();
+        let mut gone = a.clone();
+        gone.remove_address(two, later).unwrap();
+        assert_eq!(known(&gone).0, first);
+        assert!(gone.set_program_address("notes", Some(two)).is_err());
+        a.recover(first, "new".into(), later).unwrap();
+        assert_eq!(known(&a).0, first);
+    }
+
+    #[test]
+    fn languages() {
+        let mut a = account();
+        for tag in ["de", "pt-BR", "zh-Hant-TW", "gsw"] {
+            a.set_language(tag).unwrap();
+            assert_eq!(a.data().language.as_deref(), Some(tag));
+        }
+        for bad in [
+            "d",
+            "DE",
+            "de_DE",
+            "de-de",
+            "german",
+            "de-",
+            "-DE",
+            "de-DE-x",
+            "d\u{e9}",
+            "de-H\u{e9}nt",
+        ] {
+            assert!(a.set_language(bad).is_err(), "{bad}");
+        }
+        a.set_language("").unwrap();
+        assert_eq!(a.data().language, None);
+    }
+
     #[test]
     fn mails_go_to_confirmed_addresses_only() {
         let mut a = account();
@@ -1348,6 +1477,7 @@ pub(super) mod tests {
             confirmed_at: None,
             primary: false,
             mailed: false,
+            programs: vec![],
             recovery_until: None,
         });
         assert_eq!(a.reader().everywhere(), ["ada@example.test"]);

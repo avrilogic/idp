@@ -800,13 +800,14 @@ async fn serve_people(
             let _ = stopping.wait_for(|s| *s).await;
         }
     };
-    let waiting = parts.bells.clone();
+    let (waiting, hub) = (parts.bells.clone(), parts.hub.clone());
     let ending = tokio::spawn({
         let stopped = stopped();
         async move {
             stopped.await;
             // Programs that wait for news would hold up the end.
             waiting.iter().for_each(|b| b.stop());
+            hub.stop();
         }
     });
     let for_programs = async {

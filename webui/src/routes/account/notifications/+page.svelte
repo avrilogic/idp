@@ -1,46 +1,57 @@
 <script lang="ts">
-	// What somebody is told, and on which way. Every choice counts at once.
+	// What somebody is told, and on which way: by idp, and by each program that
+	// they use. Every choice counts at once.
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-	import Check from '@lucide/svelte/icons/check';
+	import BellOff from '@lucide/svelte/icons/bell-off';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import { useSearchParams } from 'runed/kit';
 	import { onMount } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
+	import * as v from 'valibot';
 	import { confirm } from '#lib/account/confirm.svelte.js';
 	import { address, errorText, notification } from '#lib/api.js';
-	import Choose from '#lib/components/Choose.svelte';
-	import * as RadioGroup from '#lib/components/ui/radio-group/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
+	import Ask, { type Question } from '#lib/components/Ask.svelte';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import type { Address } from '#lib/gen/idp/v1/address_pb.js';
-	import { MailWay, type Way, type WaysPreset } from '#lib/gen/idp/v1/notification_pb.js';
-	import Section from '#lib/look/Section.svelte';
-	import { always, lookOf, mailWays, presets } from '#lib/notifications/kinds.js';
-	import { session } from '#lib/session.svelte.js';
+	import type { ProgramWays } from '#lib/gen/idp/v1/channel_pb.js';
+	import type { OwnProgram, Way } from '#lib/gen/idp/v1/notification_pb.js';
+	import { MailWay, WaysPreset } from '#lib/gen/idp/v1/ways_pb.js';
+	import { frames } from '#lib/look/frames.js';
+	import { look } from '#lib/look/look.svelte.js';
+	import Tile from '#lib/look/Tile.svelte';
+	import IdpWays from '#lib/notifications/IdpWays.svelte';
+	import { presetNames } from '#lib/notifications/kinds.js';
+	import OfProgram from '#lib/notifications/OfProgram.svelte';
+	import { afterQuiet, before, beforeQuiet, label, silent, type Said } from '#lib/notifications/places.js';
+
+	const params = useSearchParams(v.object({ of: v.optional(v.fallback(v.string(), 'idp'), 'idp') }), { pushHistory: false, noScroll: true });
 
 	let addresses = $state.raw<Address[]>([]);
 	let now = $state.raw<{ preset: WaysPreset; ways: Way[] }>();
-	let busy = $state(false);
+	let programs = $state.raw<OwnProgram[]>([]);
+	const said = new SvelteMap<string, Said>();
+	/** What is being changed: `idp`, or a program. */
+	let busy = $state('');
+	let question = $state<Question | null>(null);
+	let done = $state('');
 
-	const main = $derived(addresses.find((a) => a.mails));
-	const options = $derived(addresses.map((a) => [a.id, a.email] as const));
-	const several = $derived(addresses.length > 1);
-	const parts = $derived.by(() => {
-		const ways = now?.ways ?? [];
-		return [
-			{ id: 'own', title: 'Your account', ways: ways.filter((w) => !w.administration) },
-			...(session.me?.admin ? [{ id: 'administration', title: 'Administration', ways: ways.filter((w) => w.administration) }] : [])
-		];
-	});
+	const { Mark } = $derived(frames[look.id]);
+	const places = $derived(programs.map((p) => ({ id: p.id, name: p.name, said: said.get(p.id) ?? before(p) })));
+	const asking = $derived(places.some((p) => p.said.is === 'asked'));
 
-	async function act(what: () => Promise<void>, said = '') {
-		busy = true;
+	async function act(place: string, what: () => Promise<unknown>, text = '') {
+		busy = place;
+		done = '';
 		try {
 			await what();
-			if (said) toast.success(said);
+			if (text) toast.success(text);
 		} catch (err) {
 			toast.error(errorText(err));
 			// What is shown is what counts.
 			await load().catch(() => {});
 		} finally {
-			busy = false;
+			busy = '';
 		}
 	}
 	async function load() {
@@ -48,113 +59,168 @@
 		addresses = all.addresses.filter((a) => !a.recoveryUntil);
 		now = ways;
 	}
-	onMount(() => void act(load));
+	/** Each for itself: nobody waits for one that is slow. */
+	async function askOne(program: OwnProgram) {
+		said.set(program.id, { is: 'asked' });
+		try {
+			const { ways, link } = await notification.getProgramWays({ programId: program.id });
+			said.set(program.id, { is: 'there', ways: ways!, link });
+		} catch (err) {
+			const why = silent(err);
+			if (!why) toast.error(errorText(err));
+			said.set(program.id, why ?? { is: 'away' });
+		}
+	}
+	onMount(() => {
+		void act('all', load);
+		notification.listOwnPrograms({}).then(
+			(all) => {
+				programs = all.programs;
+				for (const p of programs) if (before(p).is === 'asked') void askOne(p);
+			},
+			(err) => toast.error(errorText(err))
+		);
+	});
 
 	const mailTo = (id: string) =>
-		act(async () => {
-			await confirm.around(() => address.setMailAddress({ id }));
-			await load();
-		}, 'Mails go there from now on. All your addresses are told');
-	const choosePreset = (preset: WaysPreset) => act(async () => void (now = await notification.choosePreset({ preset })));
+		act(
+			'idp',
+			async () => {
+				await confirm.around(() => address.setMailAddress({ id }));
+				await load();
+			},
+			'Mails go there from now on. All your addresses are told'
+		);
+	const choosePreset = (preset: WaysPreset) => act('idp', async () => void (now = await notification.choosePreset({ preset })));
 	const choose = ({ kind, listed, mail, addressId }: Way, change: Partial<Pick<Way, 'listed' | 'mail' | 'addressId'>>) =>
-		act(async () => void (now = await notification.chooseWay({ kind, listed, mail, addressId, ...change })));
-	/** The one that all mails go to is no choice of its own, so it changes along. */
-	const chooseAddress = (way: Way, id: string) => choose(way, { addressId: id === main?.id ? '' : id });
-	const addressOf = (way: Way) => (addresses.some((a) => a.id === way.addressId) ? way.addressId : (main?.id ?? ''));
+		act('idp', async () => void (now = await notification.chooseWay({ kind, listed, mail, addressId, ...change })));
+
+	/** Changes something in a program. If it goes away meanwhile, it shows that. */
+	const inProgram = ({ id }: OwnProgram, what: () => Promise<{ ways?: ProgramWays }>) =>
+		act(id, async () => {
+			try {
+				const { ways } = await what();
+				const before = said.get(id);
+				said.set(id, { is: 'there', ways: ways!, link: before?.is === 'there' ? before.link : '' });
+			} catch (err) {
+				const why = silent(err);
+				if (why) said.set(id, why);
+				throw err;
+			}
+		});
+	const knowsBy = (program: OwnProgram, addressId: string) =>
+		act(
+			program.id,
+			async () => {
+				await confirm.around(() => address.setProgramAddress({ programId: program.id, addressId }));
+				programs = programs.map((p) => (p.id === program.id ? { ...p, addressId } : p));
+			},
+			`${program.name} knows you by it from now on. All your addresses are told`
+		);
+
+	async function quiet() {
+		const preset = WaysPreset.QUIET;
+		busy = 'all';
+		done = '';
+		const there = places.filter((p) => p.said.is === 'there');
+		const missed = places.filter((p) => p.said.is === 'away').map((p) => p.name);
+		const reached: string[] = [];
+		const all = [
+			{ name: 'idp', go: async () => void (now = await notification.choosePreset({ preset })) },
+			...there.map(({ id, name, said: old }) => ({
+				name,
+				go: async () => {
+					const { ways } = await notification.chooseProgramPreset({ programId: id, preset });
+					said.set(id, { is: 'there', ways: ways!, link: old.is === 'there' ? old.link : '' });
+				}
+			}))
+		];
+		const ends = await Promise.allSettled(all.map((one) => one.go()));
+		ends.forEach((end, i) => {
+			if (end.status === 'fulfilled') return void reached.push(all[i]!.name);
+			missed.push(all[i]!.name);
+			const id = there[i - 1]?.id;
+			if (id) said.set(id, silent(end.reason) ?? { is: 'away' });
+		});
+		done = afterQuiet(reached, missed);
+		busy = '';
+	}
+	const askQuiet = () =>
+		(question = {
+			title: 'Only what is urgent, everywhere?',
+			text: `${beforeQuiet(now!.preset, places)} What guards your accounts still comes at once.`,
+			button: 'Do it',
+			go: quiet
+		});
 </script>
 
 <svelte:head><title>What comes, and how · Account</title></svelte:head>
+
+{#snippet ofIdp()}
+	<IdpWays {addresses} preset={now!.preset} ways={now!.ways} busy={!!busy} {mailTo} {choosePreset} {choose} />
+{/snippet}
+
+{#snippet place(id: string, name: string, words: string, program?: OwnProgram)}
+	{@const open = params.of === id}
+	{@const away = program && (said.get(id) ?? before(program)).is === 'away'}
+	<section class="place" data-open={open || undefined} data-away={away || undefined}>
+		<h2>
+			<button type="button" aria-expanded={open} aria-controls="place-{id}" onclick={() => (params.of = open ? '' : id)}>
+				{#if program}<Tile {program} size={40} />{:else}<span class="place-idp"><Mark size={28} /></span>{/if}
+				<span><b>{name}</b><small>{words}</small></span>
+				<ChevronDown size={18} aria-hidden="true" />
+			</button>
+		</h2>
+		{#if open}
+			<div class="place-body" id="place-{id}">
+				{#if program}
+					<OfProgram
+						{program}
+						said={said.get(id) ?? before(program)}
+						{addresses}
+						busy={!!busy}
+						again={() => askOne(program)}
+						knowsBy={(address) => knowsBy(program, address)}
+						choosePreset={(preset) => inProgram(program, () => notification.chooseProgramPreset({ programId: id, preset }))}
+						choose={(kind, way) => inProgram(program, () => notification.chooseProgramWay({ programId: id, kind, ...way }))}
+					/>
+				{:else}
+					{@render ofIdp()}
+				{/if}
+			</div>
+		{/if}
+	</section>
+{/snippet}
 
 <div class="account ways-page">
 	<div class="page-head">
 		<a href="/account" class="page-back"><ArrowLeft size={16} />Account</a>
 		<div class="page-title">
 			<h1>What comes, and how</h1>
-			<p>Everything stands in idp, at the bell. Here you choose what comes by mail as well.</p>
+			{#if programs.length}
+				<p>What idp and your programs tell you, and what of it comes by mail. Programs keep these settings themselves; you can change them there as well.</p>
+			{:else}
+				<p>Everything stands in idp, at the bell. Here you choose what comes by mail as well.</p>
+			{/if}
 		</div>
 	</div>
-	{#if now}
-		<Section id="address" title="Where mails go">
-			{#if several}
-				<Choose
-					class="w-full max-w-96"
-					aria-label="Where mails go"
-					{options}
-					disabled={busy}
-					bind:value={() => main?.id ?? '', (id) => void (id !== main?.id && mailTo(id))}
-				/>
-				<p class="quiet mt-3 max-w-prose text-sm">
-					What changes how your account is opened goes to all your addresses. If somebody gets into one mailbox, the other one still warns you.
-				</p>
-			{:else}
-				<p>
-					To <b class="font-semibold">{main?.email}</b>.
-					<span class="quiet">With <a href="/account#me" class="underline underline-offset-4">a second address</a> you can choose, and the other one warns you if somebody gets into this mailbox.</span>
-				</p>
-			{/if}
-		</Section>
-
-		<Section id="how-much" title="How much by mail">
-			<RadioGroup.Root
-				class="ways-presets"
-				aria-labelledby="how-much-title"
-				disabled={busy}
-				bind:value={() => String(now!.preset), (id) => void choosePreset(Number(id))}
-			>
-				{#each presets as p (p.id)}
-					<label class="ways-preset">
-						<RadioGroup.Item value={String(p.id)} />
-						<span><b>{p.name}</b><small>{p.text}</small></span>
-					</label>
-				{/each}
-			</RadioGroup.Root>
-		</Section>
-
-		{#each parts as part (part.id)}
-			<Section id={part.id} title={part.title}>
-				<div class="ways" role="group" aria-labelledby="{part.id}-title">
-					<div class="ways-head" aria-hidden="true"><span></span><span>In idp</span><span>By mail</span></div>
-					<ul>
-						{#each part.ways as way (way.kind)}
-							{@const { icon: Icon, name, text } = lookOf(way.kind)}
-							<li>
-								<span class="row-icon"><Icon /></span>
-								<div><b>{name}</b><small>{text}</small></div>
-								<label class="ways-switch">
-									<span>In idp</span>
-									<Switch aria-label="{name}, in idp" disabled={busy} bind:checked={() => way.listed, (listed) => void choose(way, { listed })} />
-								</label>
-								<div class="ways-mail">
-									<Choose
-										class="w-full"
-										aria-label="{name}, by mail"
-										options={way.mails.map((m) => [String(m), mailWays[m]] as const)}
-										disabled={busy}
-										bind:value={() => String(way.mail), (mail) => void (Number(mail) !== way.mail && choose(way, { mail: Number(mail) }))}
-									/>
-									{#if several && way.mail !== MailWay.NEVER}
-										<Choose
-											class="w-full"
-											size="sm"
-											aria-label="{name}, to which address"
-											{options}
-											disabled={busy}
-											bind:value={() => addressOf(way), (id) => void (id !== addressOf(way) && chooseAddress(way, id))}
-										/>
-									{/if}
-								</div>
-							</li>
-						{/each}
-					</ul>
-				</div>
-			</Section>
-		{/each}
-		<p class="quiet text-sm">“Once a day” is one mail in the morning with everything since the last one. It does not come if nothing happened.</p>
-
-		<Section id="always" title="Always by mail, at once" text="Nobody can switch these off. Whoever got into your account would do that first.">
-			<ul class="ways-always">
-				{#each [...always.everybody, ...(session.me?.admin ? always.admins : [])] as what (what)}<li><Check strokeWidth={2.5} />{what}</li>{/each}
-			</ul>
-		</Section>
+	{#if now && programs.length}
+		<div class="everywhere">
+			<span class="row-icon"><BellOff /></span>
+			<div>
+				<b>Too many mails?</b>
+				<small aria-live="polite">{done || 'At once only what is urgent, in idp and in all your programs that are reached.'}</small>
+			</div>
+			<Button variant="outline" disabled={!!busy || asking} onclick={askQuiet}>Quiet everywhere</Button>
+		</div>
+		<div class="places">
+			{@render place('idp', 'idp', presetNames[now.preset])}
+			{#each programs as p (p.id)}
+				{@render place(p.id, p.name, label(said.get(p.id) ?? before(p)), p)}
+			{/each}
+		</div>
+	{:else if now}
+		{@render ofIdp()}
 	{/if}
 </div>
+<Ask bind:question />

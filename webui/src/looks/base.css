@@ -1770,6 +1770,124 @@
 	margin-top: -1px;
 	color: var(--success);
 }
+/* idp and each program, one below the other, and one of them open. */
+.everywhere {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	gap: 14px;
+	align-items: center;
+}
+.everywhere b,
+.place h2 b {
+	display: block;
+	font-size: 16px;
+	font-weight: 600;
+}
+.everywhere small,
+.place h2 small {
+	display: block;
+	margin-top: 1px;
+	font-size: 14px;
+	font-weight: 400;
+	line-height: 1.45;
+	color: var(--muted-foreground);
+}
+.places {
+	display: grid;
+	gap: 10px;
+}
+.place {
+	border: 1px solid var(--border);
+	border-radius: 16px;
+	background: var(--card);
+	min-width: 0;
+}
+.place h2 button {
+	display: grid;
+	grid-template-columns: 40px minmax(0, 1fr) auto;
+	gap: 14px;
+	align-items: center;
+	width: 100%;
+	padding: 13px 16px;
+	border-radius: 15px;
+	text-align: left;
+	cursor: pointer;
+}
+.place h2 button:hover b {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+.place h2 button > svg {
+	color: var(--muted-foreground);
+	transition: rotate 0.15s;
+}
+.place[data-open] h2 button > svg {
+	rotate: 180deg;
+}
+.place[data-away] h2 .tile {
+	filter: grayscale(1);
+	opacity: 0.55;
+}
+.place[data-away] h2 b {
+	color: var(--muted-foreground);
+}
+.place h2 small {
+	font-family: var(--font-sans);
+	letter-spacing: normal;
+}
+.place-idp {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	color: var(--primary);
+}
+.place-body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 26px;
+	padding: 16px 18px 22px;
+	border-top: 1px solid var(--border);
+}
+/* The place is the frame already, so its parts have none, whatever the look. */
+[data-look] .place-body .section {
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	box-shadow: none;
+}
+[data-look] .place-body .section h2 {
+	font-size: 17px;
+}
+[data-look] .place-body .section-body {
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+}
+/* No bigger gaps in one look than in the others: everything here belongs together. */
+[data-look] .ways-page:has(.places) {
+	gap: 24px;
+}
+.place-note {
+	display: grid;
+	justify-items: start;
+	gap: 12px;
+	max-width: 68ch;
+	font-size: 14.5px;
+	line-height: 1.5;
+	color: var(--muted-foreground);
+}
+.place-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 36px;
+	color: var(--tint-ink);
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
 /* What has just been done, or was refused. Sonner sets `--lift` for itself. */
 .toaster {
 	--width: 384px !important;
@@ -1846,6 +1964,16 @@
 }
 
 @media (max-width: 760px) {
+	.everywhere {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+	.everywhere > [data-slot='button'] {
+		grid-column: 2;
+		justify-self: start;
+	}
+	.place-body {
+		padding-inline: 14px;
+	}
 	.ways-presets {
 		grid-template-columns: minmax(0, 1fr);
 	}

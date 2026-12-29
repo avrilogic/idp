@@ -8,6 +8,7 @@ fn main() {
         .files(&[
             "idp/v1/address.proto",
             "idp/v1/agent.proto",
+            "idp/v1/channel.proto",
             "idp/v1/factor.proto",
             "idp/v1/health.proto",
             "idp/v1/join.proto",
@@ -26,6 +27,7 @@ fn main() {
             "idp/v1/signin.proto",
             "idp/v1/upstream.proto",
             "idp/v1/visit.proto",
+            "idp/v1/ways.proto",
         ])
         .descriptor_set("idp.binpb")
         .include_file("_connectrpc.rs")

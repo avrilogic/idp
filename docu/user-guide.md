@@ -38,7 +38,7 @@ The second program does not ask again: you are signed in at idp already.
 | Where you are signed in | each line is a browser, each stop a program. Press a stop to sign out of that program, or *Sign out* at the end of a line for the whole browser. A stop on two lines means: signed in from both |
 | How you sign in | add a passkey or an authenticator app, change the password. With the first of them come ten recovery codes: print them, or keep them where you keep your passwords |
 | Keys and agents | what works in your place ([below](#keys-and-agents)) |
-| Your name and addresses | several addresses are possible; programs know you by the main one. *What you are told* leads to [what comes, and how](#what-you-are-told) |
+| Your name and addresses | several addresses are possible; programs know you by the main one, unless you choose another for one of them. *Your language* is for programs that speak it. *What you are told* leads to [what comes, and how](#what-you-are-told) |
 | What happened | every sign-in and every change, with time and address. Something you do not know? Change your password: that signs out everybody else |
 
 What matters most, idp lets you do only if you have signed in within the last 15 minutes. Otherwise it asks once more.
@@ -62,7 +62,10 @@ your answer stays until it has one.
 
 By mail comes only what is urgent, and one mail a day with the rest. *Account → What you are told* changes that for each kind, and says which of your
 addresses the mails go to. Whatever changes the way into your account always comes by mail, at once and to all your addresses: whoever got into it would
-switch that off first. [More](notifications.md).
+switch that off first.
+
+The programs you use stand on the same page, each with its own settings. What you change there counts in the program at once. A grey one is not reached at
+the moment; try again later. *Quiet everywhere* leaves only what is urgent, in idp and in all of them that are reached. [More](notifications.md).
 
 ## Keys and agents
 

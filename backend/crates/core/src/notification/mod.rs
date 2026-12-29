@@ -2,6 +2,7 @@
 //! (docu/notifications.md). This module knows no mail and no address: the
 //! wiring asks it which way something goes, writes the mail and keeps the entry.
 
+mod programs;
 mod ways;
 
 use std::sync::Arc;
@@ -10,6 +11,7 @@ use crate::kernel::{
     Actor, Clock, Duration, Ids, Note, Origin, Result, TenantId, Time, Uuid, async_trait,
 };
 
+pub use programs::{Answer, Ask, Asks, InPrograms, Program, ProgramWay, ProgramWays, Programs};
 pub use ways::{Kind, Mail, Preset, Way, Ways};
 
 /// What there is to tell.

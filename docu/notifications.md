@@ -1,14 +1,14 @@
 # Notifications
 
 What people are told about their account, about their agents and, if they administer, about idp: in a list behind the bell, and by mail. Each of them
-chooses which way something takes. How a mail is made and sent once: [mail](mail.md).
+chooses which way something takes, in idp and in the programs they use, on one page. How a mail is made and sent once: [mail](mail.md).
 
 ## For you
 
 - **The bell** shows how many are new. *Mark all as read* sets it back, or press an entry. What waits for an answer (an agent asks you for something)
   stays on top until it has one.
 - **All of them**: *Show all* below the list. They stay for 90 days; the [log](accounts.md#audit-log) goes further back.
-- **What comes, and how**: *Account → What you are told*, or the sliders in the list.
+- **What comes, and how**: *Account → What you are told*, or the sliders in the list. The [programs you use](#in-your-programs) stand there as well.
 
 ## The ways
 
@@ -46,7 +46,48 @@ mails; sending everything to one makes a thief in that mailbox the only reader. 
 
 - Choosing another address for mails needs a fresh sign-in, stands in the log and is told to every address: it decides who hears of the next thing.
 - An address that is removed is chosen no more; its mails go to the one for all mails, and without that to the primary one.
-- Programs do not learn of it. They know people by the primary address.
+- Programs do not learn of it. They know people by the primary address, or by [the one chosen for them](#the-address-a-program-knows).
+
+## In your programs
+
+Programs have news of their own: a comment, a finished job, a full notebook. Each has its own page for what comes and how, and that stays. The page in idp
+shows the same settings of every program somebody uses, one below the other, and changes them there.
+
+- **Nothing is kept in idp.** It asks the program when somebody opens the page, and the program decides: what it refuses, for example to switch off what
+  guards an account, is refused here in its words.
+- **A program that is not reached** is grey, and nothing of it can be changed until it is back. What it tells people goes on as before.
+- **Quiet everywhere** sets *Only what is urgent* in idp and in every program that is reached, and says which were not. It does not follow later: a program
+  that was away keeps what it had.
+- **A program that cannot be asked** stands there with that remark. It needs idp-kit with a [channel](programs.md#settings-on-the-page-of-idp).
+
+### The address a program knows
+
+Programs get the primary address. Somebody with several can choose another one for a program, as long as it follows changes (it hears events). From then on
+this address is `email` in its tokens and events, so its mails go there. It needs a fresh sign-in and is told to every address, like the address for mails.
+If the address is removed, the program gets the primary one again.
+
+### The channel
+
+```mermaid
+sequenceDiagram
+    participant P as Program
+    participant I as idp
+    participant B as Page in idp
+    P->>I: Open (token with the scope channel), then hello: "ask me about notifications"
+    I->>P: welcome
+    B->>I: how does Field Notes tell me things?
+    I->>P: question 7: account x7f…, language de
+    P->>I: answer 7: its kinds, in its words
+    I->>B: the same, cut to a sane size
+    Note over P,I: a beat every 20 s. After 60 s of silence it counts as gone
+```
+
+The program opens it and keeps it open, so it needs no door that idp could reach. It is one two-way stream of Connect RPC at the internal address
+(`ChannelService.Open`, HTTP/2). The token lasts ten minutes; then idp ends the stream, and the program opens the next one before anybody notices.
+An answer has three seconds. Details and limits: [the contract](../specs/017-settings-of-programs/contracts/channel.md).
+
+Signing out everywhere does **not** use it. That is a standard with a memory of its own ([the stream of events](confirmed-sign-in.md#the-stream)) and must
+work while a program is away.
 
 ## How it works
 

@@ -13,6 +13,7 @@ pub mod audit;
 pub mod authzen;
 pub mod backup;
 pub mod bell;
+pub mod channel;
 pub mod codes;
 pub mod config;
 pub mod db;
@@ -65,11 +66,11 @@ use axum::{Extension, Router};
 use connectrpc::PeerAddr;
 use connectrpc::{ConnectRpcService, Limits};
 use idp_api::v1::{
-    AddressServiceExt, AgentServiceExt, FactorServiceExt, HealthServiceExt, JoinServiceExt,
-    LogServiceExt, MailServiceExt, MeServiceExt, MoveServiceExt, NotificationServiceExt,
-    OutpostServiceExt, PairingServiceExt, PeopleServiceExt, ProgramServiceExt, RecoveryServiceExt,
-    ReportServiceExt, RightsServiceExt, SettingsServiceExt, SignInServiceExt, UpstreamServiceExt,
-    VisitServiceExt,
+    AddressServiceExt, AgentServiceExt, ChannelServiceExt, FactorServiceExt, HealthServiceExt,
+    JoinServiceExt, LogServiceExt, MailServiceExt, MeServiceExt, MoveServiceExt,
+    NotificationServiceExt, OutpostServiceExt, PairingServiceExt, PeopleServiceExt,
+    ProgramServiceExt, RecoveryServiceExt, ReportServiceExt, RightsServiceExt, SettingsServiceExt,
+    SignInServiceExt, UpstreamServiceExt, VisitServiceExt,
 };
 use idp_core::account::{Method as Way, News, Session, Strength};
 use idp_core::kernel::{Duration as Span, Origin, Result, TenantId, Time, Uuid};
@@ -79,6 +80,7 @@ use idp_core::tenant::Side;
 
 use crate::backup::Backups;
 use crate::bell::Bell;
+use crate::channel::{Channels, Hub};
 use crate::config::Config;
 use crate::db::Db;
 use crate::health::Health;
@@ -138,6 +140,8 @@ pub struct Parts {
     pub rights: Arc<idp_core::permission::Service>,
     /// Rings when rights change, and when there is something in a stream.
     pub bells: [Bell; 2],
+    /// Programs that can be asked.
+    pub hub: Hub,
     pub streams: Arc<idp_core::stream::Service>,
     pub agents: Arc<idp_core::agent::Service>,
     pub epoch: i64,
@@ -353,6 +357,7 @@ impl Parts {
             provider,
             rights,
             bells: ["rights", "events"].map(Bell::new),
+            hub: Hub::default(),
             streams,
             epoch,
             log: Arc::new(idp_core::audit::Service {
@@ -531,6 +536,11 @@ impl Parts {
             accounts: accounts.clone(),
             weigher: rights.clone(),
         };
+        let in_programs = Arc::new(idp_core::notification::InPrograms {
+            programs: Arc::new(notification::pg::Store(self.db.clone())),
+            asks: Arc::new(self.hub.clone()),
+            now,
+        });
         let programs = provider::http::Handler {
             service: self.provider.clone(),
             signer: Arc::new(sign::Signer(self.keys.clone())),
@@ -579,6 +589,7 @@ impl Parts {
                         waiting: Arc::default(),
                         everywhere: cfg.plain_http,
                     }))
+                    .merge(self.channels(&in_programs, cfg.plain_http))
                     .merge(agents::for_apps(self.agents.clone()))
                     .merge(authzen::router(authzen::Handler {
                         provider: self.provider.clone(),
@@ -653,7 +664,10 @@ impl Parts {
         let rpc = AgentServiceExt::register(Arc::new(agents_rpc), rpc);
         let reports = report::rpc::Handler(self.reports.clone());
         let rpc = ReportServiceExt::register(Arc::new(reports), rpc);
-        let notifications = notification::rpc::Handler(self.letters.notifications.clone());
+        let notifications = notification::rpc::Handler {
+            service: self.letters.notifications.clone(),
+            programs: in_programs,
+        };
         let rpc = NotificationServiceExt::register(Arc::new(notifications), rpc);
         let rpc = ConnectRpcService::new(rpc)
             .with_limits(
@@ -691,6 +705,32 @@ impl Parts {
                     .with_state(self.health.clone()),
             )
             .layer(middleware::from_fn(headers))
+    }
+}
+
+impl Parts {
+    /// Where programs open their channels.
+    fn channels(
+        &self,
+        programs: &Arc<idp_core::notification::InPrograms>,
+        everywhere: bool,
+    ) -> Router {
+        let door = notification::rpc::Door(Channels {
+            provider: self.provider.clone(),
+            programs: programs.clone(),
+            hub: self.hub.clone(),
+        });
+        let rpc = ChannelServiceExt::register(Arc::new(door), connectrpc::Router::new());
+        let limits = Limits::default().with_max_message_size(channel::MAX_MESSAGE);
+        let rpc = ConnectRpcService::new(rpc).with_limits(limits);
+        let mut router = Router::new();
+        for path in channel::INTERNAL {
+            router = router.route_service(path, rpc.clone());
+        }
+        router.layer(middleware::from_fn_with_state(
+            everywhere,
+            rights::only_inside,
+        ))
     }
 }
 
@@ -744,6 +784,7 @@ async fn by_host(State(sites): State<Sites>, mut req: Request, next: Next) -> Re
         .chain(events::INTERNAL)
         .chain(typed::INTERNAL)
         .chain(outposts::INTERNAL)
+        .chain(channel::INTERNAL)
         .chain(authzen::INTERNAL)
         .chain(own);
     let for_programs = for_programs.any(|p| *p == req.uri().path());

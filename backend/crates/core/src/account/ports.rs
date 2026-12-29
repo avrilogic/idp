@@ -54,6 +54,9 @@ pub trait Store: Send + Sync {
     async fn by_id(&self, t: TenantId, id: Uuid) -> Result<Option<Account>>;
     /// The same with what the account knows about this browser.
     async fn by_id_at(&self, t: TenantId, id: Uuid, browser: &[u8]) -> Result<Option<Found>>;
+    /// The name of a program that somebody uses, if it follows when their
+    /// address changes: it knows them by their number, and hears of it.
+    async fn follows_addresses(&self, who: Actor, program: &str) -> Result<Option<String>>;
     /// Saves an account and ends sessions; `Kind::Conflict` if somebody was
     /// faster.
     async fn save(&self, a: &Account, ends: Ends, note: &Note) -> Result<()>;
@@ -302,6 +305,8 @@ pub enum News {
     PrimaryAddress(String),
     /// Mails that do not go to every address go to this one from now on.
     MailAddress(String),
+    /// The program with this name knows them by this address from now on.
+    ProgramAddress(String, String),
     /// Somebody set a new password with a link by mail.
     CameBack,
     /// Then, everything they sign in with is taken away.
@@ -364,6 +369,7 @@ impl News {
             | News::AddressRemoved(_)
             | News::PrimaryAddress(_)
             | News::MailAddress(_)
+            | News::ProgramAddress(..)
             | News::CameBack
             | News::ResetPlanned(_)
             | News::ResetStopped

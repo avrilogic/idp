@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use idp_core::kernel::{Actor, Note, Result, TenantId, Time, Uuid, async_trait};
-use idp_core::notification::{self, Entry, Kind, Mail, Preset, Way, Ways};
+use idp_core::notification::{self, Entry, Kind, Mail, Preset, Program, Way, Ways};
 use serde_json::{Map, Value, json};
 use sqlx::postgres::PgRow;
 use sqlx::{AssertSqlSafe, Row};
@@ -60,6 +60,76 @@ fn read_ways(preset: &str, own: &Value) -> Ways {
         Preset::read(preset).unwrap_or_default(),
         all.filter_map(way),
     )
+}
+
+#[async_trait]
+impl notification::Programs for Store {
+    async fn used_by(&self, who: Actor) -> Result<Vec<Program>> {
+        let mut tx = self.0.tenant(who.tenant).await?;
+        let rows = sqlx::query(
+            "SELECT c.id, c.name, c.icon, coalesce(h.notifications, false) AS can_be_asked, p.address_id, \
+                    follows_addresses(k.tenant_id, k.client_id, k.account_id) AS takes_address, \
+                    (SELECT substring(r.at FROM '^https?://[^/?#]+') \
+                     FROM unnest(c.redirects) WITH ORDINALITY AS r (at, n) \
+                     WHERE r.at ~ '^https?://' ORDER BY r.n LIMIT 1) AS home \
+             FROM client_accounts k \
+             JOIN clients c ON c.tenant_id = k.tenant_id AND c.id = k.client_id \
+             LEFT JOIN channels h ON h.tenant_id = k.tenant_id AND h.client_id = k.client_id \
+             LEFT JOIN program_addresses p ON p.tenant_id = k.tenant_id AND p.client_id = k.client_id \
+                                              AND p.account_id = k.account_id \
+             WHERE k.tenant_id = $1 AND k.account_id = $2 AND may_use(k.tenant_id, k.client_id, k.account_id) \
+             ORDER BY lower(c.name), c.id",
+        )
+        .bind(who.tenant.0)
+        .bind(who.id)
+        .fetch_all(tx.on())
+        .await?;
+        let read = |row: &PgRow| {
+            Ok(Program {
+                id: row.try_get("id")?,
+                name: row.try_get("name")?,
+                icon: row.try_get("icon")?,
+                home: row.try_get("home")?,
+                can_be_asked: row.try_get("can_be_asked")?,
+                takes_address: row.try_get("takes_address")?,
+                address: row.try_get("address_id")?,
+            })
+        };
+        rows.iter().map(read).collect()
+    }
+
+    async fn language(&self, who: Actor) -> Result<Option<String>> {
+        let mut tx = self.0.tenant(who.tenant).await?;
+        let found = "SELECT language FROM accounts WHERE tenant_id = $1 AND id = $2";
+        let found = sqlx::query_scalar(found)
+            .bind(who.tenant.0)
+            .bind(who.id)
+            .fetch_optional(tx.on())
+            .await?;
+        Ok(found.flatten())
+    }
+
+    async fn heard(&self, t: TenantId, program: &str, can: bool, now: Time) -> Result<()> {
+        let mut tx = self.0.tenant(t).await?;
+        sqlx::query(
+            "INSERT INTO channels (tenant_id, client_id, notifications, heard_at) \
+             SELECT tenant_id, id, $3, $4 FROM clients WHERE tenant_id = $1 AND id = $2 \
+             ON CONFLICT (tenant_id, client_id) DO UPDATE SET notifications = $3, heard_at = $4",
+        )
+        .bind(t.0)
+        .bind(program)
+        .bind(can)
+        .bind(now)
+        .execute(tx.on())
+        .await?;
+        tx.commit().await
+    }
+
+    async fn log(&self, t: TenantId, note: &Note) -> Result<()> {
+        let mut tx = self.0.tenant(t).await?;
+        tx.note(note).await?;
+        tx.commit().await
+    }
 }
 
 #[async_trait]
@@ -253,6 +323,8 @@ mod tests {
     use idp_core::kernel::{Duration, Origin};
     use idp_core::notification::{Filter, KEPT, News, PAGE, Service, Waiting, Waits};
 
+    use idp_core::notification::Programs as _;
+
     use super::*;
     use crate::db::testdb;
     use crate::secrets::digest;
@@ -299,6 +371,78 @@ mod tests {
         .unwrap();
         tx.commit().await.unwrap();
         Actor { tenant: t, id }
+    }
+
+    /// Which programs somebody uses, and what they can be asked.
+    #[tokio::test]
+    async fn programs_of_somebody() {
+        testdb::with(async |db| {
+            let (a, b) = (testdb::tenant(&db, "a").await, testdb::tenant(&db, "b").await);
+            let (ada, bob) = (person(&db, a).await, person(&db, a).await);
+            let s = Store(db.clone());
+            let mut tx = db.tenant(a).await.unwrap();
+            for (id, everybody) in [("wiki", true), ("Archive", true), ("closed", false)] {
+                for sql in [
+                    "INSERT INTO clients (tenant_id, id, version, name, redirects, after_logout, everybody, \
+                                          algorithm, proof, pkce_optional, created_at, icon) \
+                     VALUES ($1, $2, 1, $2, '{wiki://back,https://wiki.test:8443/a/back}', '{}', $4, 'ES256', \
+                             'key', false, now(), 'book' || left($3::text, 0))",
+                    "INSERT INTO client_accounts (tenant_id, client_id, account_id, scopes, since) \
+                     SELECT $1, $2, $3, CASE WHEN $4 THEN '{openid,email}'::text[] ELSE '{}' END, now()",
+                ] {
+                    sqlx::query(sql)
+                        .bind(a.0)
+                        .bind(id)
+                        .bind(ada.id)
+                        .bind(everybody)
+                        .execute(tx.on())
+                        .await
+                        .unwrap();
+                }
+            }
+            tx.commit().await.unwrap();
+
+            let used = async |who| s.used_by(who).await.unwrap();
+            let ids = |all: &[Program]| all.iter().map(|p| p.id.clone()).collect::<Vec<_>>();
+            let all = used(ada).await;
+            assert_eq!(ids(&all), ["Archive", "wiki"], "not where they may not go any more");
+            assert_eq!(all[1].home.as_deref(), Some("https://wiki.test:8443"));
+            assert!(all.iter().all(|p| !p.can_be_asked && !p.takes_address));
+            let elsewhere = Actor { tenant: b, id: ada.id };
+            for who in [bob, elsewhere] {
+                assert!(used(who).await.is_empty());
+            }
+
+            let now = Time::UNIX_EPOCH;
+            s.heard(a, "wiki", true, now).await.unwrap();
+            // Another tenant has no such program, and one that is gone needs none.
+            s.heard(b, "wiki", false, now).await.unwrap();
+            assert!(used(ada).await[1].can_be_asked);
+            s.heard(a, "wiki", false, now).await.unwrap();
+            assert!(!used(ada).await[1].can_be_asked);
+
+            assert_eq!(s.language(ada).await.unwrap(), None);
+            let mut tx = db.tenant(a).await.unwrap();
+            for sql in [
+                "UPDATE accounts SET language = 'de' WHERE id = $1",
+                "INSERT INTO streams (tenant_id, client_id, id, last, opened_at, asked_at) \
+                 SELECT tenant_id, 'wiki', id, 0, now(), now() FROM accounts WHERE id = $1",
+                "INSERT INTO addresses (tenant_id, id, account_id, email, confirmed_at, is_primary) \
+                 SELECT tenant_id, id, id, 'ada@id.test', now(), true FROM accounts WHERE id = $1",
+                "INSERT INTO program_addresses (tenant_id, client_id, account_id, address_id) \
+                 SELECT tenant_id, 'wiki', id, id FROM accounts WHERE id = $1",
+            ] {
+                sqlx::query(sql).bind(ada.id).execute(tx.on()).await.unwrap();
+            }
+            tx.commit().await.unwrap();
+            assert_eq!(s.language(ada).await.unwrap().as_deref(), Some("de"));
+            assert_eq!(s.language(elsewhere).await.unwrap(), None);
+            // One that hears of changes: the other has no stream.
+            let all = used(ada).await;
+            let takes: Vec<_> = all.iter().map(|p| (p.takes_address, p.address)).collect();
+            assert_eq!(takes, [(false, None), (true, Some(ada.id))]);
+        })
+        .await;
     }
 
     fn titles(all: &[Entry]) -> Vec<&str> {

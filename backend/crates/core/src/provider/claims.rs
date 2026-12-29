@@ -32,6 +32,9 @@ pub(super) fn person(p: &Person, client: &Client, scopes: &[String]) -> Claims {
         if let Some(username) = &p.username {
             all.push(("preferred_username", Value::Text(username.clone())));
         }
+        if let Some(language) = &p.language {
+            all.push(("locale", Value::Text(language.clone())));
+        }
     }
     if asked("groups") {
         let groups = client.groups_of(p).map(str::to_owned).collect();

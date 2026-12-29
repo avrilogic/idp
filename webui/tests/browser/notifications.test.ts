@@ -3,8 +3,11 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, inject, it } from 'vitest';
 import { looks } from '../../src/lib/look/looks.js';
+import { WaysPreset } from '../../src/lib/gen/idp/v1/ways_pb.js';
 import { fieldNotes, inDays, reading } from '../api/agent.js';
+import { channel, settings } from '../api/channel.js';
 import { fromMail, idp, newAccount, signedIn } from '../api/client.js';
+import { codeFor, redeem, register } from '../api/program.js';
 import { Chrome } from './chrome.js';
 import { looker } from './looker.js';
 
@@ -104,5 +107,81 @@ it('shows what is new, and lets people choose how it comes', async () => {
 	await b.at('/notifications');
 	await b.click('Show all 3: A key was made for your account');
 	await b.sees('Weather station');
+	expect(b.complaints).toEqual([]);
+}, 120_000);
+
+it('lets people set what their programs tell them (specs/017)', async () => {
+	const mark = randomUUID().slice(0, 4);
+	const ada = await newAccount({ name: 'Ada Example', email: `ada.${mark}@example.test` }, site);
+	const there = await signedIn(ada, site);
+	const second = `ada.${mark}@mail.example.test`;
+	const { codeId } = await there.address.askAddress({ email: second });
+	await there.address.confirmAddress({ codeId, code: await fromMail(second) });
+	const programs: Record<string, { id: string; secret?: string }> = {};
+	for (const name of ['Digest', 'Field Notes', 'Lending Library']) {
+		const redirect = `https://${name.toLowerCase().replace(' ', '-')}.example.test/callback`;
+		const p = await register({ name, everybody: true, redirect }, site);
+		await redeem(p, await codeFor(there, p.id, { redirect_uri: redirect, scope: 'openid email profile' }), { redirect_uri: redirect }, site);
+		programs[name] = p;
+	}
+	const notes = programs['Field Notes']!;
+	const { access_token } = (await (
+		await fetch(`${site}/oauth/token`, { method: 'POST', body: new URLSearchParams({ grant_type: 'client_credentials', client_id: notes.id, client_secret: notes.secret! }) })
+	).json()) as { access_token: string };
+	await fetch(`${site}/events/compare`, { method: 'POST', headers: { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' }, body: '{}' });
+	const it = settings();
+	await channel(notes, it.answer, { url: site });
+	const digest = settings();
+	(await channel(programs['Digest']!, digest.answer, { url: site })).leave();
+
+	await size(1280);
+	await b.send('Network.clearBrowserCookies');
+	await b.open(`${site}/account`);
+	await b.fill('E-mail', ada.email);
+	await b.fill('Password', ada.password);
+	await b.click('Sign in');
+	await b.sees('Where you are signed in');
+	const wrong: string[] = [];
+	for (const { id } of looks) {
+		for (const [name, until] of [
+			['', 'Always by mail, at once'],
+			[`?of=${notes.id}`, 'Your notebook is moved or deleted'],
+			[`?of=${programs['Digest']!.id}`, 'Try again']
+		] as const) {
+			await wear(id, `${site}/account/notifications${name}`, until);
+			const what = name ? (until === 'Try again' ? 'away' : 'program') : 'idp';
+			for (const width of [1280, 360]) {
+				await size(width);
+				wrong.push(...(await check(`${id}, ${what}, ${width}`)));
+				await whole(`ways-${what}-${id}-${width}`, width);
+			}
+		}
+	}
+	await wear('pass', `${site}/account/notifications?of=${notes.id}`, 'Your notebook is moved', 'dark');
+	await whole('ways-program-dark', 1280);
+	await wear('pass', `${site}/account/notifications?of=${notes.id}`, 'Your notebook is moved', 'light');
+	expect(wrong).toEqual([]);
+
+	await size(1280);
+	await b.click('Comments, by mail');
+	await b.choose('Never');
+	await b.until('no mails with comments', async () => it.now.kinds[0]!.mail === 3);
+	await b.click('Comments, in Field Notes');
+	await b.until('no comments at all', async () => !it.now.kinds[0]!.listed);
+	await b.click('The address that Field Notes knows');
+	await b.choose(second);
+	await b.sees('Field Notes knows you by it from now on');
+
+	await b.click('Quiet everywhere');
+	await b.sees('Your own choice in Field Notes is replaced. Digest is not reached and stays as before.');
+	await b.picture('ways-everywhere');
+	await b.click('Do it');
+	await b.sees('Done in idp and Field Notes. Digest was not reached and stays as before.');
+	expect(it.now.preset).toBe(WaysPreset.QUIET);
+
+	await b.open(`${site}/account`);
+	await b.click('Your language');
+	await b.choose('Deutsch');
+	await b.until('the language', async () => (await there.me.getMe({})).me!.language === 'de');
 	expect(b.complaints).toEqual([]);
 }, 120_000);

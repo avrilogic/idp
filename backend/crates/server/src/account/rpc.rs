@@ -578,6 +578,7 @@ impl pb::MeService for Handler {
                 reset_at: account.data().reset_at.map(time).into(),
                 created_at: time(account.data().created_at).into(),
                 may_report: self.may_report,
+                language: account.data().language.clone().unwrap_or_default(),
                 ..Default::default()
             }
             .into(),
@@ -594,6 +595,17 @@ impl pb::MeService for Handler {
         let done = self.service.rename(me(&ctx)?, r.name, &client).await;
         done.map_err(to_connect)?;
         Response::ok(pb::SetNameResponse::default())
+    }
+
+    async fn set_language(
+        &self,
+        ctx: RequestContext,
+        r: ServiceRequest<'_, pb::SetLanguageRequest>,
+    ) -> ServiceResult<pb::SetLanguageResponse> {
+        let client = self.client_of(&ctx);
+        let done = self.service.set_language(me(&ctx)?, r.language, &client);
+        done.await.map_err(to_connect)?;
+        Response::ok(pb::SetLanguageResponse::default())
     }
 
     async fn get_photo(
@@ -1123,6 +1135,21 @@ impl pb::AddressService for Handler {
         let done = self.service.set_mail_address(me(&ctx)?, which, &client);
         done.await.map_err(to_connect)?;
         Response::ok(pb::SetMailAddressResponse::default())
+    }
+
+    async fn set_program_address(
+        &self,
+        ctx: RequestContext,
+        r: ServiceRequest<'_, pb::SetProgramAddressRequest>,
+    ) -> ServiceResult<pb::SetProgramAddressResponse> {
+        let which = Some(r.address_id).filter(|id| !id.is_empty());
+        let (which, client) = (which.map(id).transpose()?, self.client_of(&ctx));
+        let me = me(&ctx)?;
+        let done = self
+            .service
+            .set_program_address(me, r.program_id, which, &client);
+        done.await.map_err(to_connect)?;
+        Response::ok(pb::SetProgramAddressResponse::default())
     }
 
     async fn remove_address(

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file idp/v1/me.proto.
  */
 export const file_idp_v1_me: GenFile = /*@__PURE__*/
-  fileDesc("Cg9pZHAvdjEvbWUucHJvdG8SBmlkcC52MSIOCgxHZXRNZVJlcXVlc3QiJwoNR2V0TWVSZXNwb25zZRIWCgJtZRgBIAEoCzIKLmlkcC52MS5NZSKuAQoCTWUSCgoCaWQYASABKAkSDQoFZW1haWwYAiABKAkSDAoEbmFtZRgDIAEoCRINCgVhZG1pbhgEIAEoCBIsCghyZXNldF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKY3JlYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKbWF5X3JlcG9ydBgHIAEoCCIeCg5TZXROYW1lUmVxdWVzdBIMCgRuYW1lGAEgASgJIhEKD1NldE5hbWVSZXNwb25zZSIRCg9HZXRQaG90b1JlcXVlc3QiIQoQR2V0UGhvdG9SZXNwb25zZRINCgVwaG90bxgBIAEoDCIgCg9TZXRQaG90b1JlcXVlc3QSDQoFcGhvdG8YASABKAwiEgoQU2V0UGhvdG9SZXNwb25zZSIVChNMaXN0U2Vzc2lvbnNSZXF1ZXN0IjkKFExpc3RTZXNzaW9uc1Jlc3BvbnNlEiEKCHNlc3Npb25zGAEgAygLMg8uaWRwLnYxLlNlc3Npb24itwEKB1Nlc3Npb24SCgoCaWQYASABKAkSDwoHYnJvd3NlchgCIAEoCRIPCgdhZGRyZXNzGAMgASgJEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB3VzZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2N1cnJlbnQYBiABKAgSEAoIdHlwZWRfaW4YByABKAkiHwoRRW5kU2Vzc2lvblJlcXVlc3QSCgoCaWQYASABKAkiFAoSRW5kU2Vzc2lvblJlc3BvbnNlIhkKF0VuZE90aGVyU2Vzc2lvbnNSZXF1ZXN0IhoKGEVuZE90aGVyU2Vzc2lvbnNSZXNwb25zZSIUChJTdG9wTXlSZXNldFJlcXVlc3QiFQoTU3RvcE15UmVzZXRSZXNwb25zZSIOCgxMZWF2ZVJlcXVlc3QiDwoNTGVhdmVSZXNwb25zZTLgBAoJTWVTZXJ2aWNlEjQKBUdldE1lEhQuaWRwLnYxLkdldE1lUmVxdWVzdBoVLmlkcC52MS5HZXRNZVJlc3BvbnNlEkkKDExpc3RTZXNzaW9ucxIbLmlkcC52MS5MaXN0U2Vzc2lvbnNSZXF1ZXN0GhwuaWRwLnYxLkxpc3RTZXNzaW9uc1Jlc3BvbnNlEkMKCkVuZFNlc3Npb24SGS5pZHAudjEuRW5kU2Vzc2lvblJlcXVlc3QaGi5pZHAudjEuRW5kU2Vzc2lvblJlc3BvbnNlElUKEEVuZE90aGVyU2Vzc2lvbnMSHy5pZHAudjEuRW5kT3RoZXJTZXNzaW9uc1JlcXVlc3QaIC5pZHAudjEuRW5kT3RoZXJTZXNzaW9uc1Jlc3BvbnNlEjoKB1NldE5hbWUSFi5pZHAudjEuU2V0TmFtZVJlcXVlc3QaFy5pZHAudjEuU2V0TmFtZVJlc3BvbnNlEj0KCEdldFBob3RvEhcuaWRwLnYxLkdldFBob3RvUmVxdWVzdBoYLmlkcC52MS5HZXRQaG90b1Jlc3BvbnNlEj0KCFNldFBob3RvEhcuaWRwLnYxLlNldFBob3RvUmVxdWVzdBoYLmlkcC52MS5TZXRQaG90b1Jlc3BvbnNlEkYKC1N0b3BNeVJlc2V0EhouaWRwLnYxLlN0b3BNeVJlc2V0UmVxdWVzdBobLmlkcC52MS5TdG9wTXlSZXNldFJlc3BvbnNlEjQKBUxlYXZlEhQuaWRwLnYxLkxlYXZlUmVxdWVzdBoVLmlkcC52MS5MZWF2ZVJlc3BvbnNlQmQKCmNvbS5pZHAudjFCB01lUHJvdG9QAVoUaWRwL2dlbi9pZHAvdjE7aWRwdjGiAgNJWFiqAgZJZHAuVjHKAgZJZHBcVjHiAhJJZHBcVjFcR1BCTWV0YWRhdGHqAgdJZHA6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("Cg9pZHAvdjEvbWUucHJvdG8SBmlkcC52MSIOCgxHZXRNZVJlcXVlc3QiJwoNR2V0TWVSZXNwb25zZRIWCgJtZRgBIAEoCzIKLmlkcC52MS5NZSLAAQoCTWUSCgoCaWQYASABKAkSDQoFZW1haWwYAiABKAkSDAoEbmFtZRgDIAEoCRINCgVhZG1pbhgEIAEoCBIsCghyZXNldF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKY3JlYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKbWF5X3JlcG9ydBgHIAEoCBIQCghsYW5ndWFnZRgIIAEoCSIeCg5TZXROYW1lUmVxdWVzdBIMCgRuYW1lGAEgASgJIhEKD1NldE5hbWVSZXNwb25zZSImChJTZXRMYW5ndWFnZVJlcXVlc3QSEAoIbGFuZ3VhZ2UYASABKAkiFQoTU2V0TGFuZ3VhZ2VSZXNwb25zZSIRCg9HZXRQaG90b1JlcXVlc3QiIQoQR2V0UGhvdG9SZXNwb25zZRINCgVwaG90bxgBIAEoDCIgCg9TZXRQaG90b1JlcXVlc3QSDQoFcGhvdG8YASABKAwiEgoQU2V0UGhvdG9SZXNwb25zZSIVChNMaXN0U2Vzc2lvbnNSZXF1ZXN0IjkKFExpc3RTZXNzaW9uc1Jlc3BvbnNlEiEKCHNlc3Npb25zGAEgAygLMg8uaWRwLnYxLlNlc3Npb24itwEKB1Nlc3Npb24SCgoCaWQYASABKAkSDwoHYnJvd3NlchgCIAEoCRIPCgdhZGRyZXNzGAMgASgJEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB3VzZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2N1cnJlbnQYBiABKAgSEAoIdHlwZWRfaW4YByABKAkiHwoRRW5kU2Vzc2lvblJlcXVlc3QSCgoCaWQYASABKAkiFAoSRW5kU2Vzc2lvblJlc3BvbnNlIhkKF0VuZE90aGVyU2Vzc2lvbnNSZXF1ZXN0IhoKGEVuZE90aGVyU2Vzc2lvbnNSZXNwb25zZSIUChJTdG9wTXlSZXNldFJlcXVlc3QiFQoTU3RvcE15UmVzZXRSZXNwb25zZSIOCgxMZWF2ZVJlcXVlc3QiDwoNTGVhdmVSZXNwb25zZTKoBQoJTWVTZXJ2aWNlEjQKBUdldE1lEhQuaWRwLnYxLkdldE1lUmVxdWVzdBoVLmlkcC52MS5HZXRNZVJlc3BvbnNlEkkKDExpc3RTZXNzaW9ucxIbLmlkcC52MS5MaXN0U2Vzc2lvbnNSZXF1ZXN0GhwuaWRwLnYxLkxpc3RTZXNzaW9uc1Jlc3BvbnNlEkMKCkVuZFNlc3Npb24SGS5pZHAudjEuRW5kU2Vzc2lvblJlcXVlc3QaGi5pZHAudjEuRW5kU2Vzc2lvblJlc3BvbnNlElUKEEVuZE90aGVyU2Vzc2lvbnMSHy5pZHAudjEuRW5kT3RoZXJTZXNzaW9uc1JlcXVlc3QaIC5pZHAudjEuRW5kT3RoZXJTZXNzaW9uc1Jlc3BvbnNlEjoKB1NldE5hbWUSFi5pZHAudjEuU2V0TmFtZVJlcXVlc3QaFy5pZHAudjEuU2V0TmFtZVJlc3BvbnNlEkYKC1NldExhbmd1YWdlEhouaWRwLnYxLlNldExhbmd1YWdlUmVxdWVzdBobLmlkcC52MS5TZXRMYW5ndWFnZVJlc3BvbnNlEj0KCEdldFBob3RvEhcuaWRwLnYxLkdldFBob3RvUmVxdWVzdBoYLmlkcC52MS5HZXRQaG90b1Jlc3BvbnNlEj0KCFNldFBob3RvEhcuaWRwLnYxLlNldFBob3RvUmVxdWVzdBoYLmlkcC52MS5TZXRQaG90b1Jlc3BvbnNlEkYKC1N0b3BNeVJlc2V0EhouaWRwLnYxLlN0b3BNeVJlc2V0UmVxdWVzdBobLmlkcC52MS5TdG9wTXlSZXNldFJlc3BvbnNlEjQKBUxlYXZlEhQuaWRwLnYxLkxlYXZlUmVxdWVzdBoVLmlkcC52MS5MZWF2ZVJlc3BvbnNlQmQKCmNvbS5pZHAudjFCB01lUHJvdG9QAVoUaWRwL2dlbi9pZHAvdjE7aWRwdjGiAgNJWFiqAgZJZHAuVjHKAgZJZHBcVjHiAhJJZHBcVjFcR1BCTWV0YWRhdGHqAgdJZHA6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message idp.v1.GetMeRequest
@@ -94,6 +94,14 @@ export type Me = Message<"idp.v1.Me"> & {
    * @generated from field: bool may_report = 7;
    */
   mayReport: boolean;
+
+  /**
+   * The language that they read (BCP 47), such as "de" or "pt-BR"; empty: they
+   * did not say.
+   *
+   * @generated from field: string language = 8;
+   */
+  language: string;
 };
 
 /**
@@ -134,6 +142,38 @@ export const SetNameResponseSchema: GenMessage<SetNameResponse> = /*@__PURE__*/
   messageDesc(file_idp_v1_me, 4);
 
 /**
+ * @generated from message idp.v1.SetLanguageRequest
+ */
+export type SetLanguageRequest = Message<"idp.v1.SetLanguageRequest"> & {
+  /**
+   * Empty: programs do as before.
+   *
+   * @generated from field: string language = 1;
+   */
+  language: string;
+};
+
+/**
+ * Describes the message idp.v1.SetLanguageRequest.
+ * Use `create(SetLanguageRequestSchema)` to create a new message.
+ */
+export const SetLanguageRequestSchema: GenMessage<SetLanguageRequest> = /*@__PURE__*/
+  messageDesc(file_idp_v1_me, 5);
+
+/**
+ * @generated from message idp.v1.SetLanguageResponse
+ */
+export type SetLanguageResponse = Message<"idp.v1.SetLanguageResponse"> & {
+};
+
+/**
+ * Describes the message idp.v1.SetLanguageResponse.
+ * Use `create(SetLanguageResponseSchema)` to create a new message.
+ */
+export const SetLanguageResponseSchema: GenMessage<SetLanguageResponse> = /*@__PURE__*/
+  messageDesc(file_idp_v1_me, 6);
+
+/**
  * @generated from message idp.v1.GetPhotoRequest
  */
 export type GetPhotoRequest = Message<"idp.v1.GetPhotoRequest"> & {
@@ -144,7 +184,7 @@ export type GetPhotoRequest = Message<"idp.v1.GetPhotoRequest"> & {
  * Use `create(GetPhotoRequestSchema)` to create a new message.
  */
 export const GetPhotoRequestSchema: GenMessage<GetPhotoRequest> = /*@__PURE__*/
-  messageDesc(file_idp_v1_me, 5);
+  messageDesc(file_idp_v1_me, 7);
 
 /**
  * @generated from message idp.v1.GetPhotoResponse
@@ -161,7 +201,7 @@ export type GetPhotoResponse = Message<"idp.v1.GetPhotoResponse"> & {
  * Use `create(GetPhotoResponseSchema)` to create a new message.
  */
 export const GetPhotoResponseSchema: GenMessage<GetPhotoResponse> = /*@__PURE__*/
-  messageDesc(file_idp_v1_me, 6);
+  messageDesc(file_idp_v1_me, 8);
 
 /**
  * @generated from message idp.v1.SetPhotoRequest
@@ -178,7 +218,7 @@ export type SetPhotoRequest = Message<"idp.v1.SetPhotoRequest"> & {
  * Use `create(SetPhotoRequestSchema)` to create a new message.
  */
 export const SetPhotoRequestSchema: GenMessage<SetPhotoRequest> = /*@__PURE__*/
-  messageDesc(file_idp_v1_me, 7);
+  messageDesc(file_idp_v1_me, 9);
 
 /**
  * @generated from message idp.v1.SetPhotoResponse
@@ -191,7 +231,7 @@ export type SetPhotoResponse = Message<"idp.v1.SetPhotoResponse"> & {
  * Use `create(SetPhotoResponseSchema)` to create a new message.
  */
 export const SetPhotoResponseSchema: GenMessage<SetPhotoResponse> = /*@__PURE__*/
-  messageDesc(file_idp_v1_me, 8);
+  messageDesc(file_idp_v1_me, 10);
 
 /**
  * @generated from message idp.v1.ListSessionsRequest
@@ -204,7 +244,7 @@ export type ListSessionsRequest = Message<"idp.v1.ListSessionsRequest"> & {
  * Use `create(ListSessionsRequestSchema)` to create a new message.
  */
 export const ListSessionsRequestSchema: GenMessage<ListSessionsRequest> = /*@__PURE__*/
-  messageDesc(file_idp_v1_me, 9);
+  messageDesc(file_idp_v1_me, 11);
 
 /**
  * @generated from message idp.v1.ListSessionsResponse
@@ -221,7 +261,7 @@ export type ListSessionsResponse = Message<"idp.v1.ListSessionsResponse"> & {
  * Use `create(ListSessionsResponseSchema)` to create a new message.
  */
 export const ListSessionsResponseSchema: GenMessage<ListSessionsResponse> = /*@__PURE__*/
-  messageDesc(file_idp_v1_me, 10);
+  messageDesc(file_idp_v1_me, 12);
 
 /**
  * A signed-in browser.
@@ -281,7 +321,7 @@ export type Session = Message<"idp.v1.Session"> & {
  * Use `create(SessionSchema)` to create a new message.
  */
 export const SessionSchema: GenMessage<Session> = /*@__PURE__*/
-  messageDesc(file_idp_v1_me, 11);
+  messageDesc(file_idp_v1_me, 13);
 
 /**
  * @generated from message idp.v1.EndSessionRequest
@@ -298,7 +338,7 @@ export type EndSessionRequest = Message<"idp.v1.EndSessionRequest"> & {
  * Use `create(EndSessionRequestSchema)` to create a new message.
  */
 export const EndSessionRequestSchema: GenMessage<EndSessionRequest> = /*@__PURE__*/
-  messageDesc(file_idp_v1_me, 12);
+  messageDesc(file_idp_v1_me, 14);
 
 /**
  * @generated from message idp.v1.EndSessionResponse
@@ -311,7 +351,7 @@ export type EndSessionResponse = Message<"idp.v1.EndSessionResponse"> & {
  * Use `create(EndSessionResponseSchema)` to create a new message.
  */
 export const EndSessionResponseSchema: GenMessage<EndSessionResponse> = /*@__PURE__*/
-  messageDesc(file_idp_v1_me, 13);
+  messageDesc(file_idp_v1_me, 15);
 
 /**
  * @generated from message idp.v1.EndOtherSessionsRequest
@@ -324,7 +364,7 @@ export type EndOtherSessionsRequest = Message<"idp.v1.EndOtherSessionsRequest"> 
  * Use `create(EndOtherSessionsRequestSchema)` to create a new message.
  */
 export const EndOtherSessionsRequestSchema: GenMessage<EndOtherSessionsRequest> = /*@__PURE__*/
-  messageDesc(file_idp_v1_me, 14);
+  messageDesc(file_idp_v1_me, 16);
 
 /**
  * @generated from message idp.v1.EndOtherSessionsResponse
@@ -337,7 +377,7 @@ export type EndOtherSessionsResponse = Message<"idp.v1.EndOtherSessionsResponse"
  * Use `create(EndOtherSessionsResponseSchema)` to create a new message.
  */
 export const EndOtherSessionsResponseSchema: GenMessage<EndOtherSessionsResponse> = /*@__PURE__*/
-  messageDesc(file_idp_v1_me, 15);
+  messageDesc(file_idp_v1_me, 17);
 
 /**
  * @generated from message idp.v1.StopMyResetRequest
@@ -350,7 +390,7 @@ export type StopMyResetRequest = Message<"idp.v1.StopMyResetRequest"> & {
  * Use `create(StopMyResetRequestSchema)` to create a new message.
  */
 export const StopMyResetRequestSchema: GenMessage<StopMyResetRequest> = /*@__PURE__*/
-  messageDesc(file_idp_v1_me, 16);
+  messageDesc(file_idp_v1_me, 18);
 
 /**
  * @generated from message idp.v1.StopMyResetResponse
@@ -363,7 +403,7 @@ export type StopMyResetResponse = Message<"idp.v1.StopMyResetResponse"> & {
  * Use `create(StopMyResetResponseSchema)` to create a new message.
  */
 export const StopMyResetResponseSchema: GenMessage<StopMyResetResponse> = /*@__PURE__*/
-  messageDesc(file_idp_v1_me, 17);
+  messageDesc(file_idp_v1_me, 19);
 
 /**
  * @generated from message idp.v1.LeaveRequest
@@ -376,7 +416,7 @@ export type LeaveRequest = Message<"idp.v1.LeaveRequest"> & {
  * Use `create(LeaveRequestSchema)` to create a new message.
  */
 export const LeaveRequestSchema: GenMessage<LeaveRequest> = /*@__PURE__*/
-  messageDesc(file_idp_v1_me, 18);
+  messageDesc(file_idp_v1_me, 20);
 
 /**
  * @generated from message idp.v1.LeaveResponse
@@ -389,7 +429,7 @@ export type LeaveResponse = Message<"idp.v1.LeaveResponse"> & {
  * Use `create(LeaveResponseSchema)` to create a new message.
  */
 export const LeaveResponseSchema: GenMessage<LeaveResponse> = /*@__PURE__*/
-  messageDesc(file_idp_v1_me, 19);
+  messageDesc(file_idp_v1_me, 21);
 
 /**
  * MeService is for the signed-in person and their own account. Every call
@@ -447,6 +487,17 @@ export const MeService: GenService<{
     methodKind: "unary";
     input: typeof SetNameRequestSchema;
     output: typeof SetNameResponseSchema;
+  },
+  /**
+   * SetLanguage says which language they read. Programs hear it at once; one that
+   * speaks it can follow.
+   *
+   * @generated from rpc idp.v1.MeService.SetLanguage
+   */
+  setLanguage: {
+    methodKind: "unary";
+    input: typeof SetLanguageRequestSchema;
+    output: typeof SetLanguageResponseSchema;
   },
   /**
    * GetPhoto returns the photo they chose; empty if there is none. Nobody else

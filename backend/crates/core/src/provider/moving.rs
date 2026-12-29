@@ -224,7 +224,8 @@ impl Service {
 
     /// Whoever moves in has an account there already, so they may use it.
     async fn let_in(&self, t: TenantId, c: &Client, who: Uuid, by: &Origin) -> Result<()> {
-        let person = self.people.person(t, who).await?.ok_or_else(over)?;
+        let person = self.people.person(t, who, &c.data().id).await?;
+        let person = person.ok_or_else(over)?;
         if c.may_use(&person) {
             return Ok(());
         }
@@ -270,7 +271,10 @@ impl Service {
         address: &str,
     ) -> Result<Option<String>> {
         let (client, now) = (&typing.client, (self.now)());
-        let person = self.people.person(site.tenant, login.account).await?;
+        let person = self
+            .people
+            .person(site.tenant, login.account, &client.data().id)
+            .await?;
         if !person.is_some_and(|p| client.may_use(&p)) {
             return Ok(None);
         }

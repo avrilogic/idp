@@ -3,7 +3,8 @@
 // backend/crates/server/tests/two_processes.rs.
 import { Code } from '@connectrpc/connect';
 import { expect, it } from 'vitest';
-import { MailWay, NotificationKind as Kind, WaysPreset } from '../../src/lib/gen/idp/v1/notification_pb.js';
+import { NotificationKind as Kind } from '../../src/lib/gen/idp/v1/notification_pb.js';
+import { MailWay, WaysPreset } from '../../src/lib/gen/idp/v1/ways_pb.js';
 import { Browser, fromMail, mailsTo, newPerson, newTo, NEW_BROWSER, refused, signedIn } from './client.js';
 
 /** Gives an account a second address. */

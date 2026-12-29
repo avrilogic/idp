@@ -38,7 +38,7 @@ pub use ports::{
     Assertion, Hint, Messenger, Offer, People, Person, Proven, Secrets, Signer, Sort, Store,
 };
 pub use request::{PUSHED_LENGTH, Params, REQUEST_LENGTH, STRENGTHS, Stored};
-pub use token::{ASK_SCOPE, Credentials, OWN_SCOPES, OwnToken, Tokens};
+pub use token::{ASK_SCOPE, CHANNEL_SCOPE, Credentials, OWN_SCOPES, OwnToken, Tokens};
 
 /// The use cases of programs and of the standard's endpoints.
 pub struct Service {

@@ -54,7 +54,8 @@ The wiring is in one place and is the only code that knows everything.
 | `core/src/permission/ask.rs`, `server/src/authzen.rs` | one decision for a program without a kit, by the same evaluator |
 | `core/src/keys` | which signing key is next, active, old |
 | `core/src/mail` | the outbox: mails that wait until the mail server takes them ([mail](mail.md)) |
-| `core/src/notification`, `server/src/notification` | what people are told in idp and what by mail, and what they chose ([notifications](notifications.md)) |
+| `core/src/notification`, `server/src/notification` | what people are told in idp and what by mail, and what they chose ([notifications](notifications.md)); `programs.rs` asks programs for theirs |
+| `server/src/channel.rs` | the channels that programs keep open: who is there, which answer belongs to which question, beats, the end ([notifications](notifications.md#the-channel)) |
 | `core/src/instance` | which of [two instances](instances.md) writes: `next` says for every state what to do, `witness.rs` what the witness agrees to. `course.rs` tries both with 100,000 random courses of failures |
 | `core/src/report`, `server/src/report` | takes [reports](reports.md) and passes them on; `postgate.rs` speaks to the inbox |
 | `core/src/audit` | reading the audit log; it is written with each change |

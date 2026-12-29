@@ -124,7 +124,10 @@ impl Service {
             let waiting = self.waiting(site, who, &client, open).await?;
             return Ok(Outcome::Agree(p.clone(), waiting));
         }
-        let person = self.people.person(site.tenant, login.account).await?;
+        let person = self
+            .people
+            .person(site.tenant, login.account, &client.data().id)
+            .await?;
         if !person.is_some_and(|p| client.may_use(&p)) {
             return Ok(if refused || request.prompt == Prompt::Never {
                 no(problem(

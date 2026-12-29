@@ -70,9 +70,10 @@ or a link, a network causes at most 30.
 | Part | Rule |
 |---|---|
 | Id | uuid; it is the `sub` in every token, never reused, the same for all services of the tenant |
-| E-mail | up to five, one is primary; each was confirmed with a code and is unique in the tenant. People sign in with any of them, and choose [which one gets the mails](notifications.md#several-addresses) |
+| E-mail | up to five, one is primary; each was confirmed with a code and is unique in the tenant. People sign in with any of them, and choose [which one gets the mails](notifications.md#several-addresses), and by which one [a program knows them](notifications.md#the-address-a-program-knows) |
 | Username | optional, unique, set by an admin only, never given to somebody else. Some programs know people by username and not by e-mail; if people could choose it, they could choose somebody's account there |
 | Name | free text of the owner; programs hear it at the next sign-in |
+| Language | what the owner chose, as a tag such as `de` or `pt-BR`, or nothing. idp speaks English; programs hear it as `locale` |
 | Photo | only the owner sees it, in idp. The browser cuts it to a small square and draws it anew, so nothing of the camera (such as the place) stays in it |
 | Groups | in the tenant, flat; they let people into programs, which are told only of the groups that are assigned to them; later also for roles |
 | Administrative | somebody is administrative if they manage idp **or** any service. Services report it for the accounts that have signed in there (a change is in the log, with the service), so that the stricter rules below also cover whoever is admin in one program only |

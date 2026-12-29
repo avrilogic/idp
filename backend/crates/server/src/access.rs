@@ -51,6 +51,7 @@ const SIGNED_IN: &[&str] = &[
     "/idp.v1.MeService/SetName",
     "/idp.v1.MeService/GetPhoto",
     "/idp.v1.MeService/SetPhoto",
+    "/idp.v1.MeService/SetLanguage",
     "/idp.v1.MeService/StopMyReset",
     "/idp.v1.MeService/Leave",
     "/idp.v1.VisitService/ListVisits",
@@ -61,6 +62,7 @@ const SIGNED_IN: &[&str] = &[
     "/idp.v1.AddressService/ConfirmAddress",
     "/idp.v1.AddressService/SetPrimaryAddress",
     "/idp.v1.AddressService/SetMailAddress",
+    "/idp.v1.AddressService/SetProgramAddress",
     "/idp.v1.AddressService/RemoveAddress",
     "/idp.v1.LogService/ListOwnEntries",
     "/idp.v1.FactorService/GetFactors",
@@ -97,6 +99,10 @@ const SIGNED_IN: &[&str] = &[
     "/idp.v1.NotificationService/GetWays",
     "/idp.v1.NotificationService/ChoosePreset",
     "/idp.v1.NotificationService/ChooseWay",
+    "/idp.v1.NotificationService/ListOwnPrograms",
+    "/idp.v1.NotificationService/GetProgramWays",
+    "/idp.v1.NotificationService/ChooseProgramPreset",
+    "/idp.v1.NotificationService/ChooseProgramWay",
 ];
 
 const ADMIN: &[&str] = &[
@@ -176,6 +182,11 @@ const WEIGHED: &[&str] = &[
     "/idp.v1.RightsService/SetKnowsWhere",
 ];
 
+/// Programs make these, with a token of their own: no session opens them, and
+/// they are served beside the others (`channel.rs`).
+#[cfg(test)]
+const PROGRAMS: &[&str] = crate::channel::INTERNAL;
+
 /// None: nobody.
 pub fn of(procedure: &str) -> Option<Access> {
     if PUBLIC.contains(&procedure) {
@@ -218,12 +229,15 @@ mod tests {
                 }
             }
         }
-        let listed: Vec<&str> = [PUBLIC, SIGNED_IN, ADMIN, ACT, WEIGHED].concat();
+        let listed: Vec<&str> = [PUBLIC, SIGNED_IN, ADMIN, ACT, WEIGHED, PROGRAMS].concat();
         let once: BTreeSet<String> = listed.iter().map(|s| (*s).to_owned()).collect();
         assert_eq!(once.len(), listed.len(), "one place each");
         assert_eq!(contract, once);
         for path in BY_ITSELF {
             assert!(SIGNED_IN.contains(path), "{path}: it only looks");
+        }
+        for path in PROGRAMS {
+            assert_eq!(of(path), None, "{path}: not for people");
         }
         assert_eq!(of("/idp.v1.MeService/Nothing"), None);
     }

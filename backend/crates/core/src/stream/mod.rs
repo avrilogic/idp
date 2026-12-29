@@ -36,6 +36,8 @@ pub struct Stream {
 pub struct Shown {
     pub name: Option<String>,
     pub username: Option<String>,
+    /// The language that they read, if they said so.
+    pub language: Option<String>,
     /// It is confirmed.
     pub email: Option<String>,
 }

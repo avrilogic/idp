@@ -47,9 +47,10 @@ A program answers with what it has: its notification module does not change, it 
 |---|---|
 | `core/notification/programs.rs` | the use cases: which programs, ask, choose. Ports: `Programs` (who uses what), `Asks` (over the channel). What a program says goes through one function that cuts and checks |
 | `core/account` | language; address for a program, with a fresh sign-in as `set_mail_address` |
-| `server/channel.rs` | `ChannelService` and the hub: channels by program, questions by number, beats, the end |
+| `server/channel.rs` | the hub: channels by program, questions by number, beats, the end. It knows no protobuf |
+| `server/notification/rpc.rs` | `ChannelService` (`Door`) and the calls of the page: what is protobuf stays at the edge |
 | Migration 0026 | `channels` (what a program can be asked, last heard), `program_addresses`, `accounts.language`; `known_accounts` with both |
-| `proto` | `channel.proto`, `ways.proto`; `NotificationService`: `ListPrograms`, `GetProgramWays`, `ChooseProgramPreset`, `ChooseProgramWay`; `AddressService.SetProgramAddress`; `MeService.SetLanguage` |
+| `proto` | `channel.proto`, `ways.proto`; `NotificationService`: `ListOwnPrograms`, `GetProgramWays`, `ChooseProgramPreset`, `ChooseProgramWay`; `AddressService.SetProgramAddress`; `MeService.SetLanguage` |
 | Page | one entry each for idp and the programs, one of them open; `?of=` in the address |
 
 **idp-kit**: package `channel`: `Keep(ctx, idp, Program{Notifications: …})`. `Person.Language` and `Claims.Language`.

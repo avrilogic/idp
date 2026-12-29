@@ -94,6 +94,9 @@ Phase = where it is built. "Remains" is what we accept.
 | T63 | **A program that is broken into uses its roles in others** | only what was given to it by name, no roles for everyone; what manages needs a touch; its page lists everything it may do elsewhere; removed or connected anew, it is out within 2 s | what its roles contain, until somebody notices; where a program is cut off from idp, T21 | 16 |
 | T64 | **Through one program into the other**: Bob may not read there, but he may use the program that does | the page says so before the role is given; a role that contains little | the program decides whom it shows what it has fetched; idp cannot know | 16 |
 | T65 | **The identity of a program changes hands**: a stolen line for *Connect anew*, a wrong yes to one that asks with a known address, a copy of the database | the line works once, for an hour, after a touch; both pages name the roles that come along; a copy notices that it is one and signs nothing; the real program is refused and says so | whoever has the private key: T6 | 16 |
+| T66 | **A program lies on idp's page about its settings**: words of idp in its mouth, a link to somewhere else, thousands of lines ([settings of programs](../specs/017-settings-of-programs/spec.md)) | everything stands under the name of the program; idp cuts lengths and numbers, takes no signs that change the direction of a text, and a link only below the address of the program; it is asked for its own accounts only, by the name that it knows them by | what it says about itself may be wrong: the page shows it, and does not vouch for it | 17 |
+| T67 | **An open session makes programs silent**, or leads their mails to another address | what guards the account at a program stays with the program, which refuses to switch it off; another address needs a fresh sign-in and is told to every address; both stand in the log | everyday news of programs can be made quiet from an open session, as at the program itself | 17 |
+| T68 | **A channel stays open for a program that is gone**, or one program takes all of them | a channel lives as long as its token, ten minutes; the token is looked at again every 20 s, so a removed program is out; four channels for a program, 32 questions in each, 256 KiB for a message; only at the internal address | 20 s | 17 |
 
 ### Machines and agents
 
@@ -207,3 +210,6 @@ is left out and that the tests exist.
 | T63 | `who_gains`, `what_cannot_be`, `gets a role by name, and the other one learns its key (US1, US2.5)`, `goes on with a new key, and ends with the role (US3)` |
 | T64 | `gives a role to a program, and says what that opens (specs/016)` |
 | T65 | `goes on with a new key, and ends with the role (US3)`, `gives a role to a program, and says what that opens (specs/016)`; that a copy signs nothing is tested in the kit |
+| T66 | `what_a_program_says_is_cut_to_what_we_show`, `what a program must not do (T66, T68)` |
+| T67 | `a program answers for itself, and idp keeps nothing (T67)`, `a program knows the address that somebody chose for it (T67)` |
+| T68 | `a_channel_ends_with_the_program`, `a_program_has_so_many_and_no_more`, `what a program must not do (T66, T68)` |

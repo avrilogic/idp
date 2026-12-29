@@ -192,7 +192,7 @@ impl Store {
         let t = tx.tenant();
         let row = sqlx::query(
             "SELECT version, state, name, username, password, password_set_at, app_seed, app_added_at, \
-                    app_step, recovery, is_admin, only_here, created_at, leaving_since, reset_at, reset_to, \
+                    app_step, recovery, is_admin, only_here, created_at, leaving_since, reset_at, reset_to, language, \
                     ARRAY(SELECT group_id FROM group_members m WHERE m.tenant_id = $1 AND m.account_id = $2 \
                           ORDER BY group_id) AS groups \
              FROM accounts WHERE tenant_id = $1 AND id = $2",
@@ -203,7 +203,10 @@ impl Store {
         .await?;
         let Some(row) = row else { return Ok(None) };
         let emails = sqlx::query(
-            "SELECT id, email, confirmed_at, is_primary, mailed, recovery_until FROM addresses \
+            "SELECT id, email, confirmed_at, is_primary, mailed, recovery_until, \
+                    ARRAY(SELECT client_id FROM program_addresses p \
+                          WHERE p.tenant_id = $1 AND p.address_id = addresses.id ORDER BY client_id) AS programs \
+             FROM addresses \
              WHERE tenant_id = $1 AND account_id = $2 ORDER BY id",
         )
         .bind(t.0)
@@ -217,6 +220,7 @@ impl Store {
                 confirmed_at: e.try_get("confirmed_at")?,
                 primary: e.try_get("is_primary")?,
                 mailed: e.try_get("mailed")?,
+                programs: e.try_get("programs")?,
                 recovery_until: e.try_get("recovery_until")?,
             })
         });
@@ -282,6 +286,7 @@ impl Store {
             state: to_state(row.try_get("state")?)?,
             name: row.try_get("name")?,
             username: row.try_get("username")?,
+            language: row.try_get("language")?,
             groups: row.try_get("groups")?,
             emails: emails.collect::<Result<_>>()?,
             password,
@@ -340,7 +345,7 @@ impl Store {
             "UPDATE accounts SET version = $4, state = $5, name = $6, password = $7, \
                                  password_set_at = $8, app_seed = $9, app_added_at = $10, \
                                  app_step = $11, recovery = $12, is_admin = $13, username = $14, \
-                                 leaving_since = $15, reset_at = $16, reset_to = $17, only_here = $18, \
+                                 leaving_since = $15, reset_at = $16, reset_to = $17, only_here = $18, language = $19, \
                                  failures_in_a_row = CASE WHEN password_set_at IS DISTINCT FROM $8 THEN 0 \
                                                           ELSE failures_in_a_row END \
              WHERE tenant_id = $1 AND id = $2 AND version = $3",
@@ -363,6 +368,7 @@ impl Store {
         .bind(a.reset_at)
         .bind(a.reset_to)
         .bind(a.only_here)
+        .bind(&a.language)
         .execute(tx.on())
         .await?;
         if saved.rows_affected() == 0 {
@@ -461,6 +467,33 @@ async fn write_addresses(tx: &mut Tx, a: &Data) -> Result<()> {
             written => written.map(drop)?,
         }
     }
+    let chosen = |e: &Email| {
+        let own = e.programs.iter().cloned().map(|p| (e.id, p));
+        own.collect::<Vec<_>>()
+    };
+    let (ids, programs): (Vec<Uuid>, Vec<String>) = a.emails.iter().flat_map(chosen).unzip();
+    sqlx::query(
+        "DELETE FROM program_addresses WHERE tenant_id = $1 AND account_id = $2 AND client_id <> ALL ($3)",
+    )
+    .bind(a.tenant.0)
+    .bind(a.id)
+    .bind(&programs)
+    .execute(tx.on())
+    .await?;
+    // A program that is gone meanwhile needs none.
+    sqlx::query(
+        "INSERT INTO program_addresses AS p (tenant_id, account_id, client_id, address_id) \
+         SELECT $1, $2, c.id, u.address FROM unnest($3::uuid[], $4::text[]) AS u (address, client) \
+         JOIN clients c ON c.tenant_id = $1 AND c.id = u.client \
+         ON CONFLICT (tenant_id, account_id, client_id) DO UPDATE SET address_id = EXCLUDED.address_id \
+         WHERE p.address_id <> EXCLUDED.address_id",
+    )
+    .bind(a.tenant.0)
+    .bind(a.id)
+    .bind(&ids)
+    .bind(&programs)
+    .execute(tx.on())
+    .await?;
     Ok(())
 }
 
@@ -667,6 +700,18 @@ impl account::Store for Store {
             account,
             knows_browser,
         }))
+    }
+
+    async fn follows_addresses(&self, who: Actor, program: &str) -> Result<Option<String>> {
+        let mut tx = self.db.tenant(who.tenant).await?;
+        let found = "SELECT name FROM clients WHERE tenant_id = $1 AND id = $2 AND follows_addresses($1, $2, $3)";
+        let found = sqlx::query_scalar(found)
+            .bind(who.tenant.0)
+            .bind(program)
+            .bind(who.id)
+            .fetch_optional(tx.on())
+            .await?;
+        Ok(found)
     }
 
     async fn save(&self, a: &Account, ends: Ends, note: &Note) -> Result<()> {
@@ -2584,6 +2629,9 @@ mod tests {
             tried("unlock_password");
             let unlocked = store.unlock_password(b, id, &note).await;
             assert_eq!(kind(unlocked), Some(Kind::NotFound));
+            tried("follows_addresses");
+            let follows = store.follows_addresses(actor, "wiki").await.unwrap();
+            assert_eq!(follows, None);
             tried("save");
             ada.suspend().unwrap();
             let mut in_b = ada.data().clone();

@@ -2,6 +2,17 @@
 
 What changed for people who run idp or connect a program. The rules for the numbers: [docu/releases.md](docu/releases.md).
 
+## Unreleased
+
+Changes the tables (migration 0026).
+
+- **What your programs tell you can be set in idp**, on the page where you choose it for idp itself: every program stands there with its own kinds, and what you
+  change counts there at once. The program keeps its settings and its own page. One that is not reached is grey until it is back. A program needs idp-kit with
+  a channel for it ([how](docu/programs.md#settings-on-the-page-of-idp)); all others stand there with a remark.
+- **Quiet everywhere** leaves only what is urgent, in idp and in all programs that are reached, and says which were not.
+- **Another address for a program**: whoever has several chooses by which one a program knows them, and where its mails go.
+- **Your language**: programs that speak it can use it. They get it as `locale` with the scope `profile`, and hear of a change.
+
 ## 1.2.0 (2026-12-28)
 
 Changes the tables (migrations 0024 and 0025). Version 1.1 runs on them, so the way back is open.

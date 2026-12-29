@@ -156,7 +156,9 @@ pub struct Person {
     pub id: Uuid,
     pub name: String,
     pub username: Option<String>,
-    /// The address people know them by; it is confirmed.
+    /// The language that they read (BCP 47), if they said so.
+    pub language: Option<String>,
+    /// The address that this program knows; it is confirmed.
     pub email: String,
     /// All their groups, with their names.
     pub groups: Vec<(Uuid, String)>,
@@ -165,8 +167,9 @@ pub struct Person {
 /// The accounts, as far as programs need them.
 #[async_trait]
 pub trait People: Send + Sync {
-    /// None if there is no such account or it is not open.
-    async fn person(&self, t: TenantId, account: Uuid) -> Result<Option<Person>>;
+    /// Somebody, as this program sees them. None if there is no such account or
+    /// it is not open.
+    async fn person(&self, t: TenantId, account: Uuid, program: &str) -> Result<Option<Person>>;
     /// Ends a session at idp, if it is still there.
     async fn end_session(
         &self,

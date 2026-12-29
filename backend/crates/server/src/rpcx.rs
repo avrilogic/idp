@@ -26,6 +26,7 @@ pub fn to_connect(e: Error) -> ConnectError {
         Kind::Precondition => ErrorCode::FailedPrecondition,
         Kind::Conflict => ErrorCode::Aborted,
         Kind::Exhausted => ErrorCode::ResourceExhausted,
+        Kind::Away => ErrorCode::Unavailable,
     };
     let mut e = ConnectError::new(code, msg);
     if kind == Kind::Unproven {

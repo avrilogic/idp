@@ -18,6 +18,9 @@ service MeService {
   // SetName changes what people and programs call them. Programs hear it with
   // the next sign-in.
   rpc SetName(SetNameRequest) returns (SetNameResponse);
+  // SetLanguage says which language they read. Programs hear it at once; one that
+  // speaks it can follow.
+  rpc SetLanguage(SetLanguageRequest) returns (SetLanguageResponse);
   // GetPhoto returns the photo they chose; empty if there is none. Nobody else
   // sees it.
   rpc GetPhoto(GetPhotoRequest) returns (GetPhotoResponse);
@@ -53,6 +56,9 @@ message Me {
   google.protobuf.Timestamp created_at = 6;
   // Whether they can say here what is broken or missing (ReportService).
   bool may_report = 7;
+  // The language that they read (BCP 47), such as "de" or "pt-BR"; empty: they
+  // did not say.
+  string language = 8;
 }
 
 message SetNameRequest {
@@ -60,6 +66,13 @@ message SetNameRequest {
 }
 
 message SetNameResponse {}
+
+message SetLanguageRequest {
+  // Empty: programs do as before.
+  string language = 1;
+}
+
+message SetLanguageResponse {}
 
 message GetPhotoRequest {}
 

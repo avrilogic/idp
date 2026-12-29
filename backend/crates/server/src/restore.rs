@@ -200,6 +200,7 @@ fn meaning(action: &str) -> Option<Meaning> {
         "address.set_primary" => ends(&[NOT_PRIMARY, PRIMARY]),
         "address.set_mail" => ends(&[NOT_MAILED, MAILED]),
         "notifications.choose" => lost("which news somebody gets on which way"),
+        "address.set_program" => lost("by which address a program knows somebody"),
         // The last one of an account stays: without it there is no way back.
         "address.remove" => Meaning {
             ends: &["DELETE FROM addresses a USING e \
@@ -371,6 +372,7 @@ fn meaning(action: &str) -> Option<Meaning> {
         // A photo that somebody removed comes back; they see it and remove it.
         // So does a rule, and it only forbids.
         "account.rename"
+        | "account.set_language"
         | "account.separate"
         | "account.told_duties"
         | "account.set_photo"
@@ -385,6 +387,8 @@ fn meaning(action: &str) -> Option<Meaning> {
         | "group.rename"
         | "invitation.withdraw"
         | "network.remove"
+        // The program has it.
+        | "notifications.choose_in_program"
         | "manifest.put_off"
         | "manifest.refuse"
         | "manifest.wait"

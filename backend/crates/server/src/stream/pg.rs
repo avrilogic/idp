@@ -187,6 +187,7 @@ fn shown(claims: &Value) -> Shown {
     Shown {
         name: text(claims, "name"),
         username: text(claims, "preferred_username"),
+        language: text(claims, "locale"),
         email: text(claims, "email"),
     }
 }
@@ -651,10 +652,41 @@ mod tests {
             let claims = Shown {
                 name: Some("Ada".into()),
                 username: None,
+                language: None,
                 email: Some("ada@id.test".into()),
             };
             assert_eq!(batch.events[0].what, What::Changed(claims));
             assert_eq!(take(&[start + 2]).await.events, []);
+
+            // FR-1710, FR-1711: what somebody says at idp for this program. The
+            // address goes with its row, and the primary one is back.
+            let (language, email) = (Some("de"), Some("second@id.test"));
+            for (sql, language, email) in [
+                ("UPDATE accounts SET language = 'de' WHERE tenant_id = $1", language, Some("ada@id.test")),
+                (
+                    "INSERT INTO addresses (tenant_id, id, account_id, email, confirmed_at, is_primary) \
+                         VALUES ($1, $3, $2, 'second@id.test', now(), false); \
+                     INSERT INTO program_addresses (tenant_id, client_id, account_id, address_id) \
+                         VALUES ($1, 'wiki', $2, $3)",
+                    language,
+                    email,
+                ),
+                (
+                    "DELETE FROM addresses WHERE tenant_id = $1 AND NOT is_primary; \
+                     UPDATE accounts SET language = NULL WHERE tenant_id = $1",
+                    None,
+                    Some("ada@id.test"),
+                ),
+            ] {
+                run(&db, t, sql, &[ada, sid]).await;
+                let batch = take(&[]).await;
+                assert_eq!(kinds(&batch), ["changed"], "{sql}");
+                let What::Changed(claims) = &batch.events[0].what else {
+                    unreachable!()
+                };
+                assert_eq!((claims.language.as_deref(), claims.email.as_deref()), (language, email));
+                take(&[batch.events[0].number]).await;
+            }
 
             // Suspended: the session ends in the same moment.
             for (sql, expected) in [

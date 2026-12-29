@@ -84,6 +84,34 @@ impl Service {
         self.apply(me, change, client).await
     }
 
+    /// Chooses the address that a program knows; None: the primary one. The mails
+    /// of the program go there from now on.
+    pub async fn set_program_address(
+        &self,
+        me: &SignedIn,
+        program: &str,
+        id: Option<Uuid>,
+        client: &Client,
+    ) -> Result<()> {
+        let mut account = self.proven(me)?;
+        let name = self.store.follows_addresses(me.actor(), program).await?;
+        let name = name.ok_or_else(|| {
+            let text = "you do not use such a program, or it knows its people by their address";
+            refusal(Kind::NotFound, text)
+        })?;
+        let ends = account.set_program_address(program, id)?;
+        let to = id.map_or("primary".to_owned(), |id| format!("address:{id}"));
+        let news = News::ProgramAddress(name, account.email_for(program).to_owned());
+        let change = Change {
+            account,
+            ends,
+            action: "address.set_program",
+            which: (None, Some(format!("client:{program} {to}"))),
+            news: Some(news),
+        };
+        self.apply(me, change, client).await
+    }
+
     /// Takes an address away. It is told about it, too, and still opens the way
     /// back for a while.
     pub async fn remove_address(&self, me: &SignedIn, id: Uuid, client: &Client) -> Result<()> {

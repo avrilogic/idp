@@ -10,7 +10,8 @@ import MessageCircle from '@lucide/svelte/icons/message-circle';
 import Server from '@lucide/svelte/icons/server';
 import ShieldAlert from '@lucide/svelte/icons/shield-exclamation-point';
 import UserRound from '@lucide/svelte/icons/user-round';
-import { MailWay, NotificationKind as Kind, WaysPreset } from '../gen/idp/v1/notification_pb.js';
+import { NotificationKind as Kind } from '../gen/idp/v1/notification_pb.js';
+import { MailWay, WaysPreset } from '../gen/idp/v1/ways_pb.js';
 
 interface Look {
 	icon: Component;
@@ -42,11 +43,20 @@ export const mailWays: Record<MailWay, string> = {
 	[MailWay.NEVER]: 'Never'
 };
 
-export const presets = [
-	{ id: WaysPreset.QUIET, name: 'Only what is urgent', text: 'The rest waits in idp, or comes in one mail a day' },
-	{ id: WaysPreset.ALL, name: 'Everything by mail', text: 'At once, whenever something happens' },
-	{ id: WaysPreset.OWN, name: 'My own choice', text: 'As it is set below' }
-];
+export const presetNames: Record<WaysPreset, string> = {
+	[WaysPreset.UNSPECIFIED]: '',
+	[WaysPreset.QUIET]: 'Only what is urgent',
+	[WaysPreset.ALL]: 'Everything by mail',
+	[WaysPreset.OWN]: 'My own choice'
+};
+
+/** What there is to choose from, in idp or in a program. */
+export const presets = (place: string) =>
+	[
+		[WaysPreset.QUIET, `The rest waits in ${place}, or comes in one mail a day`],
+		[WaysPreset.ALL, 'At once, whenever something happens'],
+		[WaysPreset.OWN, 'As it is set below']
+	].map(([id, text]) => ({ id: id as WaysPreset, name: presetNames[id as WaysPreset], text: text as string }));
 
 /** What nobody can switch off, in words. */
 export const always = {

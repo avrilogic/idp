@@ -3,11 +3,13 @@
 	// A new address counts after its code was typed in.
 	import Bell from '@lucide/svelte/icons/bell';
 	import Camera from '@lucide/svelte/icons/camera';
+	import Languages from '@lucide/svelte/icons/languages';
 	import Mail from '@lucide/svelte/icons/mail';
 	import Plus from '@lucide/svelte/icons/plus';
 	import UserRound from '@lucide/svelte/icons/user-round';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import Choose from '#lib/components/Choose.svelte';
 	import FormField from '#lib/components/FormField.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -22,6 +24,7 @@
 	import { session } from '#lib/session.svelte.js';
 	import CodeInput from './CodeInput.svelte';
 	import { confirm } from './confirm.svelte.js';
+	import { languages } from './languages.js';
 	import More from './More.svelte';
 	import type { Overview } from './overview.svelte.js';
 	import { square } from './photo.js';
@@ -96,6 +99,16 @@
 		toast.success('Name saved');
 	}
 
+	const language = $derived(session.me?.language ?? '');
+	const speak = (tag: string) =>
+		act(
+			async () => {
+				await me.setLanguage({ language: tag });
+				await session.load();
+			},
+			tag ? 'Programs hear it from now on' : 'Programs hear nothing of it any more'
+		);
+
 	let file: HTMLInputElement;
 	/** Asks for a picture; the pass and others have a button for it, too. */
 	export const choosePhoto = () => file.click();
@@ -131,6 +144,18 @@
 				{#if overview.photo}
 					<More of="your photo" disabled={busy} acts={[{ name: 'Remove', go: () => setPhoto(async () => new Uint8Array(), 'Photo removed') }]} />
 				{/if}
+			{/snippet}
+		</Row>
+		<Row icon={Languages} title="Your language" text="Programs that speak it can use it. idp itself speaks English">
+			{#snippet acts()}
+				<Choose
+					class="w-40"
+					size="sm"
+					aria-label="Your language"
+					options={languages(language)}
+					disabled={busy}
+					bind:value={() => language || 'none', (tag) => void (tag !== (language || 'none') && speak(tag === 'none' ? '' : tag))}
+				/>
 			{/snippet}
 		</Row>
 		{#each addresses as a (a.id)}

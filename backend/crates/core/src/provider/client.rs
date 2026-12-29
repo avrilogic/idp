@@ -415,6 +415,7 @@ pub(super) mod tests {
             id: Uuid::from_u128(id),
             name: "Ada".into(),
             username: Some("ada".into()),
+            language: None,
             email: "ada@example.test".into(),
             groups: groups
                 .map(|(id, name)| (Uuid::from_u128(*id), (*name).to_owned()))

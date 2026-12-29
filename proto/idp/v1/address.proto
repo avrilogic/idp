@@ -20,6 +20,9 @@ service AddressService {
   // SetMailAddress chooses where mails go that do not go to every address. The
   // primary one is no choice of its own: mails then follow it.
   rpc SetMailAddress(SetMailAddressRequest) returns (SetMailAddressResponse);
+  // SetProgramAddress chooses which one a program knows, for those that
+  // NotificationService.ListOwnPrograms says so of. The program hears it at once.
+  rpc SetProgramAddress(SetProgramAddressRequest) returns (SetProgramAddressResponse);
   // RemoveAddress takes one away. If it is older than the primary one, it
   // opens the way back for 7 days more.
   rpc RemoveAddress(RemoveAddressRequest) returns (RemoveAddressResponse);
@@ -67,6 +70,14 @@ message SetMailAddressRequest {
 }
 
 message SetMailAddressResponse {}
+
+message SetProgramAddressRequest {
+  string program_id = 1;
+  // Empty: the primary one, whichever that is.
+  string address_id = 2;
+}
+
+message SetProgramAddressResponse {}
 
 message RemoveAddressRequest {
   string id = 1;

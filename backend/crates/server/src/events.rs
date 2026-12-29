@@ -262,7 +262,11 @@ fn id(stream: Uuid, number: i64) -> String {
 /// What an account shows, in the words of ID tokens.
 fn shown(s: &Shown) -> Value {
     let mut all = Map::new();
-    for (name, value) in [("name", &s.name), ("preferred_username", &s.username)] {
+    for (name, value) in [
+        ("name", &s.name),
+        ("preferred_username", &s.username),
+        ("locale", &s.language),
+    ] {
         all.extend(value.as_ref().map(|v| (name.to_owned(), json!(v))));
     }
     if let Some(email) = &s.email {
@@ -556,11 +560,12 @@ mod tests {
         let renamed = of(What::Changed(Shown {
             name: Some("Ada".into()),
             username: None,
+            language: Some("de".into()),
             email: Some("ada@id.test".into()),
         }));
         assert_eq!(renamed["sub_id"], user);
         let content = &renamed["events"][format!("{CAEP}token-claims-change")];
-        let expected = json!({ "name": "Ada", "email": "ada@id.test", "email_verified": true });
+        let expected = json!({ "name": "Ada", "locale": "de", "email": "ada@id.test", "email_verified": true });
         assert_eq!(content["claims"], expected);
         // Nobody could tell it from an ID token but for these.
         assert!(begun.get("exp").is_none() && begun.get("sub").is_none());

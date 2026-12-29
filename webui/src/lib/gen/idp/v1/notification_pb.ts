@@ -6,13 +6,17 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { ProgramWays } from "./channel_pb.js";
+import { file_idp_v1_channel } from "./channel_pb.js";
+import type { MailWay, WaysPreset } from "./ways_pb.js";
+import { file_idp_v1_ways } from "./ways_pb.js";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file idp/v1/notification.proto.
  */
 export const file_idp_v1_notification: GenFile = /*@__PURE__*/
-  fileDesc("ChlpZHAvdjEvbm90aWZpY2F0aW9uLnByb3RvEgZpZHAudjEipQEKDE5vdGlmaWNhdGlvbhIKCgJpZBgBIAEoCRImCgRraW5kGAIgASgOMhguaWRwLnYxLk5vdGlmaWNhdGlvbktpbmQSDQoFdGl0bGUYAyABKAkSDAoEdGV4dBgEIAEoCRIOCgZ0YXJnZXQYBSABKAkSJgoCYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBHJlYWQYByABKAgiEwoRTG9va0F0QmVsbFJlcXVlc3QiIwoSTG9va0F0QmVsbFJlc3BvbnNlEg0KBWNvdW50GAEgASgDImwKGExpc3ROb3RpZmljYXRpb25zUmVxdWVzdBIQCghvbmx5X25ldxgBIAEoCBIbCg5hZG1pbmlzdHJhdGlvbhgCIAEoCEgAiAEBEg4KBmJlZm9yZRgDIAEoCUIRCg9fYWRtaW5pc3RyYXRpb24ihgEKGUxpc3ROb3RpZmljYXRpb25zUmVzcG9uc2USJQoHd2FpdGluZxgBIAMoCzIULmlkcC52MS5Ob3RpZmljYXRpb24SJQoHZW50cmllcxgCIAMoCzIULmlkcC52MS5Ob3RpZmljYXRpb24SDAoEbW9yZRgDIAEoCBINCgVjb3VudBgEIAEoAyItCg9NYXJrUmVhZFJlcXVlc3QSCwoDaWRzGAEgAygJEg0KBXVudGlsGAIgASgJIiEKEE1hcmtSZWFkUmVzcG9uc2USDQoFY291bnQYASABKAMiqAEKA1dheRImCgRraW5kGAEgASgOMhguaWRwLnYxLk5vdGlmaWNhdGlvbktpbmQSFgoOYWRtaW5pc3RyYXRpb24YAiABKAgSDgoGbGlzdGVkGAMgASgIEh0KBG1haWwYBCABKA4yDy5pZHAudjEuTWFpbFdheRIeCgVtYWlscxgFIAMoDjIPLmlkcC52MS5NYWlsV2F5EhIKCmFkZHJlc3NfaWQYBiABKAkiEAoOR2V0V2F5c1JlcXVlc3QiUAoPR2V0V2F5c1Jlc3BvbnNlEiIKBnByZXNldBgBIAEoDjISLmlkcC52MS5XYXlzUHJlc2V0EhkKBHdheXMYAiADKAsyCy5pZHAudjEuV2F5IjkKE0Nob29zZVByZXNldFJlcXVlc3QSIgoGcHJlc2V0GAEgASgOMhIuaWRwLnYxLldheXNQcmVzZXQiVQoUQ2hvb3NlUHJlc2V0UmVzcG9uc2USIgoGcHJlc2V0GAEgASgOMhIuaWRwLnYxLldheXNQcmVzZXQSGQoEd2F5cxgCIAMoCzILLmlkcC52MS5XYXkifQoQQ2hvb3NlV2F5UmVxdWVzdBImCgRraW5kGAEgASgOMhguaWRwLnYxLk5vdGlmaWNhdGlvbktpbmQSDgoGbGlzdGVkGAIgASgIEh0KBG1haWwYAyABKA4yDy5pZHAudjEuTWFpbFdheRISCgphZGRyZXNzX2lkGAQgASgJIlIKEUNob29zZVdheVJlc3BvbnNlEiIKBnByZXNldBgBIAEoDjISLmlkcC52MS5XYXlzUHJlc2V0EhkKBHdheXMYAiADKAsyCy5pZHAudjEuV2F5KqUCChBOb3RpZmljYXRpb25LaW5kEiEKHU5PVElGSUNBVElPTl9LSU5EX1VOU1BFQ0lGSUVEEAASHQoZTk9USUZJQ0FUSU9OX0tJTkRfQUNDT1VOVBABEh0KGU5PVElGSUNBVElPTl9LSU5EX1NJR05fSU4QAhIdChlOT1RJRklDQVRJT05fS0lORF9NQUNISU5FEAMSGgoWTk9USUZJQ0FUSU9OX0tJTkRfS0VZUxAEEhoKFk5PVElGSUNBVElPTl9LSU5EX0FTS1MQBRIdChlOT1RJRklDQVRJT05fS0lORF9BTlNXRVJTEAYSHAoYTk9USUZJQ0FUSU9OX0tJTkRfU1RBTkRTEAcSHAoYTk9USUZJQ0FUSU9OX0tJTkRfV1JJVEVTEAgqYQoHTWFpbFdheRIYChRNQUlMX1dBWV9VTlNQRUNJRklFRBAAEhQKEE1BSUxfV0FZX0FUX09OQ0UQARISCg5NQUlMX1dBWV9EQUlMWRACEhIKDk1BSUxfV0FZX05FVkVSEAMqagoKV2F5c1ByZXNldBIbChdXQVlTX1BSRVNFVF9VTlNQRUNJRklFRBAAEhUKEVdBWVNfUFJFU0VUX1FVSUVUEAESEwoPV0FZU19QUkVTRVRfQUxMEAISEwoPV0FZU19QUkVTRVRfT1dOEAMyvAMKE05vdGlmaWNhdGlvblNlcnZpY2USQwoKTG9va0F0QmVsbBIZLmlkcC52MS5Mb29rQXRCZWxsUmVxdWVzdBoaLmlkcC52MS5Mb29rQXRCZWxsUmVzcG9uc2USWAoRTGlzdE5vdGlmaWNhdGlvbnMSIC5pZHAudjEuTGlzdE5vdGlmaWNhdGlvbnNSZXF1ZXN0GiEuaWRwLnYxLkxpc3ROb3RpZmljYXRpb25zUmVzcG9uc2USPQoITWFya1JlYWQSFy5pZHAudjEuTWFya1JlYWRSZXF1ZXN0GhguaWRwLnYxLk1hcmtSZWFkUmVzcG9uc2USOgoHR2V0V2F5cxIWLmlkcC52MS5HZXRXYXlzUmVxdWVzdBoXLmlkcC52MS5HZXRXYXlzUmVzcG9uc2USSQoMQ2hvb3NlUHJlc2V0EhsuaWRwLnYxLkNob29zZVByZXNldFJlcXVlc3QaHC5pZHAudjEuQ2hvb3NlUHJlc2V0UmVzcG9uc2USQAoJQ2hvb3NlV2F5EhguaWRwLnYxLkNob29zZVdheVJlcXVlc3QaGS5pZHAudjEuQ2hvb3NlV2F5UmVzcG9uc2VCbgoKY29tLmlkcC52MUIRTm90aWZpY2F0aW9uUHJvdG9QAVoUaWRwL2dlbi9pZHAvdjE7aWRwdjGiAgNJWFiqAgZJZHAuVjHKAgZJZHBcVjHiAhJJZHBcVjFcR1BCTWV0YWRhdGHqAgdJZHA6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("ChlpZHAvdjEvbm90aWZpY2F0aW9uLnByb3RvEgZpZHAudjEipQEKDE5vdGlmaWNhdGlvbhIKCgJpZBgBIAEoCRImCgRraW5kGAIgASgOMhguaWRwLnYxLk5vdGlmaWNhdGlvbktpbmQSDQoFdGl0bGUYAyABKAkSDAoEdGV4dBgEIAEoCRIOCgZ0YXJnZXQYBSABKAkSJgoCYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBHJlYWQYByABKAgiEwoRTG9va0F0QmVsbFJlcXVlc3QiIwoSTG9va0F0QmVsbFJlc3BvbnNlEg0KBWNvdW50GAEgASgDImwKGExpc3ROb3RpZmljYXRpb25zUmVxdWVzdBIQCghvbmx5X25ldxgBIAEoCBIbCg5hZG1pbmlzdHJhdGlvbhgCIAEoCEgAiAEBEg4KBmJlZm9yZRgDIAEoCUIRCg9fYWRtaW5pc3RyYXRpb24ihgEKGUxpc3ROb3RpZmljYXRpb25zUmVzcG9uc2USJQoHd2FpdGluZxgBIAMoCzIULmlkcC52MS5Ob3RpZmljYXRpb24SJQoHZW50cmllcxgCIAMoCzIULmlkcC52MS5Ob3RpZmljYXRpb24SDAoEbW9yZRgDIAEoCBINCgVjb3VudBgEIAEoAyItCg9NYXJrUmVhZFJlcXVlc3QSCwoDaWRzGAEgAygJEg0KBXVudGlsGAIgASgJIiEKEE1hcmtSZWFkUmVzcG9uc2USDQoFY291bnQYASABKAMiqAEKA1dheRImCgRraW5kGAEgASgOMhguaWRwLnYxLk5vdGlmaWNhdGlvbktpbmQSFgoOYWRtaW5pc3RyYXRpb24YAiABKAgSDgoGbGlzdGVkGAMgASgIEh0KBG1haWwYBCABKA4yDy5pZHAudjEuTWFpbFdheRIeCgVtYWlscxgFIAMoDjIPLmlkcC52MS5NYWlsV2F5EhIKCmFkZHJlc3NfaWQYBiABKAkiEAoOR2V0V2F5c1JlcXVlc3QiUAoPR2V0V2F5c1Jlc3BvbnNlEiIKBnByZXNldBgBIAEoDjISLmlkcC52MS5XYXlzUHJlc2V0EhkKBHdheXMYAiADKAsyCy5pZHAudjEuV2F5IjkKE0Nob29zZVByZXNldFJlcXVlc3QSIgoGcHJlc2V0GAEgASgOMhIuaWRwLnYxLldheXNQcmVzZXQiVQoUQ2hvb3NlUHJlc2V0UmVzcG9uc2USIgoGcHJlc2V0GAEgASgOMhIuaWRwLnYxLldheXNQcmVzZXQSGQoEd2F5cxgCIAMoCzILLmlkcC52MS5XYXkifQoQQ2hvb3NlV2F5UmVxdWVzdBImCgRraW5kGAEgASgOMhguaWRwLnYxLk5vdGlmaWNhdGlvbktpbmQSDgoGbGlzdGVkGAIgASgIEh0KBG1haWwYAyABKA4yDy5pZHAudjEuTWFpbFdheRISCgphZGRyZXNzX2lkGAQgASgJIlIKEUNob29zZVdheVJlc3BvbnNlEiIKBnByZXNldBgBIAEoDjISLmlkcC52MS5XYXlzUHJlc2V0EhkKBHdheXMYAiADKAsyCy5pZHAudjEuV2F5IoQBCgpPd25Qcm9ncmFtEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEaWNvbhgDIAEoCRIUCgxjYW5fYmVfYXNrZWQYBCABKAgSDQoFdGhlcmUYBSABKAgSFQoNdGFrZXNfYWRkcmVzcxgGIAEoCBISCgphZGRyZXNzX2lkGAcgASgJIhgKFkxpc3RPd25Qcm9ncmFtc1JlcXVlc3QiPwoXTGlzdE93blByb2dyYW1zUmVzcG9uc2USJAoIcHJvZ3JhbXMYASADKAsyEi5pZHAudjEuT3duUHJvZ3JhbSIrChVHZXRQcm9ncmFtV2F5c1JlcXVlc3QSEgoKcHJvZ3JhbV9pZBgBIAEoCSJJChZHZXRQcm9ncmFtV2F5c1Jlc3BvbnNlEiEKBHdheXMYASABKAsyEy5pZHAudjEuUHJvZ3JhbVdheXMSDAoEbGluaxgCIAEoCSJUChpDaG9vc2VQcm9ncmFtUHJlc2V0UmVxdWVzdBISCgpwcm9ncmFtX2lkGAEgASgJEiIKBnByZXNldBgCIAEoDjISLmlkcC52MS5XYXlzUHJlc2V0IkAKG0Nob29zZVByb2dyYW1QcmVzZXRSZXNwb25zZRIhCgR3YXlzGAEgASgLMhMuaWRwLnYxLlByb2dyYW1XYXlzImoKF0Nob29zZVByb2dyYW1XYXlSZXF1ZXN0EhIKCnByb2dyYW1faWQYASABKAkSDAoEa2luZBgCIAEoCRIOCgZsaXN0ZWQYAyABKAgSHQoEbWFpbBgEIAEoDjIPLmlkcC52MS5NYWlsV2F5Ij0KGENob29zZVByb2dyYW1XYXlSZXNwb25zZRIhCgR3YXlzGAEgASgLMhMuaWRwLnYxLlByb2dyYW1XYXlzKqUCChBOb3RpZmljYXRpb25LaW5kEiEKHU5PVElGSUNBVElPTl9LSU5EX1VOU1BFQ0lGSUVEEAASHQoZTk9USUZJQ0FUSU9OX0tJTkRfQUNDT1VOVBABEh0KGU5PVElGSUNBVElPTl9LSU5EX1NJR05fSU4QAhIdChlOT1RJRklDQVRJT05fS0lORF9NQUNISU5FEAMSGgoWTk9USUZJQ0FUSU9OX0tJTkRfS0VZUxAEEhoKFk5PVElGSUNBVElPTl9LSU5EX0FTS1MQBRIdChlOT1RJRklDQVRJT05fS0lORF9BTlNXRVJTEAYSHAoYTk9USUZJQ0FUSU9OX0tJTkRfU1RBTkRTEAcSHAoYTk9USUZJQ0FUSU9OX0tJTkRfV1JJVEVTEAgymAYKE05vdGlmaWNhdGlvblNlcnZpY2USQwoKTG9va0F0QmVsbBIZLmlkcC52MS5Mb29rQXRCZWxsUmVxdWVzdBoaLmlkcC52MS5Mb29rQXRCZWxsUmVzcG9uc2USWAoRTGlzdE5vdGlmaWNhdGlvbnMSIC5pZHAudjEuTGlzdE5vdGlmaWNhdGlvbnNSZXF1ZXN0GiEuaWRwLnYxLkxpc3ROb3RpZmljYXRpb25zUmVzcG9uc2USPQoITWFya1JlYWQSFy5pZHAudjEuTWFya1JlYWRSZXF1ZXN0GhguaWRwLnYxLk1hcmtSZWFkUmVzcG9uc2USOgoHR2V0V2F5cxIWLmlkcC52MS5HZXRXYXlzUmVxdWVzdBoXLmlkcC52MS5HZXRXYXlzUmVzcG9uc2USSQoMQ2hvb3NlUHJlc2V0EhsuaWRwLnYxLkNob29zZVByZXNldFJlcXVlc3QaHC5pZHAudjEuQ2hvb3NlUHJlc2V0UmVzcG9uc2USQAoJQ2hvb3NlV2F5EhguaWRwLnYxLkNob29zZVdheVJlcXVlc3QaGS5pZHAudjEuQ2hvb3NlV2F5UmVzcG9uc2USUgoPTGlzdE93blByb2dyYW1zEh4uaWRwLnYxLkxpc3RPd25Qcm9ncmFtc1JlcXVlc3QaHy5pZHAudjEuTGlzdE93blByb2dyYW1zUmVzcG9uc2USTwoOR2V0UHJvZ3JhbVdheXMSHS5pZHAudjEuR2V0UHJvZ3JhbVdheXNSZXF1ZXN0Gh4uaWRwLnYxLkdldFByb2dyYW1XYXlzUmVzcG9uc2USXgoTQ2hvb3NlUHJvZ3JhbVByZXNldBIiLmlkcC52MS5DaG9vc2VQcm9ncmFtUHJlc2V0UmVxdWVzdBojLmlkcC52MS5DaG9vc2VQcm9ncmFtUHJlc2V0UmVzcG9uc2USVQoQQ2hvb3NlUHJvZ3JhbVdheRIfLmlkcC52MS5DaG9vc2VQcm9ncmFtV2F5UmVxdWVzdBogLmlkcC52MS5DaG9vc2VQcm9ncmFtV2F5UmVzcG9uc2VCbgoKY29tLmlkcC52MUIRTm90aWZpY2F0aW9uUHJvdG9QAVoUaWRwL2dlbi9pZHAvdjE7aWRwdjGiAgNJWFiqAgZJZHAuVjHKAgZJZHBcVjHiAhJJZHBcVjFcR1BCTWV0YWRhdGHqAgdJZHA6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_idp_v1_channel, file_idp_v1_ways]);
 
 /**
  * @generated from message idp.v1.Notification
@@ -385,6 +389,224 @@ export const ChooseWayResponseSchema: GenMessage<ChooseWayResponse> = /*@__PURE_
   messageDesc(file_idp_v1_notification, 13);
 
 /**
+ * @generated from message idp.v1.OwnProgram
+ */
+export type OwnProgram = Message<"idp.v1.OwnProgram"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * As in Settings of ProgramService.
+   *
+   * @generated from field: string icon = 3;
+   */
+  icon: string;
+
+  /**
+   * Whether it can be asked about notifications, if it is there. Otherwise it
+   * has settings of its own only.
+   *
+   * @generated from field: bool can_be_asked = 4;
+   */
+  canBeAsked: boolean;
+
+  /**
+   * Whether it keeps a channel open now.
+   *
+   * @generated from field: bool there = 5;
+   */
+  there: boolean;
+
+  /**
+   * Whether the person can choose the address that it knows
+   * (AddressService.SetProgramAddress).
+   *
+   * @generated from field: bool takes_address = 6;
+   */
+  takesAddress: boolean;
+
+  /**
+   * The one that they chose; empty: the primary one.
+   *
+   * @generated from field: string address_id = 7;
+   */
+  addressId: string;
+};
+
+/**
+ * Describes the message idp.v1.OwnProgram.
+ * Use `create(OwnProgramSchema)` to create a new message.
+ */
+export const OwnProgramSchema: GenMessage<OwnProgram> = /*@__PURE__*/
+  messageDesc(file_idp_v1_notification, 14);
+
+/**
+ * @generated from message idp.v1.ListOwnProgramsRequest
+ */
+export type ListOwnProgramsRequest = Message<"idp.v1.ListOwnProgramsRequest"> & {
+};
+
+/**
+ * Describes the message idp.v1.ListOwnProgramsRequest.
+ * Use `create(ListOwnProgramsRequestSchema)` to create a new message.
+ */
+export const ListOwnProgramsRequestSchema: GenMessage<ListOwnProgramsRequest> = /*@__PURE__*/
+  messageDesc(file_idp_v1_notification, 15);
+
+/**
+ * @generated from message idp.v1.ListOwnProgramsResponse
+ */
+export type ListOwnProgramsResponse = Message<"idp.v1.ListOwnProgramsResponse"> & {
+  /**
+   * @generated from field: repeated idp.v1.OwnProgram programs = 1;
+   */
+  programs: OwnProgram[];
+};
+
+/**
+ * Describes the message idp.v1.ListOwnProgramsResponse.
+ * Use `create(ListOwnProgramsResponseSchema)` to create a new message.
+ */
+export const ListOwnProgramsResponseSchema: GenMessage<ListOwnProgramsResponse> = /*@__PURE__*/
+  messageDesc(file_idp_v1_notification, 16);
+
+/**
+ * @generated from message idp.v1.GetProgramWaysRequest
+ */
+export type GetProgramWaysRequest = Message<"idp.v1.GetProgramWaysRequest"> & {
+  /**
+   * @generated from field: string program_id = 1;
+   */
+  programId: string;
+};
+
+/**
+ * Describes the message idp.v1.GetProgramWaysRequest.
+ * Use `create(GetProgramWaysRequestSchema)` to create a new message.
+ */
+export const GetProgramWaysRequestSchema: GenMessage<GetProgramWaysRequest> = /*@__PURE__*/
+  messageDesc(file_idp_v1_notification, 17);
+
+/**
+ * @generated from message idp.v1.GetProgramWaysResponse
+ */
+export type GetProgramWaysResponse = Message<"idp.v1.GetProgramWaysResponse"> & {
+  /**
+   * @generated from field: idp.v1.ProgramWays ways = 1;
+   */
+  ways?: ProgramWays | undefined;
+
+  /**
+   * The page of the program for all this; empty if there is none.
+   *
+   * @generated from field: string link = 2;
+   */
+  link: string;
+};
+
+/**
+ * Describes the message idp.v1.GetProgramWaysResponse.
+ * Use `create(GetProgramWaysResponseSchema)` to create a new message.
+ */
+export const GetProgramWaysResponseSchema: GenMessage<GetProgramWaysResponse> = /*@__PURE__*/
+  messageDesc(file_idp_v1_notification, 18);
+
+/**
+ * @generated from message idp.v1.ChooseProgramPresetRequest
+ */
+export type ChooseProgramPresetRequest = Message<"idp.v1.ChooseProgramPresetRequest"> & {
+  /**
+   * @generated from field: string program_id = 1;
+   */
+  programId: string;
+
+  /**
+   * @generated from field: idp.v1.WaysPreset preset = 2;
+   */
+  preset: WaysPreset;
+};
+
+/**
+ * Describes the message idp.v1.ChooseProgramPresetRequest.
+ * Use `create(ChooseProgramPresetRequestSchema)` to create a new message.
+ */
+export const ChooseProgramPresetRequestSchema: GenMessage<ChooseProgramPresetRequest> = /*@__PURE__*/
+  messageDesc(file_idp_v1_notification, 19);
+
+/**
+ * @generated from message idp.v1.ChooseProgramPresetResponse
+ */
+export type ChooseProgramPresetResponse = Message<"idp.v1.ChooseProgramPresetResponse"> & {
+  /**
+   * @generated from field: idp.v1.ProgramWays ways = 1;
+   */
+  ways?: ProgramWays | undefined;
+};
+
+/**
+ * Describes the message idp.v1.ChooseProgramPresetResponse.
+ * Use `create(ChooseProgramPresetResponseSchema)` to create a new message.
+ */
+export const ChooseProgramPresetResponseSchema: GenMessage<ChooseProgramPresetResponse> = /*@__PURE__*/
+  messageDesc(file_idp_v1_notification, 20);
+
+/**
+ * @generated from message idp.v1.ChooseProgramWayRequest
+ */
+export type ChooseProgramWayRequest = Message<"idp.v1.ChooseProgramWayRequest"> & {
+  /**
+   * @generated from field: string program_id = 1;
+   */
+  programId: string;
+
+  /**
+   * @generated from field: string kind = 2;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: bool listed = 3;
+   */
+  listed: boolean;
+
+  /**
+   * @generated from field: idp.v1.MailWay mail = 4;
+   */
+  mail: MailWay;
+};
+
+/**
+ * Describes the message idp.v1.ChooseProgramWayRequest.
+ * Use `create(ChooseProgramWayRequestSchema)` to create a new message.
+ */
+export const ChooseProgramWayRequestSchema: GenMessage<ChooseProgramWayRequest> = /*@__PURE__*/
+  messageDesc(file_idp_v1_notification, 21);
+
+/**
+ * @generated from message idp.v1.ChooseProgramWayResponse
+ */
+export type ChooseProgramWayResponse = Message<"idp.v1.ChooseProgramWayResponse"> & {
+  /**
+   * @generated from field: idp.v1.ProgramWays ways = 1;
+   */
+  ways?: ProgramWays | undefined;
+};
+
+/**
+ * Describes the message idp.v1.ChooseProgramWayResponse.
+ * Use `create(ChooseProgramWayResponseSchema)` to create a new message.
+ */
+export const ChooseProgramWayResponseSchema: GenMessage<ChooseProgramWayResponse> = /*@__PURE__*/
+  messageDesc(file_idp_v1_notification, 22);
+
+/**
  * @generated from enum idp.v1.NotificationKind
  */
 export enum NotificationKind {
@@ -457,74 +679,6 @@ export const NotificationKindSchema: GenEnum<NotificationKind> = /*@__PURE__*/
   enumDesc(file_idp_v1_notification, 0);
 
 /**
- * @generated from enum idp.v1.MailWay
- */
-export enum MailWay {
-  /**
-   * @generated from enum value: MAIL_WAY_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * @generated from enum value: MAIL_WAY_AT_ONCE = 1;
-   */
-  AT_ONCE = 1,
-
-  /**
-   * One mail in the morning with everything since the last one.
-   *
-   * @generated from enum value: MAIL_WAY_DAILY = 2;
-   */
-  DAILY = 2,
-
-  /**
-   * @generated from enum value: MAIL_WAY_NEVER = 3;
-   */
-  NEVER = 3,
-}
-
-/**
- * Describes the enum idp.v1.MailWay.
- */
-export const MailWaySchema: GenEnum<MailWay> = /*@__PURE__*/
-  enumDesc(file_idp_v1_notification, 1);
-
-/**
- * @generated from enum idp.v1.WaysPreset
- */
-export enum WaysPreset {
-  /**
-   * @generated from enum value: WAYS_PRESET_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * By mail at once only what cannot wait.
-   *
-   * @generated from enum value: WAYS_PRESET_QUIET = 1;
-   */
-  QUIET = 1,
-
-  /**
-   * Everything by mail, at once.
-   *
-   * @generated from enum value: WAYS_PRESET_ALL = 2;
-   */
-  ALL = 2,
-
-  /**
-   * @generated from enum value: WAYS_PRESET_OWN = 3;
-   */
-  OWN = 3,
-}
-
-/**
- * Describes the enum idp.v1.WaysPreset.
- */
-export const WaysPresetSchema: GenEnum<WaysPreset> = /*@__PURE__*/
-  enumDesc(file_idp_v1_notification, 2);
-
-/**
  * NotificationService is for the signed-in person: what idp tells them, and on
  * which ways (docu/notifications.md).
  *
@@ -585,6 +739,47 @@ export const NotificationService: GenService<{
     methodKind: "unary";
     input: typeof ChooseWayRequestSchema;
     output: typeof ChooseWayResponseSchema;
+  },
+  /**
+   * ListOwnPrograms returns the programs that the person uses, by name. The next
+   * three ask the program itself, over the channel that it keeps open.
+   *
+   * @generated from rpc idp.v1.NotificationService.ListOwnPrograms
+   */
+  listOwnPrograms: {
+    methodKind: "unary";
+    input: typeof ListOwnProgramsRequestSchema;
+    output: typeof ListOwnProgramsResponseSchema;
+  },
+  /**
+   * `unavailable`: the program is away. `not_found`: they have no account there.
+   *
+   * @generated from rpc idp.v1.NotificationService.GetProgramWays
+   */
+  getProgramWays: {
+    methodKind: "unary";
+    input: typeof GetProgramWaysRequestSchema;
+    output: typeof GetProgramWaysResponseSchema;
+  },
+  /**
+   * `unavailable`: nothing was changed, as far as idp knows.
+   *
+   * @generated from rpc idp.v1.NotificationService.ChooseProgramPreset
+   */
+  chooseProgramPreset: {
+    methodKind: "unary";
+    input: typeof ChooseProgramPresetRequestSchema;
+    output: typeof ChooseProgramPresetResponseSchema;
+  },
+  /**
+   * `failed_precondition`: the program does not allow it.
+   *
+   * @generated from rpc idp.v1.NotificationService.ChooseProgramWay
+   */
+  chooseProgramWay: {
+    methodKind: "unary";
+    input: typeof ChooseProgramWayRequestSchema;
+    output: typeof ChooseProgramWayResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_idp_v1_notification, 0);

@@ -299,6 +299,14 @@ pub fn write(news: &News) -> Sheet {
             ),
             ("/account/notifications", "See what goes where"),
         ),
+        News::ProgramAddress(program, email) => account(
+            "A program knows you by another address",
+            format!(
+                "{program} knows you by {email} from now on, and sends its mails there. What changes how your account is \
+                 opened still goes to all of your addresses."
+            ),
+            ("/account/notifications", "See what goes where"),
+        ),
         News::CameBack => account(
             "Your account has a new password",
             "Somebody opened your account with a link that was sent by mail, and set a new password.".into(),
@@ -671,6 +679,7 @@ mod tests {
             News::AddressRemoved(name()),
             News::PrimaryAddress(name()),
             News::MailAddress(name()),
+            News::ProgramAddress(name(), name()),
             News::CameBack,
             News::ResetPlanned(Time::UNIX_EPOCH),
             News::ResetStopped,

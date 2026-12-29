@@ -40,6 +40,20 @@ impl Service {
         self.apply(me, change, client).await
     }
 
+    pub async fn set_language(&self, me: &SignedIn, tag: &str, client: &Client) -> Result<()> {
+        let mut account = me.account.clone();
+        let ends = account.set_language(tag)?;
+        let after = account.data().language.clone();
+        let change = Change {
+            ends,
+            account,
+            action: "account.set_language",
+            which: (me.account.data().language.clone(), after),
+            news: None,
+        };
+        self.apply(me, change, client).await
+    }
+
     pub async fn photo(&self, me: &SignedIn) -> Result<Option<Vec<u8>>> {
         self.store
             .photo(me.session.tenant, me.session.account)

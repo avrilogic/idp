@@ -1179,6 +1179,7 @@ mod tests {
                         id: ada,
                         name: String::new(),
                         username: None,
+                        language: None,
                         email: String::new(),
                         groups: vec![(g, "work".into())],
                     });

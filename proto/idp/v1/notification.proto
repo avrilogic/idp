@@ -3,6 +3,8 @@ syntax = "proto3";
 package idp.v1;
 
 import "google/protobuf/timestamp.proto";
+import "idp/v1/channel.proto";
+import "idp/v1/ways.proto";
 
 // NotificationService is for the signed-in person: what idp tells them, and on
 // which ways (docu/notifications.md).
@@ -17,6 +19,15 @@ service NotificationService {
   // ChooseWay changes one kind. `failed_precondition`: this kind does not allow
   // it, because it guards the account.
   rpc ChooseWay(ChooseWayRequest) returns (ChooseWayResponse);
+  // ListOwnPrograms returns the programs that the person uses, by name. The next
+  // three ask the program itself, over the channel that it keeps open.
+  rpc ListOwnPrograms(ListOwnProgramsRequest) returns (ListOwnProgramsResponse);
+  // `unavailable`: the program is away. `not_found`: they have no account there.
+  rpc GetProgramWays(GetProgramWaysRequest) returns (GetProgramWaysResponse);
+  // `unavailable`: nothing was changed, as far as idp knows.
+  rpc ChooseProgramPreset(ChooseProgramPresetRequest) returns (ChooseProgramPresetResponse);
+  // `failed_precondition`: the program does not allow it.
+  rpc ChooseProgramWay(ChooseProgramWayRequest) returns (ChooseProgramWayResponse);
 }
 
 enum NotificationKind {
@@ -37,23 +48,6 @@ enum NotificationKind {
   NOTIFICATION_KIND_STANDS = 7;
   // To administrators: somebody handed the work to another instance.
   NOTIFICATION_KIND_WRITES = 8;
-}
-
-enum MailWay {
-  MAIL_WAY_UNSPECIFIED = 0;
-  MAIL_WAY_AT_ONCE = 1;
-  // One mail in the morning with everything since the last one.
-  MAIL_WAY_DAILY = 2;
-  MAIL_WAY_NEVER = 3;
-}
-
-enum WaysPreset {
-  WAYS_PRESET_UNSPECIFIED = 0;
-  // By mail at once only what cannot wait.
-  WAYS_PRESET_QUIET = 1;
-  // Everything by mail, at once.
-  WAYS_PRESET_ALL = 2;
-  WAYS_PRESET_OWN = 3;
 }
 
 message Notification {
@@ -142,4 +136,57 @@ message ChooseWayRequest {
 message ChooseWayResponse {
   WaysPreset preset = 1;
   repeated Way ways = 2;
+}
+
+message OwnProgram {
+  string id = 1;
+  string name = 2;
+  // As in Settings of ProgramService.
+  string icon = 3;
+  // Whether it can be asked about notifications, if it is there. Otherwise it
+  // has settings of its own only.
+  bool can_be_asked = 4;
+  // Whether it keeps a channel open now.
+  bool there = 5;
+  // Whether the person can choose the address that it knows
+  // (AddressService.SetProgramAddress).
+  bool takes_address = 6;
+  // The one that they chose; empty: the primary one.
+  string address_id = 7;
+}
+
+message ListOwnProgramsRequest {}
+
+message ListOwnProgramsResponse {
+  repeated OwnProgram programs = 1;
+}
+
+message GetProgramWaysRequest {
+  string program_id = 1;
+}
+
+message GetProgramWaysResponse {
+  ProgramWays ways = 1;
+  // The page of the program for all this; empty if there is none.
+  string link = 2;
+}
+
+message ChooseProgramPresetRequest {
+  string program_id = 1;
+  WaysPreset preset = 2;
+}
+
+message ChooseProgramPresetResponse {
+  ProgramWays ways = 1;
+}
+
+message ChooseProgramWayRequest {
+  string program_id = 1;
+  string kind = 2;
+  bool listed = 3;
+  MailWay mail = 4;
+}
+
+message ChooseProgramWayResponse {
+  ProgramWays ways = 1;
 }
