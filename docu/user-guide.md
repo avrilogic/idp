@@ -67,6 +67,8 @@ switch that off first.
 The programs you use stand on the same page, each with its own settings. What you change there counts in the program at once. A grey one is not reached at
 the moment; try again later. *Quiet everywhere* leaves only what is urgent, in idp and in all of them that are reached. [More](notifications.md).
 
+![The settings of a program among the others, on the page of idp](images/ways.webp)
+
 ## Keys and agents
 
 *Account → Keys and agents.* A script, or an agent such as Claude, can work in your place in the programs that allow it. It never can do more
