@@ -40,7 +40,7 @@ Built, and covered by tests, but not yet done once by hand with the real thing:
 | 009 | a new project from the template, one of each kind, signing people up through idp in a browser, and with Google |
 | 013 | the machine that writes, switched off without warning while real programs are connected (SC-1303, SC-1304). It was tried with [containers](../docu/deployment.md#drills) and a test program |
 | 014 | a report that goes into a real postgate, and its answer by mail |
-| 017 | a channel between real machines, with whatever stands between them, and a hand-over between two instances while programs keep one open |
+| 017 | a hand-over between two instances while programs keep a channel open |
 | 016 | a first pair of real programs for a week, and the key that it had before ended (SC-1601); idp switched off for an hour meanwhile (SC-1603) |
 
 Known gap: the names of own roles are not in what a program fetches, so [*Switch role*](../docu/permissions.md#one-role-at-a-time) offers only the roles of the manifest.
