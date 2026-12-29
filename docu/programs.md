@@ -249,7 +249,7 @@ How both sides look in the code: [guide of idp-kit](https://github.com/avrilogic
 ## Settings on the page of idp
 
 People can set what a program tells them, and how, in idp beside everything else ([how it looks](notifications.md#in-your-programs)). The program keeps its
-own page, its own rules and the settings themselves. It needs a kit with the package `channel`, which keeps a two-way stream open to idp.
+own page, its own rules and the settings themselves. It needs `idp-kit` 1.3.0 or newer (`channel`), which keeps a two-way stream open to idp.
 
 | The program | |
 |---|---|

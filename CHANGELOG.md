@@ -2,7 +2,7 @@
 
 What changed for people who run idp or connect a program. The rules for the numbers: [docu/releases.md](docu/releases.md).
 
-## Unreleased
+## 1.3.0 (2026-12-29)
 
 Changes the tables (migration 0026).
 

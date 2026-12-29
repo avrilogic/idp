@@ -1,6 +1,6 @@
 # Feature Specification: Settings of programs, in one place
 
-**Created**: 2026-12-29 · **Status**: in work ·
+**Created**: 2026-12-29 · **Status**: built in 1.3.0 ·
 **Needs**: [002](../002-confirmed-sign-in/spec.md), cut 1 of [012](../012-pairing/spec.md), [015](../015-notifications/spec.md)
 
 **Input**: whoever is signed in at idp says there what each of their programs tells them, for all of them on one page. Each program keeps its own page for it. The settings stay with the program and are asked for live; if it
