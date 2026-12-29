@@ -77,6 +77,6 @@
 			disabled={busy}
 			bind:value={() => known, (id) => void (id !== known && knowsBy(id === primary ? '' : id))}
 		/>
-		<p class="quiet mt-3 max-w-prose text-sm">{program.name} shows this address with your name, and sends its mails there.</p>
+		<p class="quiet mt-3 max-w-prose text-sm">idp tells {program.name} this address. If your account there has an address of its own, that one counts, for its mails as well.</p>
 	</Section>
 {/if}

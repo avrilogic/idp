@@ -63,8 +63,11 @@ shows the same settings of every program somebody uses, one below the other, and
 ### The address a program knows
 
 Programs get the primary address. Somebody with several can choose another one for a program, as long as it follows changes (it hears events). From then on
-this address is `email` in its tokens and events, so its mails go there. It needs a fresh sign-in and is told to every address, like the address for mails.
+this address is `email` in its tokens and events. It needs a fresh sign-in and is told to every address, like the address for mails.
 If the address is removed, the program gets the primary one again.
+
+What the program does with it is its own matter. An account there that idp keeps takes the address over, and its mails go there. One that is only linked with
+idp usually has an address of its own, and keeps it. idp cannot tell the two apart, so the page says that such an address counts.
 
 ### The channel
 

@@ -2,6 +2,11 @@
 
 What changed for people who run idp or connect a program. The rules for the numbers: [docu/releases.md](docu/releases.md).
 
+## Unreleased
+
+- **The page no longer promises too much about the address that a program knows.** It said that the program sends its mails there. That is so for accounts that
+  idp keeps; an account that is only linked with idp has an address of its own in the program, and that one counts.
+
 ## 1.3.0 (2026-12-29)
 
 Changes the tables (migration 0026).

@@ -55,7 +55,7 @@ is away, they are greyed out at idp. Beside it a few things that people want to 
 
 ### User Story 5 - An address for each program (P1)
 
-1. **Given** Ada has two confirmed addresses, **When** she chooses the second one for Field Notes, **Then** she confirms that it is her, Field Notes knows her by it within 2 s, and its mails go there.
+1. **Given** Ada has two confirmed addresses, **When** she chooses the second one for Field Notes, **Then** she confirms that it is her, and Field Notes hears of it within 2 s. If idp keeps her account there, its mails go there; an account that is only linked keeps its own address.
 2. **Then** all her addresses are told, and the log says it.
 3. **When** she removes that address from her account, **Then** Field Notes gets the primary one again.
 4. **Given** a program that does not hear of changes, such as finished software, **Then** there is nothing to choose: it may know people by their address, and would take her for somebody else.
