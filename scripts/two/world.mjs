@@ -268,6 +268,7 @@ export class World {
 	told = 0;
 	tried = 0;
 	both = 0;
+	ended = false;
 
 	static async make({ witness = true } = {}) {
 		const w = new World();
@@ -386,7 +387,8 @@ export class World {
 	load() {
 		let on = true;
 		const work = (async () => {
-			while (on) if (!(await this.change())) await sleep(50);
+			// A test that fails in between stops nothing, and node would never end.
+			while (on && !this.ended) if (!(await this.change())) await sleep(50);
 		})();
 		return {
 			stop: async () => {
@@ -420,6 +422,7 @@ export class World {
 
 	async end(failed) {
 		this.watching = false;
+		this.ended = true;
 		if (failed) {
 			for (const m of this.machines) console.log(`--- instance ${m.n}\n${m.log}`);
 			console.log(`--- witness\n${this.witnessLog}`);

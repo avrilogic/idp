@@ -33,6 +33,8 @@ const EVERY: Duration = Duration::from_secs(1);
 const FRESH: Duration = Duration::from_secs(3);
 /// So long a request may take that is under way when this one closes.
 const LAST_ANSWERS: Duration = Duration::from_secs(5);
+/// So long a hand-over waits for a copy that still lacks something.
+const CATCHES_UP: Duration = Duration::from_secs(2);
 /// The last change of a hand-over arrives in this time, or nobody knows.
 const LAST_CHANGE: Duration = Duration::from_secs(10);
 /// The other one opens in this time after a hand-over.
@@ -564,7 +566,18 @@ impl Instance {
 
     async fn hand_over(&self, m: &mut Memory) -> Result<String> {
         let no = |text: String| Err(refusal(Kind::Precondition, text));
-        let (look, view) = self.look(m).await;
+        let asked = Instant::now();
+        let (mut look, mut view) = self.look(m).await;
+        // The copy is measured against the look before. If that was only a
+        // moment ago, what is still on its way counts as missing.
+        while let Base::Writes {
+            copy: Copy::Behind, ..
+        } = look.base
+            && asked.elapsed() < CATCHES_UP
+        {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            (look, view) = self.look(m).await;
+        }
         let them = other(self.two.me);
         // How it is now, not how it was some seconds ago: it may have been
         // started again since, with other keys.

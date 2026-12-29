@@ -6,6 +6,8 @@ What changed for people who run idp or connect a program. The rules for the numb
 
 - **The page no longer promises too much about the address that a program knows.** It said that the program sends its mails there. That is so for accounts that
   idp keeps; an account that is only linked with idp has an address of its own in the program, and that one counts.
+- **Handing over to the other instance is not refused by chance any more.** While people were changing things, `idp instance hand-over` could say that the other one
+  does not have everything yet, although it kept up. Now it looks again for up to two seconds before it says so.
 
 ## 1.3.0 (2026-12-29)
 

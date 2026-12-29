@@ -209,6 +209,7 @@ Nothing new. Its long poll breaks, it tries again after up to 3 s, at the next a
 | ports `Copying`, `Peer`, `Witness` in the core | `next(&View) -> Step` and nothing else | every step has one implementation; the courses need the rule alone |
 | `take-over` may be followed by the old one coming back at any time | the old one stays off until the witness knows, or it was copied anew; the command says so | a person's word while the witness was silent, then the old one back: two writers. Found by the courses, too |
 | the hand-over uses what the other one said last | it asks anew at that moment | the other one had been started again with other keys 1 s before; found from end to end |
+| the hand-over refuses a copy that lacks something | it looks again for up to 2 s first | a copy is measured against the look before; if that was only milliseconds ago, a copy that keeps up lacks what is on its way. Found from end to end, under load |
 | | a copy that lacks a key does not ask the witness, and refuses `take-over` | else the place would be taken by somebody who cannot open |
 | a change of the database's settings by `ALTER SYSTEM` survives | the name of the copy comes along with the copy and is taken out before it is raised | else the new writer waits for itself for ever |
 
