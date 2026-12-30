@@ -22,7 +22,8 @@ entry; each part has a page of its own.
 
 Status: designed 2026-12-24. Built in 1.0.0: phases 001 to 006 and 009 to 014. Built
 in 1.2.0: 015 (notifications) and 016 (programs that act for themselves); in
-1.3.0: 017 (settings of programs in one place). Not built: 007 (tenants for others) and 008 (SAML, more providers). What was built and
+1.3.0: 017 (settings of programs in one place); in 1.4.0: 018 (open deletions).
+Not built: 007 (tenants for others) and 008 (SAML, more providers). What was built and
 never tried outside of tests: [not tried yet](../specs/README.md#not-tried-yet).
 
 ## In one paragraph

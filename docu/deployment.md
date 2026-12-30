@@ -12,11 +12,11 @@ You need: an image, a public name (`id.example.org`), a mail server with STARTTL
 **The image** you build yourself, from a tag of this repository. On the machine itself is enough to begin with:
 
 ```sh
-git clone --branch v1.3.0 https://code.jeanavril.com/jean/idp.git && cd idp
-docker build -t idp:1.3.0 --build-arg VERSION=1.3.0 .
+git clone --branch v1.4.0 https://code.jeanavril.com/jean/idp.git && cd idp
+docker build -t idp:1.4.0 --build-arg VERSION=1.4.0 .
 ```
 
-Then `IDP_IMAGE` is `idp:1.3.0`. Building it elsewhere, signing it and installing it by its digest is better, because then this machine needs
+Then `IDP_IMAGE` is `idp:1.4.0`. Building it elsewhere, signing it and installing it by its digest is better, because then this machine needs
 no compiler and accepts nothing that you have not signed: [a new version](#a-new-version).
 
 **1. Folder and settings**
@@ -35,10 +35,10 @@ cp env.example .env      # and fill it in
 ```
 
 **2. The backup key**, on your own computer and not on this machine: here, nobody should be able to open a backup.
-Your computer needs the image for it: build it there in the same way, or fetch it with `ssh root@idp-machine docker save idp:1.3.0 | docker load`.
+Your computer needs the image for it: build it there in the same way, or fetch it with `ssh root@idp-machine docker save idp:1.4.0 | docker load`.
 
 ```sh
-docker run --rm --network none idp:1.3.0 backup new-key
+docker run --rm --network none idp:1.4.0 backup new-key
 ```
 
 Both halves go into the password safe: the private one (`AGE-SECRET-KEY-…`) opens the backups, the public one (`age1…`, one

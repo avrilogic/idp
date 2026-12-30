@@ -1,6 +1,6 @@
 # Feature Specification: Open deletions
 
-**Created**: 2026-12-30 · **Status**: built, for the version after 1.3 · **Needs**: [002](../002-confirmed-sign-in/spec.md), [003](../003-accounts-from-services/spec.md), and in the programs idp-kit 1.5 with
+**Created**: 2026-12-30 · **Status**: built in 1.4.0 · **Needs**: [002](../002-confirmed-sign-in/spec.md), [003](../003-accounts-from-services/spec.md), and in the programs idp-kit 1.5 with
 [*Gone for good*](../../docu/programs.md#gone-for-good)
 
 **Input**: idp remembers whom it has deleted, learns from each program whether it has cleared up after them, and shows where that is still open.
