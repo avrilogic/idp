@@ -122,8 +122,9 @@ All sessions of idp's people that the program holds, live or announced, and all 
 - The picture as of event `number`. Everything up to there is taken away, the program goes on with the next one.
 - `sessions`: all of this program at idp. `live` is false, and `txn` there, while the code is not redeemed **or the program has not named the session**: comparing takes the
   announcement away that the callback may be waiting for, so the picture has to say it once more.
-- `accounts`: everybody who has been at this program, and those that were asked for. `state` is `open`, `closed` (as `account-disabled`), `gone` or, for a name that
-  idp has never heard, `unknown`. `claims` as in `token-claims-change`; only for people who have been there.
+- `accounts`: everybody who has been at this program, and those that were asked for. `state` is `open`, `closed` (as `account-disabled`), `gone` for whoever idp has deleted for good,
+  however long ago, or, for a name that idp has never heard, `unknown`. Somebody who is gone is named until the program has cleared up: until a comparison with
+  [`all_accounts`](../../003-accounts-from-services/contracts/http.md#in-the-comparison) does not name them any more ([018](../../018-open-deletions/spec.md)). `claims` as in `token-claims-change`; only for people who have been there.
 - idp ends the sessions of this program that are redeemed, older than 6 minutes, and not in the list.
 - It opens a stream if there is none.
 

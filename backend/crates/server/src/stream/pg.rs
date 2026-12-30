@@ -3,8 +3,11 @@
 //! become of accounts is found out here, by comparing with what the program was
 //! told last.
 
-use idp_core::kernel::{Origin, Result, TenantId, Time, Uuid, async_trait};
-use idp_core::stream::{self, Batch, Event, Known, Picture, Session, Shown, State, Stream, What};
+use idp_core::kernel::{Note, Origin, Result, TenantId, Time, Uuid, async_trait};
+use idp_core::stream::{
+    self, Batch, ClearingUp, Event, Known, OpenDeletions, Picture, SHOWN, Session, Shown, State,
+    Stream, What,
+};
 use serde_json::{Value, json};
 use sqlx::Row;
 use sqlx::postgres::PgRow;
@@ -74,11 +77,12 @@ struct Seen {
 
 async fn seen(tx: &mut Tx, client: &str, all: bool) -> Result<Vec<Seen>> {
     let rows = sqlx::query(
-        "SELECT * FROM (SELECT n.account_id, n.is_there, n.open, n.claims::text AS claims, k.told_open, \
+        "SELECT * FROM (SELECT n.account_id, n.is_there, n.open, n.claims::text AS claims, k.told_open, k.told_gone, \
                                k.told IS NOT DISTINCT FROM md5(n.claims::text) AS same \
                         FROM known_accounts($1, $2) n JOIN client_accounts k \
                           ON k.tenant_id = $1 AND k.client_id = $2 AND k.account_id = n.account_id) s \
-         WHERE $3 OR NOT is_there OR open <> told_open OR NOT same ORDER BY account_id",
+         WHERE $3 OR CASE WHEN is_there THEN open <> told_open OR NOT same ELSE NOT told_gone END \
+         ORDER BY account_id",
     )
     .bind(tx.tenant().0)
     .bind(client)
@@ -98,7 +102,7 @@ async fn seen(tx: &mut Tx, client: &str, all: bool) -> Result<Vec<Seen>> {
     rows.iter().map(read).collect()
 }
 
-/// Remembers that the program knows all this now, and forgets who is gone.
+/// Remembers that the program knows all this now.
 async fn told(tx: &mut Tx, client: &str, all: &[Seen]) -> Result<()> {
     let (there, gone): (Vec<_>, Vec<_>) = all.iter().partition(|s| s.there);
     let ids = |of: &[&Seen]| of.iter().map(|s| s.account).collect::<Vec<_>>();
@@ -120,7 +124,8 @@ async fn told(tx: &mut Tx, client: &str, all: &[Seen]) -> Result<()> {
     .execute(tx.on())
     .await?;
     sqlx::query(
-        "DELETE FROM client_accounts WHERE tenant_id = $1 AND client_id = $2 AND account_id = ANY($3)",
+        "UPDATE client_accounts SET told_gone = true \
+         WHERE tenant_id = $1 AND client_id = $2 AND account_id = ANY($3) AND NOT told_gone",
     )
     .bind(tx.tenant().0)
     .bind(client)
@@ -223,6 +228,21 @@ fn event(row: &PgRow) -> Result<Event> {
 async fn told_by(tx: &mut Tx, client: &str, known: &Known, old: Time, now: Time) -> Result<()> {
     let t = tx.tenant();
     if known.all_accounts {
+        let cleared: Vec<Uuid> = sqlx::query_scalar(
+            "DELETE FROM client_accounts k WHERE tenant_id = $1 AND client_id = $2 AND account_id <> ALL($3) \
+             AND NOT EXISTS (SELECT FROM accounts a WHERE a.tenant_id = $1 AND a.id = k.account_id) \
+             RETURNING account_id",
+        )
+        .bind(t.0)
+        .bind(client)
+        .bind(&known.accounts)
+        .fetch_all(tx.on())
+        .await?;
+        for account in cleared {
+            let mut note = Origin::clockwork().note(now, "account.cleared", "account", account);
+            note.after = Some(format!("client:{client}"));
+            tx.note(&note).await?;
+        }
         sqlx::query(
             "DELETE FROM client_accounts k WHERE tenant_id = $1 AND client_id = $2 \
              AND since < $3 AND account_id <> ALL($4) \
@@ -259,12 +279,13 @@ async fn told_by(tx: &mut Tx, client: &str, known: &Known, old: Time, now: Time)
         }
     }
     sqlx::query(
-        "UPDATE streams SET kept_there = $3 WHERE tenant_id = $1 AND client_id = $2 \
-         AND kept_there IS DISTINCT FROM $3",
+        "UPDATE streams SET kept_there = $3, names_all = $4 WHERE tenant_id = $1 AND client_id = $2 \
+         AND (kept_there, names_all) IS DISTINCT FROM ($3, $4)",
     )
     .bind(t.0)
     .bind(client)
     .bind(known.kept_there)
+    .bind(known.all_accounts)
     .execute(tx.on())
     .await?;
     Ok(())
@@ -370,6 +391,20 @@ impl stream::Store for Store {
         .bind(now)
         .execute(tx.on())
         .await?;
+        if known.all_accounts {
+            // An old backup was put back there: they are gone, and there again.
+            sqlx::query(
+                "INSERT INTO client_accounts (tenant_id, client_id, account_id, scopes, since) \
+                 SELECT $1, $2, account_id, '{}', $4 FROM gone_accounts \
+                 WHERE tenant_id = $1 AND account_id = ANY($3) ON CONFLICT DO NOTHING",
+            )
+            .bind(t.0)
+            .bind(client)
+            .bind(&known.accounts)
+            .bind(now)
+            .execute(tx.on())
+            .await?;
+        }
         told_by(&mut tx, client, known, old, now).await?;
         let rows = sqlx::query(
             "SELECT s.id, s.account_id, s.acr, s.amr, s.live, c.nonce FROM service_sessions s \
@@ -408,10 +443,22 @@ impl stream::Store for Store {
         let mut accounts: Vec<_> = all.iter().map(|s| (s.account, state(s), some(s))).collect();
         // A set, as a program can name a hundred thousand (T28).
         let mut named: HashSet<Uuid> = all.iter().map(|s| s.account).collect();
-        for asked in &known.accounts {
-            if named.insert(*asked) {
-                accounts.push((*asked, State::Unknown, None));
-            }
+        let mut others = known.accounts.clone();
+        others.retain(|asked| named.insert(*asked));
+        let gone: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT account_id FROM gone_accounts WHERE tenant_id = $1 AND account_id = ANY($2)",
+        )
+        .bind(t.0)
+        .bind(&others)
+        .fetch_all(tx.on())
+        .await?;
+        let gone: HashSet<Uuid> = gone.into_iter().collect();
+        for asked in others {
+            let state = match gone.contains(&asked) {
+                true => State::Gone,
+                false => State::Unknown,
+            };
+            accounts.push((asked, state, None));
         }
         let picture = Picture {
             epoch: epoch(&mut tx).await?,
@@ -512,25 +559,89 @@ impl stream::Store for Store {
         Ok(found.bind(t.0).bind(account).fetch_one(tx.on()).await?)
     }
 
+    async fn open_deletions(&self, t: TenantId) -> Result<Vec<OpenDeletions>> {
+        let mut tx = self.0.tenant(t).await?;
+        let rows = sqlx::query(
+            "SELECT * FROM (SELECT k.client_id, k.account_id, coalesce(g.at, k.since) AS at, s.names_all, \
+                                   count(*) OVER (PARTITION BY k.client_id) AS count, \
+                                   row_number() OVER (PARTITION BY k.client_id \
+                                                      ORDER BY coalesce(g.at, k.since), k.account_id) AS n \
+                            FROM client_accounts k \
+                            LEFT JOIN accounts a ON a.tenant_id = k.tenant_id AND a.id = k.account_id \
+                            LEFT JOIN gone_accounts g ON g.tenant_id = k.tenant_id AND g.account_id = k.account_id \
+                            LEFT JOIN streams s ON s.tenant_id = k.tenant_id AND s.client_id = k.client_id \
+                            WHERE k.tenant_id = $1 AND a.id IS NULL) o \
+             WHERE n <= $2 ORDER BY client_id, n",
+        )
+        .bind(t.0)
+        .bind(SHOWN)
+        .fetch_all(tx.on())
+        .await?;
+        let mut all: Vec<OpenDeletions> = vec![];
+        for row in &rows {
+            let client: String = row.try_get("client_id")?;
+            let one = (row.try_get("account_id")?, row.try_get("at")?);
+            match all.last_mut() {
+                Some(last) if last.client == client => last.accounts.push(one),
+                _ => all.push(OpenDeletions {
+                    client,
+                    clearing_up: match row.try_get("names_all")? {
+                        Some(true) => ClearingUp::Said,
+                        Some(false) => ClearingUp::NotSaid,
+                        None => ClearingUp::NotHeard,
+                    },
+                    count: row.try_get("count")?,
+                    accounts: vec![one],
+                }),
+            }
+        }
+        Ok(all)
+    }
+
+    async fn close_deletion(
+        &self,
+        t: TenantId,
+        client: &str,
+        account: Uuid,
+        note: &Note,
+    ) -> Result<bool> {
+        let mut tx = self.0.tenant(t).await?;
+        let closed = sqlx::query(
+            "DELETE FROM client_accounts WHERE tenant_id = $1 AND client_id = $2 AND account_id = $3 \
+             AND NOT EXISTS (SELECT FROM accounts WHERE tenant_id = $1 AND id = $3)",
+        )
+        .bind(t.0)
+        .bind(client)
+        .bind(account)
+        .execute(tx.on())
+        .await?;
+        if closed.rows_affected() == 0 {
+            return Ok(false);
+        }
+        tx.note(note).await?;
+        tx.commit().await?;
+        Ok(true)
+    }
+
     async fn tidy(&self, t: TenantId, before: Time) -> Result<()> {
         let mut tx = self.0.tenant(t).await?;
-        for sql in [
+        sqlx::query(
             "DELETE FROM streams s WHERE tenant_id = $1 AND (asked_at <= $2 OR EXISTS \
                  (SELECT FROM events e WHERE e.tenant_id = $1 AND e.client_id = s.client_id AND e.at <= $2))",
-            "DELETE FROM client_accounts k WHERE tenant_id = $1 AND since <= $2 \
-                 AND NOT EXISTS (SELECT FROM accounts a WHERE a.tenant_id = $1 AND a.id = k.account_id) \
-                 AND NOT EXISTS (SELECT FROM streams s WHERE s.tenant_id = $1 AND s.client_id = k.client_id)",
-        ] {
-            let done = sqlx::query(sql).bind(t.0).bind(before);
-            done.execute(tx.on()).await?;
-        }
+        )
+        .bind(t.0)
+        .bind(before)
+        .execute(tx.on())
+        .await?;
         tx.commit().await
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use idp_core::kernel::Duration;
+    use std::sync::Arc;
+
+    use idp_core::kernel::{Admin, Duration, Kind};
     use idp_core::stream::Store as _;
 
     use super::*;
@@ -844,8 +955,9 @@ mod tests {
             let again = compare().await;
             assert_eq!((again.stream, again.accounts[0].1), (p.stream, State::Closed));
             run(&db, t, "DELETE FROM accounts WHERE tenant_id = $1", &[]).await;
-            assert_eq!(compare().await.accounts[0].1, State::Gone);
-            assert_eq!(compare().await.accounts[0].1, State::Unknown);
+            for _ in 0..2 {
+                assert_eq!(compare().await.accounts[0].1, State::Gone);
+            }
 
             // Opened anew, the numbers go on upwards.
             s.close(t, "wiki").await.unwrap();
@@ -977,13 +1089,136 @@ mod tests {
         .await;
     }
 
+    /// FR-1801 to FR-1806: whoever is gone stays open at a program until it has
+    /// cleared up, and is gone again if an old backup brings them back there.
+    #[tokio::test]
+    async fn who_is_gone_stays_open_until_the_program_has_cleared_up() {
+        testdb::with(async |db| {
+            let (t, ada) = world(&db, "a").await;
+            let s = Store(db.clone());
+            let compare = async |all_accounts, accounts: &[Uuid]| {
+                let known = Known {
+                    accounts: accounts.to_vec(),
+                    all_accounts,
+                    ..Known::default()
+                };
+                let (id, old) = (Uuid::now_v7(), now() - Duration::minutes(6));
+                let p = s.compare(t, "wiki", &known, id, old, now()).await;
+                let accounts = p.unwrap().accounts.into_iter();
+                accounts.map(|(id, is, _)| (id, is)).collect::<Vec<_>>()
+            };
+            let open = async || {
+                let all = s.open_deletions(t).await.unwrap();
+                let one = |o: OpenDeletions| {
+                    let ids: Vec<Uuid> = o.accounts.iter().map(|(id, _)| *id).collect();
+                    (o.client, o.clearing_up, o.count, ids)
+                };
+                all.into_iter().map(one).collect::<Vec<_>>()
+            };
+            let at_wiki = |how| vec![("wiki".to_owned(), how, 1, vec![ada])];
+            let (sid, stranger) = (Uuid::now_v7(), Uuid::now_v7());
+            run(&db, t, OFFER, &[ada, sid]).await;
+            run(&db, t, REDEEM, &[ada, sid]).await;
+            assert_eq!(compare(true, &[ada]).await, [(ada, State::Open)]);
+            assert_eq!(open().await, []);
+
+            // As `account::Store::remove` does it.
+            run(
+                &db,
+                t,
+                "DELETE FROM accounts WHERE tenant_id = $1 AND id = $2; \
+                 INSERT INTO gone_accounts VALUES ($1, $2, now())",
+                &[ada],
+            )
+            .await;
+            assert_eq!(open().await, at_wiki(ClearingUp::Said));
+            let heard = async || {
+                let b = s.take(t, "wiki", &[], 9, now()).await.unwrap().unwrap();
+                kinds(&b).iter().filter(|k| **k == "gone").count()
+            };
+            assert_eq!((heard().await, heard().await), (1, 1), "told once");
+            assert_eq!(compare(true, &[ada]).await, [(ada, State::Gone)]);
+            assert_eq!(heard().await, 0);
+            assert_eq!(open().await, at_wiki(ClearingUp::Said), "still there");
+
+            // It has cleared up, and a backup brings them back.
+            for _ in 0..2 {
+                assert_eq!(compare(true, &[]).await, []);
+                assert_eq!(open().await, []);
+                let back = compare(true, &[ada, stranger]).await;
+                assert_eq!(back, [(ada, State::Gone), (stranger, State::Unknown)]);
+                assert_eq!(open().await, at_wiki(ClearingUp::Said));
+                assert_eq!(heard().await, 0, "the comparison has said it");
+            }
+
+            // Whoever does not name all says nothing about who is missing.
+            let service = stream::Service {
+                store: Arc::new(Store(db.clone())),
+                now,
+                new_id: Uuid::now_v7,
+            };
+            let admin = Admin {
+                tenant: t,
+                id: stranger,
+                address: String::new(),
+                seen: None,
+            };
+            let tick_off = async |client, id| {
+                let done = service.close_deletion(&admin, client, id).await;
+                done.map_err(|e| e.kind().unwrap())
+            };
+            assert_eq!(tick_off("wiki", ada).await, Err(Kind::Precondition));
+            compare(false, &[]).await;
+            assert_eq!(open().await, at_wiki(ClearingUp::NotSaid));
+            assert_eq!(tick_off("wiki", stranger).await, Err(Kind::NotFound));
+            assert_eq!(tick_off("files", ada).await, Err(Kind::NotFound));
+            assert_eq!(tick_off("wiki", ada).await, Ok(()));
+            assert_eq!(compare(false, &[ada]).await, [(ada, State::Gone)]);
+            assert_eq!(open().await, [], "the kit names whom it was told of");
+
+            // A program that asks nothing: open until somebody has looked.
+            compare(true, &[ada]).await;
+            s.close(t, "wiki").await.unwrap();
+            s.tidy(t, now() + Duration::days(99)).await.unwrap();
+            assert_eq!(open().await, at_wiki(ClearingUp::NotHeard));
+            let log = "SELECT action || ' ' || object || ' ' || after FROM audit \
+                       WHERE action LIKE 'account.%' ORDER BY number";
+            let mut tx = db.tenant(t).await.unwrap();
+            let log: Vec<String> = sqlx::query_scalar(log).fetch_all(tx.on()).await.unwrap();
+            let said = |what| format!("account.{what} account:{ada} client:wiki");
+            let [cleared, by_hand] = [said("cleared"), said("tick_off")];
+            assert_eq!(log, [cleared.clone(), cleared, by_hand]);
+        })
+        .await;
+    }
+
+    /// FR-1810: whoever was gone before this version is known from the log.
+    #[tokio::test]
+    async fn the_migration() {
+        testdb::empty(async |db| {
+            db.migrate_to(26).await.unwrap();
+            let (t, id) = (testdb::tenant(&db, "a").await, Uuid::now_v7());
+            let mut tx = db.tenant(t).await.unwrap();
+            for (action, id) in [("account.purge", id), ("account.leave", Uuid::now_v7())] {
+                let note = Origin::clockwork().note(now(), action, "account", id);
+                tx.note(&note).await.unwrap();
+            }
+            tx.commit().await.unwrap();
+            db.migrate().await.unwrap();
+            let mut tx = db.tenant(t).await.unwrap();
+            let gone = sqlx::query_scalar::<_, Uuid>("SELECT account_id FROM gone_accounts");
+            assert_eq!(gone.fetch_all(tx.on()).await.unwrap(), [id]);
+        })
+        .await;
+    }
+
     #[tokio::test]
     async fn no_method_reaches_into_another_tenant() {
         testdb::with(async |db| {
             let (a, ada) = world(&db, "a").await;
             let (b, _) = world(&db, "b").await;
             let s = Store(db.clone());
-            let sid = Uuid::now_v7();
+            let [sid, eve] = [Uuid::now_v7(), Uuid::now_v7()];
             s.open(a, "wiki", ada, now()).await.unwrap();
             run(&db, a, OFFER, &[ada, sid]).await;
             run(&db, a, REDEEM, &[ada, sid]).await;
@@ -1019,12 +1254,39 @@ mod tests {
             )
             .await;
             assert!(!s.administrative(b, ada).await.unwrap());
+            run(
+                &db,
+                a,
+                "INSERT INTO gone_accounts VALUES ($1, $2, now())",
+                &[eve],
+            )
+            .await;
+            run(
+                &db,
+                a,
+                "INSERT INTO client_accounts VALUES ($1, 'wiki', $2, '{}', now())",
+                &[eve],
+            )
+            .await;
+            assert_eq!(s.open_deletions(b).await.unwrap(), []);
+            let note = Origin::command().note(now(), "account.tick_off", "account", eve);
+            let closed = s.close_deletion(b, "wiki", eve, &note).await.unwrap();
+            assert!(!closed);
+            let known = Known {
+                accounts: vec![eve],
+                all_accounts: true,
+                ..Known::default()
+            };
+            let p = s.compare(b, "wiki", &known, ada, now(), now()).await;
+            assert_eq!(p.unwrap().accounts, [(eve, State::Unknown, None)]);
+            assert_eq!(s.open_deletions(a).await.unwrap().len(), 1);
+            s.close(b, "wiki").await.unwrap();
             s.tidy(b, now() + Duration::DAY).await.unwrap();
             assert!(s.open(b, "wiki", ada, now()).await.unwrap());
             s.close(b, "wiki").await.unwrap();
 
             let all = s.take(a, "wiki", &[], 9, now()).await.unwrap().unwrap();
-            assert_eq!(kinds(&all), ["established", "ended", "changed"]);
+            assert_eq!(kinds(&all), ["established", "ended", "changed", "gone"]);
         })
         .await;
     }

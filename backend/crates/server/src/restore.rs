@@ -127,7 +127,15 @@ fn meaning(action: &str) -> Option<Meaning> {
              WHERE a.tenant_id = e.tenant AND a.id::text = e.id AND state = 'leaving'",
         ]),
         "account.purge" => ends(&[
+            // CASE, since the planner casts what a WHERE would leave out.
+            "INSERT INTO gone_accounts (tenant_id, account_id, at) SELECT * FROM (SELECT tenant, \
+                 CASE WHEN id ~ '^[0-9a-f-]{36}$' THEN id::uuid END AS id, at FROM e) p \
+             WHERE id IS NOT NULL ON CONFLICT DO NOTHING",
             "DELETE FROM accounts a USING e WHERE a.tenant_id = e.tenant AND a.id::text = e.id",
+        ]),
+        "account.cleared" | "account.tick_off" => ends(&[
+            "DELETE FROM client_accounts k USING e WHERE k.tenant_id = e.tenant \
+             AND k.account_id::text = e.id AND 'client:' || k.client_id = e.after",
         ]),
         "account.take_admin" => ends(&[NO_RIGHT]),
         "account.stop_reset" => ends(&[NO_RESET]),
@@ -937,6 +945,7 @@ mod tests {
             let t = t.await.unwrap().id;
             let bob = w.person(t, "bob@example.test").await;
             let carl = w.person(t, "carl@example.test").await;
+            let eve = w.person(t, "eve@example.test").await;
             let key = Uuid::now_v7();
             let mut tx = db.tenant(t).await.unwrap();
             for id in [key, Uuid::now_v7()] {
@@ -1030,6 +1039,8 @@ mod tests {
             let mut note = me.note(later, "address.remove", "account", carl);
             note.before = Some(its.await.unwrap());
             tx.note(&note).await.unwrap();
+            let purge = me.note(later, "account.purge", "account", eve);
+            tx.note(&purge).await.unwrap();
             for (action, kind, id, before, after) in [
                 ("agent.end", "account", carl.to_string(), format!("agent:{ended} \"ended\"; wiki: read"), ""),
                 ("role.take", "client", "wiki".to_owned(), format!("grant:{his} Night for account:{bob}"), ""),
@@ -1068,6 +1079,7 @@ mod tests {
                     [
                         format!("account.suspend account:{bob}"),
                         format!("passkey.remove account:{carl}"),
+                        format!("account.purge account:{eve}"),
                         format!("agent.end account:{carl}"),
                         "role.take client:wiki".to_owned(),
                         "role.take client:wiki".to_owned(),
@@ -1092,6 +1104,9 @@ mod tests {
 
                 let state = "SELECT string_agg(state, ' ' ORDER BY id) FROM accounts";
                 assert_eq!(one::<String>(&new, t, state).await, "suspended active");
+                // Programs that still have her hear it once more (FR-1809).
+                let gone = "SELECT account_id FROM gone_accounts";
+                assert_eq!(one::<Uuid>(&new, t, gone).await, eve);
                 let name = "SELECT max(name) FROM passkeys HAVING count(*) = 1";
                 assert_eq!(one::<String>(&new, t, name).await, "a\tb\nc");
                 let keys = "SELECT string_agg(name, ' ') FROM agents";

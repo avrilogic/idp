@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { agent, outpost, people, program, rights } from '#lib/api.js';
+	import { agent, deletion, outpost, people, program, rights } from '#lib/api.js';
 	import AccessCard from '#lib/admin/AccessCard.svelte';
 	import Connection from '#lib/admin/Connection.svelte';
+	import Deleted from '#lib/admin/Deleted.svelte';
 	import Ask, { type Question } from '#lib/components/Ask.svelte';
 	import KeysOf from '#lib/admin/KeysOf.svelte';
 	import { Loaded } from '#lib/admin/loaded.svelte.js';
@@ -28,7 +29,7 @@
 
 	const id = page.params.id!;
 	const loaded = new Loaded(async () => {
-		const [answer, { groups }, { programs }, all, { outposts }, { keys }, { programs: every }, { programs: may }] = await Promise.all([
+		const [answer, { groups }, { programs }, all, { outposts }, { keys }, { programs: every }, { programs: may }, { programs: open }] = await Promise.all([
 			program.getProgram({ id }),
 			people.listGroups({}),
 			rights.listRights({ programId: id }),
@@ -36,7 +37,8 @@
 			outpost.listOutposts({}),
 			agent.listKeysOf({ of: { case: 'programId', value: id } }),
 			program.listPrograms({}),
-			rights.getHolderRights({ who: { case: 'programId', value: id } })
+			rights.getHolderRights({ who: { case: 'programId', value: id } }),
+			deletion.listOpenDeletions({})
 		]);
 		const its = programs[0]!;
 		const guard = outposts.find((o) => o.hosts.some((h) => h.programId === id));
@@ -54,7 +56,7 @@
 		const actions = new Map(its.actions.map((a) => [`${id} ${a.name}`, a.title]));
 		const counts = { connected: Number(answer.connected), keptThere: answer.keptThere === undefined ? undefined : Number(answer.keptThere) };
 		const others = new Map(every.map((p) => [p.id, { name: p.settings?.name ?? p.id, icon: p.settings?.icon ?? '' }]));
-		return { ...p, ...counts, may, others, guard, access: p.access!, groups, people: persons, rights: its, keys, names, rules, rulesOfAll: all.rules.map((r) => [r.rule!.id, r.rule!.name] as const), about: { ...namesIn(all), groups: groupNames(groups), people: names, actions } };
+		return { ...p, ...counts, deleted: open.find((o) => o.programId === id), may, others, guard, access: p.access!, groups, people: persons, rights: its, keys, names, rules, rulesOfAll: all.rules.map((r) => [r.rule!.id, r.rule!.name] as const), about: { ...namesIn(all), groups: groupNames(groups), people: names, actions } };
 	});
 	const about = () => ({ id, version: loaded.value!.version });
 	const name = () => loaded.value!.settings!.name;
@@ -173,6 +175,8 @@
 		{#if p.keys.length}
 			<KeysOf keys={p.keys} programs={new Map([[id, { name: name(), actions: p.rights.actions }]])} only={id} {loaded} />
 		{/if}
+
+		{#if p.deleted}<Deleted open={p.deleted} program={name()} {loaded} />{/if}
 
 		<Section id="settings" title="Settings" text={accountsOf(p.connected, p.keptThere)}>
 			<form class="grid max-w-2xl gap-5" method="POST" novalidate use:enhance>

@@ -139,6 +139,8 @@ const ADMIN: &[&str] = &[
     "/idp.v1.MailService/SendTestMail",
     "/idp.v1.LogService/ListEntries",
     "/idp.v1.HealthService/GetHealth",
+    "/idp.v1.DeletionService/ListOpenDeletions",
+    "/idp.v1.DeletionService/CloseDeletion",
     "/idp.v1.RightsService/ListRights",
     "/idp.v1.RightsService/GetHolderRights",
     "/idp.v1.RightsService/Weigh",

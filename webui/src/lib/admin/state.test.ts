@@ -1,5 +1,6 @@
 import { create } from '@bufbuild/protobuf';
 import { expect, it } from 'vitest';
+import { ClearingUp, OpenDeletionsSchema } from '../gen/idp/v1/deletion_pb.js';
 import { GetHealthResponseSchema, HealthState } from '../gen/idp/v1/health_pb.js';
 import { AskingSchema } from '../gen/idp/v1/pairing_pb.js';
 import { GroupSchema, PersonSchema } from '../gen/idp/v1/people_pb.js';
@@ -38,6 +39,19 @@ it('says that a program asks, and never its code', () => {
 	const asks = create(AskingSchema, { name: 'Field Notes', host: 'notes.example.org' });
 	const s = stateOf(health({ mail: GOOD }), [ada!, eve!], false, [], undefined, [asks]);
 	expect(s).toMatchObject({ good: true, todos: [{ title: '“Field Notes” asks to be connected', href: '/admin/connect' }] });
+});
+
+it('says where something may be left of people who are gone', () => {
+	const now = BigInt(Math.floor(Date.now() / 1000));
+	const open = (programId: string, clearingUp: ClearingUp, days: number, n = 1n) =>
+		create(OpenDeletionsSchema, { programId, clearingUp, count: n, accounts: [{ id: 'x', goneAt: { seconds: now - BigInt(days * 86400) } }] });
+	const at = (...all: ReturnType<typeof open>[]) =>
+		stateOf(health({ mail: GOOD }), [ada!, eve!], false, [program('a', { everybody: true })], undefined, [], all).todos.map((t) => [t.title, t.href]);
+	expect(at(open('a', ClearingUp.SAID, 0))).toEqual([]);
+	expect(at(open('a', ClearingUp.SAID, 2, 3n), open('b', ClearingUp.NOT_HEARD, 0))).toEqual([
+		['A may still have 3 deleted accounts', '/admin/programs/a#deleted'],
+		['b may still have 1 deleted account', '/admin/programs/b#deleted']
+	]);
 });
 
 const [family, club] = ['family', 'club'].map((id) => create(GroupSchema, { id, name: id, members: 2n }));

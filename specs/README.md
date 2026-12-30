@@ -23,6 +23,7 @@ is the author, "we" and "our" are his; Ada and Bob are invented. "The template" 
 | 015 Notifications | built in 1.2.0 | a bell with what happened, a choice of what comes by mail and to which address, mails as text and HTML, one sender among several processes | [spec](015-notifications/spec.md), [plan](015-notifications/plan.md) |
 | 016 Service identity | built in 1.2.0 | a program gets a role in another program itself, instead of working with the key of a person | [spec](016-service-identity/spec.md), [plan](016-service-identity/plan.md) |
 | 017 Settings of programs | built in 1.3.0 | what each program tells somebody, set in one place, over a channel that programs keep open; an address for each program, a language for all | [spec](017-settings-of-programs/spec.md), [plan](017-settings-of-programs/plan.md) |
+| 018 Open deletions | built, for the version after 1.3 | idp remembers whom it has deleted, and shows where a program has not cleared up after them | [spec](018-open-deletions/spec.md), [plan](018-open-deletions/plan.md) |
 | 007 Tenants for others | not built | operators, tenant admins, own domain | [spec](007-tenants/spec.md) |
 | 008 SAML and more providers | not built, only if an app needs it | SAML as provider; GitHub, Apple | [spec](008-saml-and-providers/spec.md) |
 

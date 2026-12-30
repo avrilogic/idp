@@ -221,7 +221,8 @@ or everybody is signed out.
 touch that giving a right needs.
 
 **Who leaves** can be brought back by an admin for 30 days. Then the account is deleted,
-its username is never given to somebody else, and the entries of the audit log stay.
+its username is never given to somebody else, and the entries of the audit log stay. Of the person idp keeps only the id: the programs where they
+have been have to clear up, and until each of them has, it stays open there ([gone for good](programs.md#gone-for-good)).
 
 ## Sessions and devices
 

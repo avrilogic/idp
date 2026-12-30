@@ -97,6 +97,8 @@ Phase = where it is built. "Remains" is what we accept.
 | T66 | **A program lies on idp's page about its settings**: words of idp in its mouth, a link to somewhere else, thousands of lines ([settings of programs](../specs/017-settings-of-programs/spec.md)) | everything stands under the name of the program; idp cuts lengths and numbers, takes no signs that change the direction of a text, and a link only below the address of the program; it is asked for its own accounts only, by the name that it knows them by | what it says about itself may be wrong: the page shows it, and does not vouch for it | 17 |
 | T67 | **An open session makes programs silent**, or leads their mails to another address | what guards the account at a program stays with the program, which refuses to switch it off; another address needs a fresh sign-in and is told to every address; both stand in the log | everyday news of programs can be made quiet from an open session, as at the program itself | 17 |
 | T68 | **A channel stays open for a program that is gone**, or one program takes all of them | a channel lives as long as its token, ten minutes; the token is looked at again every 20 s, so a removed program is out; four channels for a program, 32 questions in each, 256 KiB for a message; only at the internal address | 20 s | 17 |
+| T69 | **A false *gone for good* empties accounts at programs**: it is the only thing idp says that cannot be undone there | said only of an id that idp has deleted itself, 30 days after somebody was removed, and written in the same transaction; never of one that it does not know, nor of an account that exists; signed as every event, and nothing from an older idp counts (T23). A program can hold back when there are too many at once | whoever writes into idp's database, or administers for 30 days unnoticed | 18 |
+| T70 | **A deletion does not arrive**: the program fails, is too old, or an old backup brings the person back there | it stays open and is shown until the program does not name the account any more; an id that was deleted is answered with *gone* without an end ([open deletions](../specs/018-open-deletions/spec.md)) | programs that do not say what they have: somebody has to look; what a program keeps of a person without connecting it with the account | 18 |
 
 ### Machines and agents
 
@@ -213,3 +215,5 @@ is left out and that the tests exist.
 | T66 | `what_a_program_says_is_cut_to_what_we_show`, `what a program must not do (T66, T68)` |
 | T67 | `a program answers for itself, and idp keeps nothing (T67)`, `a program knows the address that somebody chose for it (T67)` |
 | T68 | `a_channel_ends_with_the_program`, `a_program_has_so_many_and_no_more`, `what a program must not do (T66, T68)` |
+| T69 | `who_is_gone_stays_open_until_the_program_has_cleared_up`: an id that nobody knows is *unknown*; that only *gone* clears anything up is tested in the kit |
+| T70 | `who_is_gone_stays_open_until_the_program_has_cleared_up` |

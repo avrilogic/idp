@@ -9,6 +9,7 @@ fn main() {
             "idp/v1/address.proto",
             "idp/v1/agent.proto",
             "idp/v1/channel.proto",
+            "idp/v1/deletion.proto",
             "idp/v1/factor.proto",
             "idp/v1/health.proto",
             "idp/v1/join.proto",

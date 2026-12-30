@@ -920,6 +920,13 @@ impl account::Store for Store {
         if gone.rows_affected() == 0 {
             return Err(changed_meanwhile());
         }
+        // Programs that name them later hear that they are gone.
+        sqlx::query("INSERT INTO gone_accounts (tenant_id, account_id, at) VALUES ($1, $2, $3)")
+            .bind(t.0)
+            .bind(id)
+            .bind(note.at)
+            .execute(tx.on())
+            .await?;
         tx.note(note).await?;
         tx.commit().await
     }

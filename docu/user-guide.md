@@ -114,6 +114,7 @@ neither passkey nor app protects the account.
 
 On the page of a person stand their groups, what they may do in each program **and through what**, and how they sign in. *Suspend* signs them out
 everywhere and keeps everything for the day they come back. *Remove* can be undone for 30 days.
+Then the account is gone for good, and the programs clear up. If one of them does not, the overview [says so](programs.md#gone-for-good).
 
 ## Groups
 

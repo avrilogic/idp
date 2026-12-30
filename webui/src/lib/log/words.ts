@@ -7,6 +7,7 @@ import type { Entry } from '../gen/idp/v1/log_pb.js';
  */
 const words: Record<string, string> = {
 	'account.bring_back': 'brought back the account of',
+	'account.cleared': 'heard that nothing is left of a deleted account in',
 	'account.create': 'made an account for',
 	'account.give_admin': 'gave the right to administer to',
 	'account.join': 'opened an account',
@@ -29,6 +30,7 @@ const words: Record<string, string> = {
 	'account.stop_reset': 'stopped the reset for',
 	'account.suspend': 'suspended',
 	'account.take_admin': 'took the right to administer from',
+	'account.tick_off': 'ticked off a deleted account in',
 	'account.told_duties': 'heard from a program about the duties of',
 	'act.confirm': 'confirmed an act',
 	'address.add': 'added an address',

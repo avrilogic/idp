@@ -262,6 +262,24 @@ own page, its own rules and the settings themselves. It needs `idp-kit` 1.3.0 or
 One that has no kit, or an older one, stands on the page with the remark that its settings are on its own pages.
 How to write it: [guide of idp-kit](https://github.com/avrilogic/idp-kit/blob/master/docu/use.md), and [the contract](../specs/017-settings-of-programs/contracts/channel.md).
 
+## Gone for good
+
+30 days after somebody was removed, idp deletes the account and tells every program where they have been. A program with idp-kit 1.5 can clear up by itself then:
+[what it has to do](https://github.com/avrilogic/idp-kit/blob/master/docu/use.md#gone-for-good). idp keeps nothing of the person but the id.
+
+*Administration → Overview* says under *Worth a look* where something may be left, and the page of the program since when:
+
+| The program | Shown | Over when |
+|---|---|---|
+| names all its accounts when it compares (`accounts` in the kit) | after a day | it does not name the account any more |
+| hears of it, and does not name all | at once | somebody has looked there and ticks it off |
+| asks idp for nothing: finished software, or an app behind an outpost | at once | the same |
+
+idp has no name to show any more, only the id. It is what the program knows as `sub`; finished software usually shows it beside the account, as the id at the provider.
+
+**An old backup in a program** brings back whoever was deleted since. idp says once more that they are gone, and the program clears up once more. A program that does not name all its accounts hears it as
+well, but there you have to look yourself: nobody is told that it is open again.
+
 ## If something does not work
 
 | | Reason |

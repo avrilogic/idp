@@ -4,6 +4,13 @@ What changed for people who run idp or connect a program. The rules for the numb
 
 ## Unreleased
 
+Changes the tables (migration 0027). Version 1.3 runs on them.
+
+- **What is left of people who were deleted.** idp now remembers the id of every account that it has deleted for good, and knows for each program whether it has cleared up. Where it has not,
+  the overview says so after a day, and the page of the program shows since when. For programs that do not say it themselves, such as finished software, somebody looks there
+  and ticks it off ([how](docu/programs.md#gone-for-good)).
+- **An old backup of a program brings nobody back.** If it names an account that was deleted long ago, idp says again that it is gone, not that it is unknown. That also holds for accounts
+  that were deleted before this version.
 - **The page no longer promises too much about the address that a program knows.** It said that the program sends its mails there. That is so for accounts that
   idp keeps; an account that is only linked with idp has an address of its own in the program, and that one counts.
 - **Handing over to the other instance is not refused by chance any more.** While people were changing things, `idp instance hand-over` could say that the other one

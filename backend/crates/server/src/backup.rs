@@ -28,6 +28,7 @@ pub const KEPT: &[&str] = &[
     "tenants",
     "tenant_hosts",
     "accounts",
+    "gone_accounts",
     "addresses",
     "photos",
     "usernames",

@@ -5,7 +5,7 @@
 	import TriangleAlert from '@lucide/svelte/icons/triangle-exclamation-point';
 	import Row from '#lib/account/Row.svelte';
 	import Timeline from '#lib/account/Timeline.svelte';
-	import { health, log, pairing, people, program, rights, settings } from '#lib/api.js';
+	import { deletion, health, log, pairing, people, program, rights, settings } from '#lib/api.js';
 	import { count } from '#lib/admin/access.js';
 	import { endingSoon } from '#lib/admin/effect.js';
 	import { fromHolder, read } from '#lib/admin/holder.js';
@@ -22,7 +22,7 @@
 	const LAST = 6;
 
 	const loaded = new Loaded(async () => {
-		const [known, found, { groups }, { invitations }, { programs }, { entries }, { settings: about, host }, { programs: its }, { askings }] = await Promise.all([
+		const [known, found, { groups }, { invitations }, { programs }, { entries }, { settings: about, host }, { programs: its }, { askings }, { programs: open }] = await Promise.all([
 			health.getHealth({}),
 			people.listPeople({}),
 			people.listGroups({}),
@@ -31,7 +31,8 @@
 			log.listEntries({}),
 			settings.getSettings({}),
 			rights.listRights({}),
-			pairing.listPairings({})
+			pairing.listPairings({}),
+			deletion.listOpenDeletions({})
 		]);
 		const ending = its.flatMap((r) => endingSoon(r.grants, SOON)).map((g) => read(fromHolder(g.holder)));
 		const names = await namesOf(ending.map((h) => (h.kind === 'person' ? h.id : '')), found.people);
@@ -50,7 +51,7 @@
 				figure(groups.length, 'group', 'groups', '/admin/groups'),
 				figure(programs.length, 'program', 'programs', '/admin/programs')
 			],
-			state: stateOf(known, found.people, found.more, programs, { rights: its, names: new Map([...names, ...groupNames(groups), ...programNames(programs)]) }, askings)
+			state: stateOf(known, found.people, found.more, programs, { rights: its, names: new Map([...names, ...groupNames(groups), ...programNames(programs)]) }, askings, open)
 		};
 	});
 </script>

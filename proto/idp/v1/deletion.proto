@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package idp.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// DeletionService says where something may be left of people whose accounts are
+// gone for good, for administrators. idp has no names for them any more
+// (specs/018-open-deletions/spec.md).
+service DeletionService {
+  rpc ListOpenDeletions(ListOpenDeletionsRequest) returns (ListOpenDeletionsResponse);
+  // Somebody has looked, and nothing is left of this account in the program.
+  // Refused for a program that says so itself.
+  rpc CloseDeletion(CloseDeletionRequest) returns (CloseDeletionResponse);
+}
+
+message ListOpenDeletionsRequest {}
+
+message ListOpenDeletionsResponse {
+  // Only programs that may still have somebody.
+  repeated OpenDeletions programs = 1;
+}
+
+// How idp learns that a program has cleared up.
+enum ClearingUp {
+  CLEARING_UP_UNSPECIFIED = 0;
+  // It names all its accounts whenever it compares them with idp. Whoever is
+  // missing there is cleared up after.
+  CLEARING_UP_SAID = 1;
+  // It hears who is gone, and does not say which accounts it has.
+  CLEARING_UP_NOT_SAID = 2;
+  // It does not ask what has happened, so it has not heard of it either.
+  CLEARING_UP_NOT_HEARD = 3;
+}
+
+message OpenDeletions {
+  string program_id = 1;
+  ClearingUp clearing_up = 2;
+  // All of them.
+  int64 count = 3;
+  // The first hundred, whoever is gone for the longest time first.
+  repeated GoneAccount accounts = 4;
+}
+
+message GoneAccount {
+  // The program knows the account by it: `sub` in what idp has told it.
+  string id = 1;
+  google.protobuf.Timestamp gone_at = 2;
+}
+
+message CloseDeletionRequest {
+  string program_id = 1;
+  string account_id = 2;
+}
+
+message CloseDeletionResponse {}

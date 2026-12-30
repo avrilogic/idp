@@ -1,9 +1,12 @@
+import type { Timestamp } from '@bufbuild/protobuf/wkt';
+import { ClearingUp, type OpenDeletions } from '../gen/idp/v1/deletion_pb.js';
 import { HealthState, type GetHealthResponse } from '../gen/idp/v1/health_pb.js';
 import type { Asking } from '../gen/idp/v1/pairing_pb.js';
 import type { Person } from '../gen/idp/v1/people_pb.js';
 import type { Program } from '../gen/idp/v1/program_pb.js';
 import type { ProgramRights } from '../gen/idp/v1/rights_pb.js';
 import type { Part } from '../account/protection.js';
+import { count } from './access.js';
 import { endingSoon, untilText } from './effect.js';
 import { describe } from './health.js';
 
@@ -32,6 +35,11 @@ export const SOON = 3;
 const small = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 const seen = { [HealthState.GOOD]: 'on', [HealthState.LATE]: 'low', [HealthState.OFF]: 'off', [HealthState.UNSPECIFIED]: 'off' } as const;
 
+/** A program that says itself when it has cleared up has so many days before it stands on the first page. */
+const CLEARS_UP = 1;
+const DAY = 86400;
+const daysSince = (t: Timestamp | undefined) => (Date.now() / 1000 - Number(t?.seconds ?? 0)) / DAY;
+
 /** What programs say about roles, and what people, groups and programs are called, by id. */
 interface Roles {
 	rights: ProgramRights[];
@@ -39,7 +47,7 @@ interface Roles {
 }
 
 /** Whether all is well, and what is worth a look. `more`: there are more people than these. */
-export function stateOf({ items }: GetHealthResponse, people: Person[], more: boolean, programs: Program[], roles: Roles = { rights: [], names: new Map() }, askings: Asking[] = []): State {
+export function stateOf({ items }: GetHealthResponse, people: Person[], more: boolean, programs: Program[], roles: Roles = { rights: [], names: new Map() }, askings: Asking[] = [], deletions: OpenDeletions[] = []): State {
 	const todos: Todo[] = [];
 	for (const item of items) {
 		// The journal comes with the backup and says nothing of its own then.
@@ -70,6 +78,16 @@ export function stateOf({ items }: GetHealthResponse, people: Person[], more: bo
 	}
 
 	const called = new Map(programs.map((p) => [p.id, p.settings?.name ?? p.id]));
+	for (const d of deletions) {
+		const itself = d.clearingUp === ClearingUp.SAID;
+		if (itself && daysSince(d.accounts[0]?.goneAt) < CLEARS_UP) continue;
+		todos.push({
+			title: `${called.get(d.programId) ?? d.programId} may still have ${count(Number(d.count), 'deleted account', 'deleted accounts')}`,
+			text: itself ? 'It has heard of it, and has not cleared up yet.' : 'It does not say whether it has cleared up. Look there, and tick it off here.',
+			href: `/admin/programs/${d.programId}#deleted`,
+			urgent: false
+		});
+	}
 	for (const r of roles.rights) {
 		const [name, page] = [called.get(r.programId) ?? r.title, `/admin/programs/${r.programId}`];
 		if (r.waiting) {

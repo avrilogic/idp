@@ -66,8 +66,8 @@ use axum::{Extension, Router};
 use connectrpc::PeerAddr;
 use connectrpc::{ConnectRpcService, Limits};
 use idp_api::v1::{
-    AddressServiceExt, AgentServiceExt, ChannelServiceExt, FactorServiceExt, HealthServiceExt,
-    JoinServiceExt, LogServiceExt, MailServiceExt, MeServiceExt, MoveServiceExt,
+    AddressServiceExt, AgentServiceExt, ChannelServiceExt, DeletionServiceExt, FactorServiceExt,
+    HealthServiceExt, JoinServiceExt, LogServiceExt, MailServiceExt, MeServiceExt, MoveServiceExt,
     NotificationServiceExt, OutpostServiceExt, PairingServiceExt, PeopleServiceExt,
     ProgramServiceExt, RecoveryServiceExt, ReportServiceExt, RightsServiceExt, SettingsServiceExt,
     SignInServiceExt, UpstreamServiceExt, VisitServiceExt,
@@ -92,7 +92,7 @@ use crate::pairing::Lines;
 use crate::seal::Keys;
 use crate::sites::Sites;
 
-const SERVICES: [&str; 21] = [
+const SERVICES: [&str; 22] = [
     "HealthService",
     "SignInService",
     "JoinService",
@@ -114,6 +114,7 @@ const SERVICES: [&str; 21] = [
     "AgentService",
     "ReportService",
     "NotificationService",
+    "DeletionService",
 ];
 
 /// Given by whoever builds the image.
@@ -669,6 +670,8 @@ impl Parts {
             programs: in_programs,
         };
         let rpc = NotificationServiceExt::register(Arc::new(notifications), rpc);
+        let deletions = stream::rpc::Handler(self.streams.clone());
+        let rpc = DeletionServiceExt::register(Arc::new(deletions), rpc);
         let rpc = ConnectRpcService::new(rpc)
             .with_limits(
                 Limits::default()

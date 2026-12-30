@@ -770,7 +770,8 @@ impl provider::Store for Store {
     async fn connected(&self, t: TenantId, id: &str) -> Result<(i64, Option<i64>)> {
         let mut tx = self.0.tenant(t).await?;
         let found = sqlx::query_as(
-            "SELECT (SELECT count(*) FROM client_accounts WHERE tenant_id = $1 AND client_id = $2), \
+            "SELECT (SELECT count(*) FROM client_accounts k JOIN accounts a ON a.tenant_id = $1 AND a.id = k.account_id \
+                     WHERE k.tenant_id = $1 AND k.client_id = $2), \
                     (SELECT kept_there FROM streams WHERE tenant_id = $1 AND client_id = $2)",
         );
         let found = found.bind(t.0).bind(id);

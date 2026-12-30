@@ -208,7 +208,7 @@ noticed at the side that must act.
 | CAEP `session-established` | see above |
 | CAEP `session-revoked`, one session | ends that `sid` |
 | RISC `account-disabled`, `account-enabled` | locks or unlocks the local account: sessions, API keys and open streams end. Said as well when somebody may not use this service any more: for the service both are the same |
-| RISC `account-purged` | locks it, forgets name and address, tells the service's admin; the data stays until the service's own rule removes it |
+| RISC `account-purged` | locks it, forgets name and address, and [clears up after it](programs.md#gone-for-good); what is left of it there is for the service to say |
 | CAEP `token-claims-change` | new name, address, username |
 | SSF `verification` | proof that the channel works from end to end; once an hour |
 
@@ -259,7 +259,8 @@ name, address and username. The service takes it over in one transaction and goe
 | a session announced up to number N, or in an earlier `epoch`, is not in the picture | the service ends it |
 | a session announced later | left alone: its sign-in is still under way |
 | an account is suspended, renamed, active again | as the event would have done. So a lost "account disabled" is made good, too, and API keys stop |
-| an account idp does not know | locked, and reported to the service's admin |
+| an account that idp has deleted for good, however long ago | the service [clears up after it](programs.md#gone-for-good). So an old backup of a service brings nobody back |
+| an account idp does not know | locked, and reported to the service's admin. Nothing is deleted: an idp that was put back to an older state says the same |
 | idp has a session the service does not know | idp ends it, if it was redeemed more than 5 min ago |
 
 A stream unread for 30 days is closed; then the comparison is the only way back in.
