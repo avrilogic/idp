@@ -88,7 +88,7 @@ when something is wrong in [operations](docu/operations.md).
 There is no ready image. You build it from this repository, and so you know what is in it:
 
 ```sh
-docker build -t idp:1.4.0 --build-arg VERSION=1.4.0 .
+docker build -t idp:1.5.0 --build-arg VERSION=1.5.0 .
 ```
 
 Version numbers follow [Semantic Versioning](docu/releases.md); what changed is in the [changelog](CHANGELOG.md).
