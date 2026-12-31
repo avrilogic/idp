@@ -2,6 +2,15 @@
 
 What changed for people who run idp or connect a program. The rules for the numbers: [docu/releases.md](docu/releases.md).
 
+## 1.5.1 (2026-12-31)
+
+Only for those who run two instances. Changes no tables.
+
+- **When an old state of the machine that writes is started, the other instance takes over by itself every time,** if there is a witness. It could happen that the old one told the witness that it goes on alone,
+  a moment before it noticed that its copy has more than it has itself. Nobody was answered with old data, but then nobody was answered at all until somebody ran `take-over`.
+  Now it compares first ([how](docu/instances.md)).
+- An instance that starts while the other one is silent waits five seconds for it, also after `idp instance alone`.
+
 ## 1.5.0 (2026-12-31)
 
 Changes the tables (migration 0028). Version 1.4 runs on them.

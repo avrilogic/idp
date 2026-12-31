@@ -70,6 +70,7 @@ fn first() -> View {
         witness: Watch::None,
         arrived: false,
         lost: false,
+        compared: true,
     }
 }
 
@@ -162,14 +163,19 @@ fn nobody_writes_at_a_start_without_having_asked() {
         ..first()
     };
     assert_eq!(next(&v), Step::Open, "the witness agrees, nobody objects");
-    // The word of a person holds until the copy is there again.
-    let v = View {
+    // The word of a person holds until the copy is there again. So the copy has
+    // to have the time to say that it is.
+    let by_word = |gone| View {
         base: writes(alone(true), false, Copy::Missing),
+        gone,
         ..first()
     };
-    assert_eq!(next(&v), Step::Open);
+    assert_eq!(next(&by_word(SILENT)), Step::Open);
+    let waits = Step::Close(Why::NobodyAnswers);
+    assert_eq!(next(&by_word(Duration::ZERO)), waits);
     let v = View {
         base: writes(alone(false), false, Copy::Missing),
+        gone: SILENT,
         ..first()
     };
     assert_eq!(
@@ -414,6 +420,29 @@ fn an_old_state_of_the_writer_stays_closed() {
                 ..first()
             };
             assert_eq!(next(&v), Step::Close(Why::Lost), "{v:?}");
+        }
+    }
+    // It is not known yet: the copy has answered while this one was looking, or
+    // does not reach its own database. Then neither its yes counts nor that of
+    // the witness, and the witness hears nothing of going on alone.
+    let no_database = Said {
+        standing: None,
+        open: false,
+        copies: false,
+        alone: false,
+    };
+    for other in [copy_said(7, 1), Some(no_database)] {
+        for witness in [Watch::None, line(7, 1, false)] {
+            for own in [standing(7, 1), alone(true)] {
+                let v = View {
+                    base: writes(own.clone(), own.alone.is_none(), Copy::Missing),
+                    other: other.clone(),
+                    witness: witness.clone(),
+                    compared: false,
+                    ..first()
+                };
+                assert_eq!(next(&v), Step::Close(Why::NobodyAnswers), "{v:?}");
+            }
         }
     }
     // Older than that: the number says it.

@@ -189,6 +189,7 @@ impl World {
             arrived: m.arrived,
             // A snapshot comes back only in the tables of `tests.rs`.
             lost: false,
+            compared: true,
         }
     }
 

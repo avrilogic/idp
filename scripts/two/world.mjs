@@ -151,6 +151,21 @@ class Machine {
 		return stdout.trim();
 	}
 
+	/** Nobody reads this table until the function that comes back is called. */
+	async lock(table) {
+		const at = ['-h127.0.0.1', `-p${this.ports.db}`, '-Upostgres', '-didp', '-Atq'];
+		const psql = spawn(join(PGBIN, 'psql'), at, { stdio: ['pipe', 'pipe', 'ignore'] });
+		psql.stdin.write(`BEGIN; LOCK TABLE ${table}; SELECT 'locked';\n`);
+		await new Promise((done) => psql.stdout.once('data', done));
+		return () => psql.stdin.end();
+	}
+
+	/** Its idp waits for a table that is locked. */
+	async waits() {
+		const sql = "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'idp instance' AND wait_event_type = 'Lock'";
+		return (await this.sql(sql, 'postgres', 'postgres')) !== '0';
+	}
+
 	get env() {
 		const { world, n } = this;
 		const two = {

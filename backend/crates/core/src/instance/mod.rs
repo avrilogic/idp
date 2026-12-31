@@ -176,6 +176,9 @@ pub struct View {
     pub arrived: bool,
     /// My copy has changes of mine that I do not have.
     pub lost: bool,
+    /// Whether that is known: what the other one says now, it had said before I
+    /// looked at my own database.
+    pub compared: bool,
 }
 
 /// Why nobody is answered here.
@@ -250,6 +253,15 @@ fn decide(v: &View) -> Step {
     }
 }
 
+/// Whether the other one could have said no: that it has more than I do (T55).
+/// It is silent and had time to answer, or cannot know.
+fn asked(v: &View) -> bool {
+    match &v.other {
+        Some(said) if said.standing.is_some() => v.compared,
+        _ => v.gone >= SILENT,
+    }
+}
+
 /// Whether somebody else says that `s` still counts.
 fn agreed(v: &View, s: &Standing) -> bool {
     let other = v.other.as_ref().is_some_and(|said| {
@@ -258,9 +270,7 @@ fn agreed(v: &View, s: &Standing) -> bool {
                 theirs.term < s.term || (theirs.term == s.term && theirs.writer == s.writer)
             })
     });
-    // The witness alone counts only if the other one had time to say no.
-    let asked = v.other.is_some() || v.gone >= SILENT;
-    let line = v.witness.line().filter(|_| asked);
+    let line = v.witness.line().filter(|_| asked(v));
     other || line.is_some_and(|l| l.term == s.term && l.writer == s.writer)
 }
 
@@ -329,7 +339,9 @@ fn writer(v: &View, s: &Standing, waits: bool, copy: Copy) -> Step {
         return Step::Close(Why::Old);
     }
     let by_person = s.alone.as_ref().is_some_and(|a| a.by_person);
-    if !v.open && !by_person && !agreed(v, s) {
+    // Before that nothing may change, the line of the witness least of all: the
+    // copy could not take over any more.
+    if !v.open && !(asked(v) && (by_person || agreed(v, s))) {
         return Step::Close(Why::NobodyAnswers);
     }
 

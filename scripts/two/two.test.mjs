@@ -102,7 +102,13 @@ describe('two instances', { concurrency: true }, () => {
 		rmSync(a.data, { recursive: true });
 		renameSync(old, a.data);
 		await a.startDb();
+		// What the copy says first arrives while it still looks at its own database. So it cannot know yet whether
+		// the copy has more, and must neither open nor tell the witness that it goes on alone.
+		const unlock = await a.lock('installation');
 		a.start();
+		await until('it looks at its database', 15, () => a.waits());
+		await sleep(500);
+		unlock();
 		// Its number is the right one, and the witness agrees. The copy does not.
 		await until('it says that it is old', 15, async () => /an old state of the machine/.test(await a.status()));
 		assert.equal(await a.open(), false);

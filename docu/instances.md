@@ -107,6 +107,8 @@ find the other one dead by itself. No command, no data, no key goes there.
 
 The number is a time in milliseconds, at least one more than the last. So the word of a person (`idp instance alone`, `take-over`) is above everything that came before, also above what a lost database had. And a number alone does not make a writer:
 an instance that comes back from **an old snapshot** has the right number, but its copy has more than it has itself. It says so and stays closed; what the copy has counts.
+Until that is compared, it does nothing: it does not open, and it tells the witness nothing. A yes of the copy that arrives while an instance still looks at its own database
+does not count yet, and one that hears nothing gives the copy five seconds to answer. That also holds when a person has said `idp instance alone`.
 
 ### 3: the second signs people in from a copy
 

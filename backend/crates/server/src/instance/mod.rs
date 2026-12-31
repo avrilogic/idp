@@ -334,7 +334,11 @@ impl Instance {
                 && (o.which.is_none() || look.which.is_none() || o.which == look.which)
         };
         let theirs = s.other.fresh().filter(ours);
-        let has_more = before.filter(ours).is_some_and(|o| {
+        let before = before.filter(ours);
+        // It may have answered while I was looking.
+        let said = |o: &Option<State>| o.as_ref().and_then(|o| Some((o.term?, o.writer)));
+        let compared = said(&before) == said(&theirs);
+        let has_more = before.is_some_and(|o| {
             let same = look.base.standing().is_some_and(|mine| {
                 o.term == Some(mine.term) && o.writer == mine.writer && mine.writer == me
             });
@@ -376,6 +380,7 @@ impl Instance {
             },
             arrived: m.arrived,
             lost: m.lost,
+            compared,
         }
     }
 
