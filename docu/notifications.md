@@ -58,6 +58,8 @@ shows the same settings of every program somebody uses, one below the other, and
 - **A program that is not reached** is grey, and nothing of it can be changed until it is back. What it tells people goes on as before.
 - **Quiet everywhere** sets *Only what is urgent* in idp and in every program that is reached, and says which were not. It does not follow later: a program
   that was away keeps what it had.
+- **Phones and browsers.** A program can show its news there as well, also when no page is open. Then a column says which kinds do, and a line how many devices
+  somebody has signed up. That is done in the program: a browser asks for each address by itself, and idp learns the number and nothing else ([019](../specs/019-devices-of-programs/spec.md)).
 - **A program that cannot be asked** stands there with that remark. It needs idp-kit with a [channel](programs.md#settings-on-the-page-of-idp).
 
 ### The address a program knows
@@ -116,4 +118,5 @@ flowchart LR
 **A new kind** needs a line in each function of `Kind`, one in `write_kind` of `server/src/notification/rpc.rs` and in `proto/idp/v1/notification.proto`, and its words in
 `webui/src/lib/notifications/kinds.ts`. The compiler and the tests name what is missing.
 
-**Another way**, such as push to a phone, is a field of its own in `Way`, a column on the page and a sender beside the outbox. It is not built.
+**Another way**, such as push to a phone for what idp itself tells, is a field of its own in `Way`, a list of devices and a sender beside the outbox. It is not built.
+The column for it is there: programs that show news on devices have it.

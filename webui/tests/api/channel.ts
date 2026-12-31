@@ -72,13 +72,13 @@ export async function channel(
 	return { welcome: first.value?.what.case, over, leave };
 }
 
-/** A program with a few kinds of news. Its rule: what guards the account stays. */
-export function settings() {
+/** A program with a few kinds of news. Its rule: what guards the account stays. With `devices`, it shows news on so many. */
+export function settings(devices?: number) {
 	const kinds = [
 		{ kind: 'comments', name: 'Comments', text: 'Somebody writes under your note', heading: 'Your notes', listed: true, mail: MailWay.DAILY },
 		{ kind: 'shares', name: 'Shared with you', text: 'Somebody lets you read or write', heading: 'Your notes', listed: true, mail: MailWay.AT_ONCE },
 		{ kind: 'storage', name: 'Storage', text: 'Your notebook is nearly full', heading: 'Your notebook', listed: true, mail: MailWay.AT_ONCE }
-	].map((k) => ({ ...k, mails: [MailWay.AT_ONCE, MailWay.DAILY, MailWay.NEVER] }));
+	].map((k) => ({ ...k, mails: [MailWay.AT_ONCE, MailWay.DAILY, MailWay.NEVER], push: k.mail === MailWay.AT_ONCE }));
 	const now = { preset: WaysPreset.QUIET, kinds };
 	const asked: Question[] = [];
 	const ways = (): What => ({
@@ -87,7 +87,9 @@ export function settings() {
 			preset: now.preset,
 			ways: now.kinds,
 			always: ['Somebody signs in to your notebook from a new place', 'Your notebook is moved or deleted'],
-			page: '/settings/notifications'
+			page: '/settings/notifications',
+			withPush: devices !== undefined,
+			devices
 		}
 	});
 	const answer = (q: Question): What => {
@@ -98,6 +100,13 @@ export function settings() {
 			const one = now.kinds.find((k) => k.kind === kind);
 			if (!one) return { case: 'refusal', value: { code: RefusalCode.NOT_ALLOWED, text: 'this guards your notebook, so it always comes' } };
 			Object.assign(one, { listed, mail });
+			now.preset = WaysPreset.OWN;
+		}
+		if (q.ask.case === 'push') {
+			const { kind, push } = q.ask.value;
+			const one = now.kinds.find((k) => k.kind === kind);
+			if (!one) return { case: 'refusal', value: { code: RefusalCode.NOT_ALLOWED, text: 'this guards your notebook, so it always comes' } };
+			one.push = push;
 			now.preset = WaysPreset.OWN;
 		}
 		return ways();

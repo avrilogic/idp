@@ -67,6 +67,9 @@ switch that off first.
 The programs you use stand on the same page, each with its own settings. What you change there counts in the program at once. A grey one is not reached at
 the moment; try again later. *Quiet everywhere* leaves only what is urgent, in idp and in all of them that are reached. [More](notifications.md).
 
+Some programs show their news on your phone or in your browser as well, also when no page is open. For them there is a column *On devices*. Signing a device up
+is done in the program itself; a link leads there.
+
 ![The settings of a program among the others, on the page of idp](images/ways.webp)
 
 ## Keys and agents

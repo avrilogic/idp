@@ -9,7 +9,7 @@
 	import type { OwnProgram } from '#lib/gen/idp/v1/notification_pb.js';
 	import type { MailWay, WaysPreset } from '#lib/gen/idp/v1/ways_pb.js';
 	import Section from '#lib/look/Section.svelte';
-	import { partsOf, type Said } from './places.js';
+	import { devicesOf, partsOf, type Said } from './places.js';
 	import WaysForm from './WaysForm.svelte';
 
 	let {
@@ -20,7 +20,8 @@
 		again,
 		knowsBy,
 		choosePreset,
-		choose
+		choose,
+		choosePush
 	}: {
 		program: OwnProgram;
 		said: Said;
@@ -30,6 +31,7 @@
 		knowsBy: (address: string) => unknown;
 		choosePreset: (preset: WaysPreset) => unknown;
 		choose: (kind: string, way: { listed: boolean; mail: MailWay }) => unknown;
+		choosePush: (kind: string, push: boolean) => unknown;
 	} = $props();
 
 	const primary = $derived(addresses.find((a) => a.primary)?.id ?? '');
@@ -39,15 +41,25 @@
 {#if said.is === 'there'}
 	{@const { ways, link } = said}
 	{#if ways.withoutMail}<p class="place-note">{program.name} sends no mails at the moment. What you choose here counts once it does.</p>{/if}
+	{#if ways.withPush}
+		<p class="place-note">
+			<span>
+				{devicesOf(program.name, ways.devices)}
+				{#if link}<a href={link} target="_blank" rel="noopener" class="underline underline-offset-4">{ways.devices ? 'Add or remove one there' : 'Sign one up there'}</a>.{/if}
+			</span>
+		</p>
+	{/if}
 	<WaysForm
 		of="of-{program.id}"
 		place={program.name}
 		preset={ways.preset}
 		parts={partsOf(ways)}
 		always={ways.always}
+		push={ways.withPush}
 		disabled={busy}
 		{choosePreset}
-		choose={(kind, change) => {
+		choose={(kind, { push, ...change }) => {
+			if (push !== undefined) return choosePush(kind, push);
 			const { listed, mail } = ways.ways.find((w) => w.kind === kind)!;
 			return choose(kind, { listed, mail, ...change });
 		}}

@@ -103,6 +103,7 @@ const SIGNED_IN: &[&str] = &[
     "/idp.v1.NotificationService/GetProgramWays",
     "/idp.v1.NotificationService/ChooseProgramPreset",
     "/idp.v1.NotificationService/ChooseProgramWay",
+    "/idp.v1.NotificationService/ChooseProgramPush",
 ];
 
 const ADMIN: &[&str] = &[

@@ -35,6 +35,14 @@ sequenceDiagram
 - **A channel lives as long as its token, 10 minutes.** Then idp asks nothing new over it, waits for the answers that are under way, and ends it. The program opens the next one at once. A question that comes in between waits for
   it, within its 3 seconds.
 
+## Devices
+
+Since [019](../../019-devices-of-programs/spec.md). A program that shows news on phones and browsers says `with_push`, how many of them this person has signed up (`devices`), and with each kind whether they show it (`push`).
+
+- Changing that is the question `push` (`AskPush`), with the kind and *yes* or *no*. The answer is the same as for the others: how all go then.
+- It is a question of its own, not a field more in `way`: an older kit would ignore the field, do the rest, and idp would say that it is done. A question that it does not know it leaves without an answer, and then idp says that nothing was changed.
+- Signing a device up and off happens in the program. idp learns the number, and nothing else about them.
+
 ## Refusals of the program
 
 | Code | When | The page |
@@ -46,4 +54,4 @@ sequenceDiagram
 ## What idp accepts of an answer
 
 Lengths are cut, not refused: name 60, sentence 200, heading 60 characters, one line each. At most 40 kinds and 20 lines about what always comes. Without a name it counts as its `kind`. A way that is not among the ones to
-choose from makes the kind drop out. `page` is a path of the program (`/…`, not `//…`) and is put behind the address that idp has for the program.
+choose from makes the kind drop out. At most 99 devices, and none of a program without `with_push`. `page` is a path of the program (`/…`, not `//…`) and is put behind the address that idp has for the program.

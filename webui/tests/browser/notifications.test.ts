@@ -129,10 +129,13 @@ it('lets people set what their programs tell them (specs/017)', async () => {
 		await fetch(`${site}/oauth/token`, { method: 'POST', body: new URLSearchParams({ grant_type: 'client_credentials', client_id: notes.id, client_secret: notes.secret! }) })
 	).json()) as { access_token: string };
 	await fetch(`${site}/events/compare`, { method: 'POST', headers: { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' }, body: '{}' });
-	const it = settings();
+	// It shows news on devices as well (specs/019), and Digest does not.
+	const it = settings(2);
 	await channel(notes, it.answer, { url: site });
 	const digest = settings();
 	(await channel(programs['Digest']!, digest.answer, { url: site })).leave();
+	const away = async () => !(await there.notification.listOwnPrograms({})).programs.find((p) => p.name === 'Digest')!.there;
+	await b.until('Digest to be away', away);
 
 	await size(1280);
 	await b.send('Network.clearBrowserCookies');
@@ -168,6 +171,9 @@ it('lets people set what their programs tell them (specs/017)', async () => {
 	await b.until('no mails with comments', async () => it.now.kinds[0]!.mail === 3);
 	await b.click('Comments, in Field Notes');
 	await b.until('no comments at all', async () => !it.now.kinds[0]!.listed);
+	await b.click('Comments, on your devices');
+	await b.until('comments on the devices', async () => it.now.kinds[0]!.push);
+	await b.sees('2 of your devices show news of Field Notes.');
 	await b.click('The address that Field Notes knows');
 	await b.choose(second);
 	await b.sees('Field Notes knows you by it from now on');

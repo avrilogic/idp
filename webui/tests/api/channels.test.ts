@@ -67,6 +67,33 @@ it('a program answers for itself, and idp keeps nothing (T67)', async () => {
 	expect(await own(b)).toMatchObject([{ canBeAsked: true, there: false }]);
 }, 30_000);
 
+it('a program shows news on devices as well (specs/019, T67)', async () => {
+	const { browser: b } = await newPerson();
+	const notes = await used(b);
+	const it = settings(2);
+	const open = await channel(notes, it.answer);
+	const shown = async () => {
+		const { ways } = await b.notification.getProgramWays({ programId: notes.id });
+		return [ways!.withPush, ways!.devices, ways!.ways.map((w) => w.push)];
+	};
+	expect(await shown()).toEqual([true, 2, [false, true, true]]);
+	const changed = await b.notification.chooseProgramPush({ programId: notes.id, kind: 'comments', push: true });
+	expect([changed.ways!.ways[0]!.push, changed.ways!.ways[0]!.mail, it.now.kinds[0]!.push]).toEqual([true, MailWay.DAILY, true]);
+	const guards = b.notification.chooseProgramPush({ programId: notes.id, kind: 'account', push: false });
+	expect(await refused(guards, Code.FailedPrecondition)).toBe('this guards your notebook, so it always comes');
+	const { entries } = await b.log.listOwnEntries({});
+	expect(entries.filter((e) => e.action === 'notifications.choose_in_program').map((e) => e.after)).toEqual(['comments: on devices']);
+	open.leave();
+	// One without devices has no use for what it says about them.
+	const without = await channel(notes, settings().answer);
+	expect(await shown()).toEqual([false, 0, [false, false, false]]);
+	without.leave();
+	// One with an older kit does not know the question, and leaves it without an answer.
+	const older = await channel(notes, (q) => (q.ask.case === 'push' ? undefined! : settings().answer(q)));
+	await refused(b.notification.chooseProgramPush({ programId: notes.id, kind: 'comments', push: true }), Code.Unavailable);
+	older.leave();
+}, 30_000);
+
 it('what a program must not do (T66, T68)', async () => {
 	const { browser: b } = await newPerson();
 	const notes = await used(b);

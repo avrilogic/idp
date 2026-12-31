@@ -48,13 +48,19 @@ export function label(said: Said): string {
 /** Its kinds under their headings, in the order of the program. */
 export function partsOf(ways: ProgramWays): Part[] {
 	const parts: Part[] = [];
-	for (const { kind: id, name, text, heading, listed, mail, mails } of ways.ways) {
+	for (const { kind: id, name, text, heading, listed, mail, mails, push } of ways.ways) {
 		const title = heading || 'What it tells you';
 		let part = parts.find((p) => p.title === title);
 		if (!part) parts.push((part = { id: `part-${parts.length}`, title, lines: [] }));
-		part.lines.push({ id, name, text, listed, mail, mails });
+		part.lines.push({ id, name, text, listed, mail, mails, push });
 	}
 	return parts;
+}
+
+/** How many devices show its news. They are signed up there, not here. */
+export function devicesOf(name: string, devices: number) {
+	if (!devices) return `None of your devices shows news of ${name} yet.`;
+	return devices === 1 ? `One of your devices shows news of ${name}.` : `${devices} of your devices show news of ${name}.`;
 }
 
 const and = new Intl.ListFormat('en', { type: 'conjunction' });

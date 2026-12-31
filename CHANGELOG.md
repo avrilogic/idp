@@ -2,6 +2,13 @@
 
 What changed for people who run idp or connect a program. The rules for the numbers: [docu/releases.md](docu/releases.md).
 
+## Next
+
+Changes no tables.
+
+- **A program that shows its news on phones and browsers has a column for it** on the page where you choose what your programs tell you, and says how many devices you have
+  signed up there. Signing one up is done in the program itself. It needs idp-kit 1.6; all other programs look as before ([how](docu/notifications.md#in-your-programs)).
+
 ## 1.4.0 (2026-12-30)
 
 Changes the tables (migration 0027). Version 1.3 runs on them.

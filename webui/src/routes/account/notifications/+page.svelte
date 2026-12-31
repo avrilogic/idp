@@ -183,6 +183,7 @@
 						knowsBy={(address) => knowsBy(program, address)}
 						choosePreset={(preset) => inProgram(program, () => notification.chooseProgramPreset({ programId: id, preset }))}
 						choose={(kind, way) => inProgram(program, () => notification.chooseProgramWay({ programId: id, kind, ...way }))}
+						choosePush={(kind, push) => inProgram(program, () => notification.chooseProgramPush({ programId: id, kind, push }))}
 					/>
 				{:else}
 					{@render ofIdp()}

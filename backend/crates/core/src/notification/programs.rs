@@ -35,6 +35,11 @@ pub enum Ask {
         listed: bool,
         mail: Mail,
     },
+    /// Whether their devices show one kind.
+    Push {
+        kind: String,
+        push: bool,
+    },
 }
 
 impl Ask {
@@ -50,6 +55,10 @@ impl Ask {
                     line(kind, 60),
                     mail.word()
                 ))
+            }
+            Ask::Push { kind, push } => {
+                let push = if *push { "on" } else { "not on" };
+                Some(format!("{}: {push} devices", line(kind, 60)))
             }
         }
     }
@@ -77,6 +86,9 @@ pub struct ProgramWays {
     pub without_mail: bool,
     /// Its own page for all this, as a path; empty: none.
     pub page: String,
+    /// It can show news on phones and browsers, and they signed up so many. None: it
+    /// has nothing like that.
+    pub devices: Option<u32>,
 }
 
 /// How one kind of news of a program comes.
@@ -90,10 +102,13 @@ pub struct ProgramWay {
     pub mail: Mail,
     /// What there is to choose from.
     pub mails: Vec<Mail>,
+    /// Their devices show it.
+    pub push: bool,
 }
 
 const MOST_KINDS: usize = 40;
 const MOST_ALWAYS: usize = 20;
+const MOST_DEVICES: u32 = 99;
 /// Characters of a name or a heading, and of a sentence.
 const NAME: usize = 60;
 const SENTENCE: usize = 200;
@@ -114,6 +129,7 @@ fn is_trick(c: char) -> bool {
 impl ProgramWays {
     /// A program can say anything. This is what we show of it (T66).
     fn checked(self) -> ProgramWays {
+        let has_devices = self.devices.is_some();
         let way = |w: ProgramWay| {
             let (kind, name) = (line(&w.kind, NAME), line(&w.name, NAME));
             // Another name than the one it goes by there could not be chosen.
@@ -126,6 +142,7 @@ impl ProgramWays {
                 listed: w.listed,
                 mail: w.mail,
                 mails: w.mails,
+                push: w.push && has_devices,
             })
         };
         let always = self.always.iter().map(|a| line(a, SENTENCE));
@@ -143,6 +160,7 @@ impl ProgramWays {
             always: always.filter(|a| !a.is_empty()).take(MOST_ALWAYS).collect(),
             without_mail: self.without_mail,
             page: if path { self.page } else { String::new() },
+            devices: self.devices.map(|n| n.min(MOST_DEVICES)),
         }
     }
 }
@@ -261,6 +279,7 @@ mod tests {
             listed: true,
             mail,
             mails: vec![Mail::AtOnce, Mail::Daily],
+            push: true,
         }
     }
 
@@ -281,6 +300,7 @@ mod tests {
             always: vec!["Your password changes".into(), " \n".into(), long.clone()],
             without_mail: false,
             page: "/account/notifications".into(),
+            devices: None,
         };
         let shown = said.clone().checked();
         let names: Vec<_> = shown.ways.iter().map(|w| (&*w.kind, &*w.name)).collect();
@@ -294,6 +314,15 @@ mod tests {
         assert_eq!(shown.always.len(), 2);
         assert_eq!(shown.always[1].len(), SENTENCE);
         assert_eq!(shown.page, "/account/notifications");
+        let push = |s: &ProgramWays| s.ways.iter().any(|w| w.push);
+        assert!(!push(&shown), "it has no devices");
+        let devices = Some(u32::MAX);
+        let shown = ProgramWays {
+            devices,
+            ..said.clone()
+        }
+        .checked();
+        assert_eq!((push(&shown), shown.devices), (true, Some(99)));
 
         for page in [
             "//evil.test",
@@ -330,6 +359,12 @@ mod tests {
             mail: Mail::Never,
         };
         assert_eq!(way.words().unwrap(), "comments: not listed, mail never");
+        let push = |push| Ask::Push {
+            kind: "comments".into(),
+            push,
+        };
+        assert_eq!(push(true).words().unwrap(), "comments: on devices");
+        assert_eq!(push(false).words().unwrap(), "comments: not on devices");
         assert_eq!(Ask::Preset(Preset::Quiet).words().unwrap(), "quiet");
         assert_eq!(Ask::Ways.words(), None, "nobody changed anything");
     }

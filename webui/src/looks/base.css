@@ -1738,6 +1738,12 @@
 	font-weight: 600;
 	color: var(--muted-foreground);
 }
+.ways[data-push] li {
+	grid-template-columns: auto minmax(0, 1fr) 56px 76px 200px;
+}
+.ways[data-push] .ways-head {
+	grid-template-columns: minmax(0, 1fr) 56px 76px 200px;
+}
 .ways li {
 	padding-block: 13px;
 	border-top: 1px solid var(--border);
@@ -1980,7 +1986,8 @@
 	.ways-head {
 		display: none;
 	}
-	.ways li {
+	.ways li,
+	.ways[data-push] li {
 		grid-template-columns: auto minmax(0, 1fr);
 	}
 	.ways li > :nth-child(n + 3) {

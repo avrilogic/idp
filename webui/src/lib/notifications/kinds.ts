@@ -50,11 +50,11 @@ export const presetNames: Record<WaysPreset, string> = {
 	[WaysPreset.OWN]: 'My own choice'
 };
 
-/** What there is to choose from, in idp or in a program. */
-export const presets = (place: string) =>
+/** What there is to choose from, in idp or in a program; `push`: it has devices as well. */
+export const presets = (place: string, push = false) =>
 	[
 		[WaysPreset.QUIET, `The rest waits in ${place}, or comes in one mail a day`],
-		[WaysPreset.ALL, 'At once, whenever something happens'],
+		[WaysPreset.ALL, `At once, whenever something happens${push ? ', and on your devices' : ''}`],
 		[WaysPreset.OWN, 'As it is set below']
 	].map(([id, text]) => ({ id: id as WaysPreset, name: presetNames[id as WaysPreset], text: text as string }));
 

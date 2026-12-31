@@ -142,6 +142,7 @@ fn write_program_ways(ways: ProgramWays) -> pb::ProgramWays {
         listed: w.listed,
         mail: write_mail(w.mail).into(),
         mails: w.mails.iter().map(|m| write_mail(*m).into()).collect(),
+        push: w.push,
         ..Default::default()
     };
     pb::ProgramWays {
@@ -150,6 +151,8 @@ fn write_program_ways(ways: ProgramWays) -> pb::ProgramWays {
         always: ways.always,
         without_mail: ways.without_mail,
         page: ways.page,
+        with_push: ways.devices.is_some(),
+        devices: ways.devices.unwrap_or_default(),
         ..Default::default()
     }
 }
@@ -165,6 +168,7 @@ fn read_program_ways(ways: pb::ProgramWays) -> ProgramWays {
             text: w.text,
             heading: w.heading,
             listed: w.listed,
+            push: w.push,
         })
     };
     ProgramWays {
@@ -173,6 +177,7 @@ fn read_program_ways(ways: pb::ProgramWays) -> ProgramWays {
         always: ways.always,
         without_mail: ways.without_mail,
         page: ways.page,
+        devices: ways.with_push.then_some(ways.devices),
     }
 }
 
@@ -217,6 +222,12 @@ fn write_question(q: Question) -> pb::Question {
             kind,
             listed,
             mail: write_mail(mail).into(),
+            ..Default::default()
+        }
+        .into(),
+        Ask::Push { kind, push } => pb::AskPush {
+            kind,
+            push,
             ..Default::default()
         }
         .into(),
@@ -445,6 +456,22 @@ impl pb::NotificationService for Handler {
         };
         let (_, ways) = self.ask(&ctx, r.program_id, ask).await?;
         Response::ok(pb::ChooseProgramWayResponse {
+            ways: write_program_ways(ways).into(),
+            ..Default::default()
+        })
+    }
+
+    async fn choose_program_push(
+        &self,
+        ctx: RequestContext,
+        r: ServiceRequest<'_, pb::ChooseProgramPushRequest>,
+    ) -> ServiceResult<pb::ChooseProgramPushResponse> {
+        let ask = Ask::Push {
+            kind: r.kind.to_owned(),
+            push: r.push,
+        };
+        let (_, ways) = self.ask(&ctx, r.program_id, ask).await?;
+        Response::ok(pb::ChooseProgramPushResponse {
             ways: write_program_ways(ways).into(),
             ..Default::default()
         })

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file idp/v1/channel.proto.
  */
 export const file_idp_v1_channel: GenFile = /*@__PURE__*/
-  fileDesc("ChRpZHAvdjEvY2hhbm5lbC5wcm90bxIGaWRwLnYxInUKC09wZW5SZXF1ZXN0Eh4KBWhlbGxvGAEgASgLMg0uaWRwLnYxLkhlbGxvSAASIAoGYW5zd2VyGAIgASgLMg4uaWRwLnYxLkFuc3dlckgAEhwKBGJlYXQYAyABKAsyDC5pZHAudjEuQmVhdEgAQgYKBHdoYXQifgoMT3BlblJlc3BvbnNlEiIKB3dlbGNvbWUYASABKAsyDy5pZHAudjEuV2VsY29tZUgAEiQKCHF1ZXN0aW9uGAIgASgLMhAuaWRwLnYxLlF1ZXN0aW9uSAASHAoEYmVhdBgDIAEoCzIMLmlkcC52MS5CZWF0SABCBgoEd2hhdCIqCgVIZWxsbxIhCghzdWJqZWN0cxgBIAMoDjIPLmlkcC52MS5TdWJqZWN0IgkKB1dlbGNvbWUiBgoEQmVhdCKpAQoIUXVlc3Rpb24SDgoGbnVtYmVyGAEgASgEEg8KB2FjY291bnQYAiABKAkSEAoIbGFuZ3VhZ2UYAyABKAkSHwoEd2F5cxgEIAEoCzIPLmlkcC52MS5Bc2tXYXlzSAASIwoGcHJlc2V0GAUgASgLMhEuaWRwLnYxLkFza1ByZXNldEgAEh0KA3dheRgGIAEoCzIOLmlkcC52MS5Bc2tXYXlIAEIFCgNhc2siCQoHQXNrV2F5cyIvCglBc2tQcmVzZXQSIgoGcHJlc2V0GAEgASgOMhIuaWRwLnYxLldheXNQcmVzZXQiRQoGQXNrV2F5EgwKBGtpbmQYASABKAkSDgoGbGlzdGVkGAIgASgIEh0KBG1haWwYAyABKA4yDy5pZHAudjEuTWFpbFdheSJpCgZBbnN3ZXISDgoGbnVtYmVyGAEgASgEEiMKBHdheXMYAiABKAsyEy5pZHAudjEuUHJvZ3JhbVdheXNIABIiCgdyZWZ1c2FsGAMgASgLMg8uaWRwLnYxLlJlZnVzYWxIAEIGCgR3aGF0IjoKB1JlZnVzYWwSIQoEY29kZRgBIAEoDjITLmlkcC52MS5SZWZ1c2FsQ29kZRIMCgR0ZXh0GAIgASgJIocBCgtQcm9ncmFtV2F5cxIiCgZwcmVzZXQYASABKA4yEi5pZHAudjEuV2F5c1ByZXNldBIgCgR3YXlzGAIgAygLMhIuaWRwLnYxLlByb2dyYW1XYXkSDgoGYWx3YXlzGAMgAygJEhQKDHdpdGhvdXRfbWFpbBgEIAEoCBIMCgRwYWdlGAUgASgJIpYBCgpQcm9ncmFtV2F5EgwKBGtpbmQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgR0ZXh0GAMgASgJEg8KB2hlYWRpbmcYBCABKAkSDgoGbGlzdGVkGAUgASgIEh0KBG1haWwYBiABKA4yDy5pZHAudjEuTWFpbFdheRIeCgVtYWlscxgHIAMoDjIPLmlkcC52MS5NYWlsV2F5Kj0KB1N1YmplY3QSFwoTU1VCSkVDVF9VTlNQRUNJRklFRBAAEhkKFVNVQkpFQ1RfTk9USUZJQ0FUSU9OUxABKoABCgtSZWZ1c2FsQ29kZRIcChhSRUZVU0FMX0NPREVfVU5TUEVDSUZJRUQQABIbChdSRUZVU0FMX0NPREVfTk9fQUNDT1VOVBABEhwKGFJFRlVTQUxfQ09ERV9OT1RfQUxMT1dFRBACEhgKFFJFRlVTQUxfQ09ERV9OT1RfTk9XEAMyRwoOQ2hhbm5lbFNlcnZpY2USNQoET3BlbhITLmlkcC52MS5PcGVuUmVxdWVzdBoULmlkcC52MS5PcGVuUmVzcG9uc2UoATABQmkKCmNvbS5pZHAudjFCDENoYW5uZWxQcm90b1ABWhRpZHAvZ2VuL2lkcC92MTtpZHB2MaICA0lYWKoCBklkcC5WMcoCBklkcFxWMeICEklkcFxWMVxHUEJNZXRhZGF0YeoCB0lkcDo6VjFiBnByb3RvMw", [file_idp_v1_ways]);
+  fileDesc("ChRpZHAvdjEvY2hhbm5lbC5wcm90bxIGaWRwLnYxInUKC09wZW5SZXF1ZXN0Eh4KBWhlbGxvGAEgASgLMg0uaWRwLnYxLkhlbGxvSAASIAoGYW5zd2VyGAIgASgLMg4uaWRwLnYxLkFuc3dlckgAEhwKBGJlYXQYAyABKAsyDC5pZHAudjEuQmVhdEgAQgYKBHdoYXQifgoMT3BlblJlc3BvbnNlEiIKB3dlbGNvbWUYASABKAsyDy5pZHAudjEuV2VsY29tZUgAEiQKCHF1ZXN0aW9uGAIgASgLMhAuaWRwLnYxLlF1ZXN0aW9uSAASHAoEYmVhdBgDIAEoCzIMLmlkcC52MS5CZWF0SABCBgoEd2hhdCIqCgVIZWxsbxIhCghzdWJqZWN0cxgBIAMoDjIPLmlkcC52MS5TdWJqZWN0IgkKB1dlbGNvbWUiBgoEQmVhdCLKAQoIUXVlc3Rpb24SDgoGbnVtYmVyGAEgASgEEg8KB2FjY291bnQYAiABKAkSEAoIbGFuZ3VhZ2UYAyABKAkSHwoEd2F5cxgEIAEoCzIPLmlkcC52MS5Bc2tXYXlzSAASIwoGcHJlc2V0GAUgASgLMhEuaWRwLnYxLkFza1ByZXNldEgAEh0KA3dheRgGIAEoCzIOLmlkcC52MS5Bc2tXYXlIABIfCgRwdXNoGAcgASgLMg8uaWRwLnYxLkFza1B1c2hIAEIFCgNhc2siCQoHQXNrV2F5cyIvCglBc2tQcmVzZXQSIgoGcHJlc2V0GAEgASgOMhIuaWRwLnYxLldheXNQcmVzZXQiRQoGQXNrV2F5EgwKBGtpbmQYASABKAkSDgoGbGlzdGVkGAIgASgIEh0KBG1haWwYAyABKA4yDy5pZHAudjEuTWFpbFdheSIlCgdBc2tQdXNoEgwKBGtpbmQYASABKAkSDAoEcHVzaBgCIAEoCCJpCgZBbnN3ZXISDgoGbnVtYmVyGAEgASgEEiMKBHdheXMYAiABKAsyEy5pZHAudjEuUHJvZ3JhbVdheXNIABIiCgdyZWZ1c2FsGAMgASgLMg8uaWRwLnYxLlJlZnVzYWxIAEIGCgR3aGF0IjoKB1JlZnVzYWwSIQoEY29kZRgBIAEoDjITLmlkcC52MS5SZWZ1c2FsQ29kZRIMCgR0ZXh0GAIgASgJIqsBCgtQcm9ncmFtV2F5cxIiCgZwcmVzZXQYASABKA4yEi5pZHAudjEuV2F5c1ByZXNldBIgCgR3YXlzGAIgAygLMhIuaWRwLnYxLlByb2dyYW1XYXkSDgoGYWx3YXlzGAMgAygJEhQKDHdpdGhvdXRfbWFpbBgEIAEoCBIMCgRwYWdlGAUgASgJEhEKCXdpdGhfcHVzaBgGIAEoCBIPCgdkZXZpY2VzGAcgASgNIqQBCgpQcm9ncmFtV2F5EgwKBGtpbmQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgR0ZXh0GAMgASgJEg8KB2hlYWRpbmcYBCABKAkSDgoGbGlzdGVkGAUgASgIEh0KBG1haWwYBiABKA4yDy5pZHAudjEuTWFpbFdheRIeCgVtYWlscxgHIAMoDjIPLmlkcC52MS5NYWlsV2F5EgwKBHB1c2gYCCABKAgqPQoHU3ViamVjdBIXChNTVUJKRUNUX1VOU1BFQ0lGSUVEEAASGQoVU1VCSkVDVF9OT1RJRklDQVRJT05TEAEqgAEKC1JlZnVzYWxDb2RlEhwKGFJFRlVTQUxfQ09ERV9VTlNQRUNJRklFRBAAEhsKF1JFRlVTQUxfQ09ERV9OT19BQ0NPVU5UEAESHAoYUkVGVVNBTF9DT0RFX05PVF9BTExPV0VEEAISGAoUUkVGVVNBTF9DT0RFX05PVF9OT1cQAzJHCg5DaGFubmVsU2VydmljZRI1CgRPcGVuEhMuaWRwLnYxLk9wZW5SZXF1ZXN0GhQuaWRwLnYxLk9wZW5SZXNwb25zZSgBMAFCaQoKY29tLmlkcC52MUIMQ2hhbm5lbFByb3RvUAFaFGlkcC9nZW4vaWRwL3YxO2lkcHYxogIDSVhYqgIGSWRwLlYxygIGSWRwXFYx4gISSWRwXFYxXEdQQk1ldGFkYXRh6gIHSWRwOjpWMWIGcHJvdG8z", [file_idp_v1_ways]);
 
 /**
  * What a program says. Without any of these it is something newer, to be
@@ -187,6 +187,12 @@ export type Question = Message<"idp.v1.Question"> & {
      */
     value: AskWay;
     case: "way";
+  } | {
+    /**
+     * @generated from field: idp.v1.AskPush push = 7;
+     */
+    value: AskPush;
+    case: "push";
   } | { case: undefined; value?: undefined };
 };
 
@@ -261,6 +267,31 @@ export const AskWaySchema: GenMessage<AskWay> = /*@__PURE__*/
   messageDesc(file_idp_v1_channel, 8);
 
 /**
+ * Change whether the devices of the person show one kind. The answer is how all
+ * go then. Only for a program that has said `with_push`.
+ *
+ * @generated from message idp.v1.AskPush
+ */
+export type AskPush = Message<"idp.v1.AskPush"> & {
+  /**
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: bool push = 2;
+   */
+  push: boolean;
+};
+
+/**
+ * Describes the message idp.v1.AskPush.
+ * Use `create(AskPushSchema)` to create a new message.
+ */
+export const AskPushSchema: GenMessage<AskPush> = /*@__PURE__*/
+  messageDesc(file_idp_v1_channel, 9);
+
+/**
  * @generated from message idp.v1.Answer
  */
 export type Answer = Message<"idp.v1.Answer"> & {
@@ -294,7 +325,7 @@ export type Answer = Message<"idp.v1.Answer"> & {
  * Use `create(AnswerSchema)` to create a new message.
  */
 export const AnswerSchema: GenMessage<Answer> = /*@__PURE__*/
-  messageDesc(file_idp_v1_channel, 9);
+  messageDesc(file_idp_v1_channel, 10);
 
 /**
  * @generated from message idp.v1.Refusal
@@ -318,7 +349,7 @@ export type Refusal = Message<"idp.v1.Refusal"> & {
  * Use `create(RefusalSchema)` to create a new message.
  */
 export const RefusalSchema: GenMessage<Refusal> = /*@__PURE__*/
-  messageDesc(file_idp_v1_channel, 10);
+  messageDesc(file_idp_v1_channel, 11);
 
 /**
  * What a program tells somebody, and on which ways. Everything in words is one
@@ -359,6 +390,20 @@ export type ProgramWays = Message<"idp.v1.ProgramWays"> & {
    * @generated from field: string page = 5;
    */
   page: string;
+
+  /**
+   * It can show news on phones and browsers as well, also when no page is open.
+   *
+   * @generated from field: bool with_push = 6;
+   */
+  withPush: boolean;
+
+  /**
+   * So many of them this person has signed up there.
+   *
+   * @generated from field: uint32 devices = 7;
+   */
+  devices: number;
 };
 
 /**
@@ -366,7 +411,7 @@ export type ProgramWays = Message<"idp.v1.ProgramWays"> & {
  * Use `create(ProgramWaysSchema)` to create a new message.
  */
 export const ProgramWaysSchema: GenMessage<ProgramWays> = /*@__PURE__*/
-  messageDesc(file_idp_v1_channel, 11);
+  messageDesc(file_idp_v1_channel, 12);
 
 /**
  * @generated from message idp.v1.ProgramWay
@@ -414,6 +459,13 @@ export type ProgramWay = Message<"idp.v1.ProgramWay"> & {
    * @generated from field: repeated idp.v1.MailWay mails = 7;
    */
   mails: MailWay[];
+
+  /**
+   * The devices show it; counts with `with_push`.
+   *
+   * @generated from field: bool push = 8;
+   */
+  push: boolean;
 };
 
 /**
@@ -421,7 +473,7 @@ export type ProgramWay = Message<"idp.v1.ProgramWay"> & {
  * Use `create(ProgramWaySchema)` to create a new message.
  */
 export const ProgramWaySchema: GenMessage<ProgramWay> = /*@__PURE__*/
-  messageDesc(file_idp_v1_channel, 12);
+  messageDesc(file_idp_v1_channel, 13);
 
 /**
  * @generated from enum idp.v1.Subject

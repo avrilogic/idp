@@ -28,6 +28,9 @@ service NotificationService {
   rpc ChooseProgramPreset(ChooseProgramPresetRequest) returns (ChooseProgramPresetResponse);
   // `failed_precondition`: the program does not allow it.
   rpc ChooseProgramWay(ChooseProgramWayRequest) returns (ChooseProgramWayResponse);
+  // Whether the devices that they signed up in the program show one kind. Only for
+  // a program with ProgramWays.with_push. `failed_precondition`: as above.
+  rpc ChooseProgramPush(ChooseProgramPushRequest) returns (ChooseProgramPushResponse);
 }
 
 enum NotificationKind {
@@ -188,5 +191,15 @@ message ChooseProgramWayRequest {
 }
 
 message ChooseProgramWayResponse {
+  ProgramWays ways = 1;
+}
+
+message ChooseProgramPushRequest {
+  string program_id = 1;
+  string kind = 2;
+  bool push = 3;
+}
+
+message ChooseProgramPushResponse {
   ProgramWays ways = 1;
 }

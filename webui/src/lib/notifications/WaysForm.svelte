@@ -11,6 +11,8 @@
 		listed: boolean;
 		mail: Mail;
 		mails: Mail[];
+		/** The devices show it, where there are any. */
+		push?: boolean;
 	}
 	export interface Part {
 		id: string;
@@ -39,6 +41,7 @@
 		parts,
 		always,
 		alwaysText,
+		push = false,
 		disabled,
 		choosePreset,
 		choose,
@@ -52,22 +55,24 @@
 		parts: Part[];
 		always: string[];
 		alwaysText?: string;
+		/** News come on phones and browsers as well, also when no page is open. */
+		push?: boolean;
 		disabled: boolean;
 		choosePreset: (preset: WaysPreset) => unknown;
-		choose: (id: string, change: Partial<Pick<Line, 'listed' | 'mail'>>) => unknown;
+		choose: (id: string, change: Partial<Pick<Line, 'listed' | 'mail' | 'push'>>) => unknown;
 		/** Below the choice of a mail. */
 		below?: Snippet<[Line]>;
 	} = $props();
 </script>
 
-<Section id="{of}-how-much" title="How much by mail">
+<Section id="{of}-how-much" title={push ? 'How much at once' : 'How much by mail'}>
 	<RadioGroup.Root
 		class="ways-presets"
 		aria-labelledby="{of}-how-much-title"
 		{disabled}
 		bind:value={() => String(preset), (id) => void (Number(id) !== preset && choosePreset(Number(id)))}
 	>
-		{#each presets(place) as p (p.id)}
+		{#each presets(place, push) as p (p.id)}
 			<label class="ways-preset">
 				<RadioGroup.Item value={String(p.id)} />
 				<span><b>{p.name}</b><small>{p.text}</small></span>
@@ -78,8 +83,10 @@
 
 {#each parts as part (part.id)}
 	<Section id="{of}-{part.id}" title={part.title}>
-		<div class="ways" role="group" aria-labelledby="{of}-{part.id}-title">
-			<div class="ways-head" aria-hidden="true"><span></span><span>{of === 'idp' ? 'In idp' : 'In app'}</span><span>By mail</span></div>
+		<div class="ways" data-push={push || undefined} role="group" aria-labelledby="{of}-{part.id}-title">
+			<div class="ways-head" aria-hidden="true">
+				<span></span><span>{of === 'idp' ? 'In idp' : 'In app'}</span>{#if push}<span>On devices</span>{/if}<span>By mail</span>
+			</div>
 			<ul>
 				{#each part.lines as line (line.id)}
 					{@const Icon = line.icon ?? Bell}
@@ -90,6 +97,12 @@
 							<span>In {place}</span>
 							<Switch aria-label="{line.name}, in {place}" {disabled} bind:checked={() => line.listed, (listed) => void choose(line.id, { listed })} />
 						</label>
+						{#if push}
+							<label class="ways-switch">
+								<span>On your devices</span>
+								<Switch aria-label="{line.name}, on your devices" {disabled} bind:checked={() => !!line.push, (push) => void choose(line.id, { push })} />
+							</label>
+						{/if}
 						<div class="ways-mail">
 							<Choose
 								class="w-full"
@@ -109,7 +122,7 @@
 <p class="quiet text-sm">“Once a day” is one mail in the morning with everything since the last one. It does not come if nothing happened.</p>
 
 {#if always.length}
-	<Section id="{of}-always" title="Always by mail, at once" text={alwaysText}>
+	<Section id="{of}-always" title={push ? 'Always, at once' : 'Always by mail, at once'} text={alwaysText}>
 		<ul class="ways-always">
 			{#each always as what (what)}<li><Check strokeWidth={2.5} />{what}</li>{/each}
 		</ul>
