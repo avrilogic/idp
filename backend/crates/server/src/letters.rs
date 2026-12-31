@@ -20,7 +20,7 @@ use crate::sites::Sites;
 /// How long a mail about an account is worth sending while the mail server is
 /// away.
 const NEWS_LENGTH: Duration = Duration::days(3);
-/// So many things one daily mail names; for the others there is the list.
+/// So many things the mail of the day names; for the others there is the list.
 const NAMED: usize = 20;
 
 #[derive(Clone)]
@@ -70,19 +70,25 @@ impl Letters {
         Ok(())
     }
 
-    /// Without the address of the page a mail is still worth sending.
-    async fn house(&self, t: TenantId) -> House {
+    /// Without the address of the page a mail is still worth sending. Also says
+    /// how long news wait for more.
+    async fn house(&self, t: TenantId) -> (House, Duration) {
         match self.sites.tenants.by_id(t).await {
-            Ok(found) => House {
-                origin: Some(self.sites.origin(&found)),
-                name: found.name,
-            },
+            Ok(found) => {
+                let quiet = Duration::minutes(found.gather_minutes.into());
+                let house = House {
+                    origin: Some(self.sites.origin(&found)),
+                    name: found.name,
+                };
+                (house, quiet)
+            }
             Err(e) => {
                 tracing::error!(error = %e, "a mail goes out without its links");
-                House {
+                let house = House {
                     name: "idp".into(),
                     origin: None,
-                }
+                };
+                (house, Duration::ZERO)
             }
         }
     }
@@ -96,7 +102,7 @@ impl Letters {
         if self.mails.mailer.is_none() {
             return Ok(());
         }
-        let house = self.house(t).await;
+        let (house, _) = self.house(t).await;
         for (address, all) in by_address {
             let letter = summary(&all, day(s.until)).letter(&house);
             let event = format!("day {} {}", to.account, s.until.unix_timestamp());
@@ -155,6 +161,40 @@ fn summary(all: &[&notification::Entry], day: String) -> Paper {
     }
 }
 
+/// Several changes in one mail. What happened more than once in a row stands
+/// below one title.
+fn several(all: &[mail::Thing]) -> Paper {
+    let title = format!("{} changes to your account", all.len());
+    let mut things: Vec<Thing> = vec![];
+    for t in all {
+        match things.last_mut().filter(|last| last.title == t.title) {
+            Some(last) => {
+                last.text = format!("{}\n{}", last.text, t.text);
+                last.at = when(t.at);
+            }
+            None => things.push(Thing {
+                title: t.title.clone(),
+                text: t.text.clone(),
+                at: when(t.at),
+            }),
+        }
+    }
+    let not_you = "Sign out all other browsers under Account, remove what you do not know there, and tell your \
+                   administrator.";
+    Paper {
+        subject: title.clone(),
+        head: Head::Title(title, String::new()),
+        blocks: vec![
+            Block::Things(things),
+            Block::Button("Open your account", "/account".into()),
+            Block::Warn("Was one of these not you?", not_you.into()),
+        ],
+        foot: "What is changed within a few minutes comes in one mail. What guards your account always comes."
+            .into(),
+        choose: true,
+    }
+}
+
 #[async_trait]
 impl Post for Letters {
     async fn tell(&self, t: TenantId, to: Reader, news: News) {
@@ -179,10 +219,23 @@ impl Post for Letters {
             true => to.everywhere(),
             false => vec![to.at(way.address).to_owned()],
         };
-        let event = sheet.name().map(str::to_owned);
-        let letter = sheet.paper().letter(&self.house(t).await);
-        let posted = self.post(t, to, &letter, NEWS_LENGTH, event.as_deref());
-        if let Err(e) = posted.await {
+        let (house, quiet) = self.house(t).await;
+        let (event, thing) = (sheet.name().map(str::to_owned), sheet.thing());
+        let letter = sheet.paper().letter(&house);
+        let posted = if news.may_wait() && !quiet.is_zero() {
+            // The addresses are those of this moment: whoever removes one
+            // cannot keep it from hearing what was before.
+            let write = |all: &[mail::Thing]| match all {
+                [_] => letter.clone(),
+                all => several(all).letter(&house),
+            };
+            let wait = (quiet, NEWS_LENGTH);
+            self.mails.gather(who, to, &thing, wait, &write).await
+        } else {
+            self.post(t, to, &letter, NEWS_LENGTH, event.as_deref())
+                .await
+        };
+        if let Err(e) = posted {
             tracing::error!(error = %e, subject = letter.subject, "a mail was not written");
         }
     }
@@ -285,6 +338,46 @@ impl crate::mail::rpc::Writer for Letters {
             foot: String::new(),
             choose: false,
         };
-        paper.letter(&self.house(t).await)
+        paper.letter(&self.house(t).await.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use idp_core::kernel::Time;
+
+    use super::*;
+
+    #[test]
+    fn several_changes_read_as_one_mail() {
+        let thing = |title: &str, text: &str, minute| mail::Thing {
+            title: title.into(),
+            text: text.into(),
+            at: Time::UNIX_EPOCH + Duration::minutes(minute),
+        };
+        let known = "A program knows you by another address";
+        let all = [
+            thing("A passkey was added", "\"Phone\"", 0),
+            thing(known, "Digest knows you by ada@example.org.", 1),
+            thing(known, "Field Notes knows you by ada@example.org.", 2),
+        ];
+        let house = House {
+            name: "Example".into(),
+            origin: Some("https://id.example.org".into()),
+        };
+        let letter = several(&all).letter(&house);
+        assert_eq!(letter.subject, "3 changes to your account");
+        for part in [&letter.text, &letter.html] {
+            assert_eq!(part.matches(known).count(), 1, "one title for both");
+            for word in [
+                "Phone",
+                "Digest",
+                "Field Notes",
+                "00:02 UTC",
+                "Was one of these not you?",
+            ] {
+                assert!(part.contains(word), "{word} in\n{part}");
+            }
+        }
     }
 }

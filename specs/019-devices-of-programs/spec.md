@@ -1,6 +1,6 @@
 # Feature Specification: Devices of programs
 
-**Created**: 2026-12-31 · **Status**: built, not released yet · **Needs**: [017](../017-settings-of-programs/spec.md), and in the programs idp-kit 1.6
+**Created**: 2026-12-31 · **Status**: built in 1.5.0 · **Needs**: [017](../017-settings-of-programs/spec.md), and in the programs idp-kit 1.6
 
 **Input**: a program can show its news on phones and browsers as well, also when no page is open. Which kinds it shows there is one more choice, and it stands on the page of idp beside the others.
 

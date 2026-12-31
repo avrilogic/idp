@@ -1152,6 +1152,18 @@ impl pb::AddressService for Handler {
         Response::ok(pb::SetProgramAddressResponse::default())
     }
 
+    async fn use_address_everywhere(
+        &self,
+        ctx: RequestContext,
+        r: ServiceRequest<'_, pb::UseAddressEverywhereRequest>,
+    ) -> ServiceResult<pb::UseAddressEverywhereResponse> {
+        let (which, client) = (id(r.id)?, self.client_of(&ctx));
+        let me = me(&ctx)?;
+        let done = self.service.use_address_everywhere(me, which, &client);
+        done.await.map_err(to_connect)?;
+        Response::ok(pb::UseAddressEverywhereResponse::default())
+    }
+
     async fn remove_address(
         &self,
         ctx: RequestContext,

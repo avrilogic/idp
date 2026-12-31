@@ -190,7 +190,8 @@ async fn one_of_them_sends_and_the_other_takes_over() {
     // Three people, and a key of yesterday that Ada did not hear of by mail yet.
     let post = Post::open(Duration::ZERO).await;
     let host = ["tenant", "create", "--host", HOST, "--name", "Home"];
-    home.command(&post, &host).await;
+    let at_once = ["--gather-minutes", "0"];
+    home.command(&post, &[&host[..], &at_once].concat()).await;
     for who in ["ada", "bob", "eve"] {
         let email = format!("{who}@example.test");
         let make = ["account", "create", "--host", HOST, "--email", &email];
@@ -209,8 +210,8 @@ async fn one_of_them_sends_and_the_other_takes_over() {
     // Whoever gives a right on the machine tells it, and ends only then: the
     // turn of a process that is gone would hold up every mail for a minute.
     let slow = Post::open(Duration::from_secs(1)).await;
+    let bob = ["--host", HOST, "--email", "bob@example.test"];
     for (n, what) in [(1, "give-admin"), (2, "take-admin")] {
-        let bob = ["--host", HOST, "--email", "bob@example.test"];
         home.command(&slow, &[&["account", what], &bob[..]].concat())
             .await;
         let turns = sqlx::query("SELECT FROM mail_turns").fetch_all(&mut db);
@@ -222,13 +223,27 @@ async fn one_of_them_sends_and_the_other_takes_over() {
         assert_eq!(slow.got().len(), n, "{what} told it");
     }
 
+    // If news wait for more, two commands write into one mail, and somebody else
+    // sends it. Three minutes later: nobody waits for them here.
+    let wait = |minutes| format!("UPDATE tenants SET gather_minutes = {minutes}");
+    run(&mut db, wait(3)).await;
+    for what in ["give-admin", "take-admin"] {
+        home.command(&slow, &[&["account", what], &bob[..]].concat())
+            .await;
+    }
+    assert_eq!(slow.got().len(), 2, "it waits");
+    let due = "UPDATE mails SET next_at = now(), grows_until = now()";
+    run(&mut db, due.to_owned()).await;
+    run(&mut db, wait(0)).await;
+
     // Both look for it as soon as they run.
     let (one, two) = tokio::join!(home.serve(&post), home.serve(&post));
-    post.wait_for(1).await;
+    post.wait_for(2).await;
     sleep(A_WHILE).await;
-    let told = post.got();
-    assert_eq!(told.len(), 1, "one event, one mail: {told:?}");
-    assert_eq!(told[0].0, "ada@example.test");
+    let mut told: Vec<String> = post.got().into_iter().map(|(to, _)| to).collect();
+    told.sort();
+    let once = ["ada@example.test", "bob@example.test"];
+    assert_eq!(told, once, "one event, one mail");
     drop((one, two));
 
     // One that is told to stop in the middle of a mail ends after it.

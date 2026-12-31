@@ -23,6 +23,10 @@ service AddressService {
   // SetProgramAddress chooses which one a program knows, for those that
   // NotificationService.ListOwnPrograms says so of. The program hears it at once.
   rpc SetProgramAddress(SetProgramAddressRequest) returns (SetProgramAddressResponse);
+  // UseAddressEverywhere sends the mails of idp to one address, as
+  // SetMailAddress does, and lets every program know it that follows changes and
+  // that they use now. One mail tells it.
+  rpc UseAddressEverywhere(UseAddressEverywhereRequest) returns (UseAddressEverywhereResponse);
   // RemoveAddress takes one away. If it is older than the primary one, it
   // opens the way back for 7 days more.
   rpc RemoveAddress(RemoveAddressRequest) returns (RemoveAddressResponse);
@@ -78,6 +82,12 @@ message SetProgramAddressRequest {
 }
 
 message SetProgramAddressResponse {}
+
+message UseAddressEverywhereRequest {
+  string id = 1;
+}
+
+message UseAddressEverywhereResponse {}
 
 message RemoveAddressRequest {
   string id = 1;

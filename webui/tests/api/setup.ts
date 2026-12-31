@@ -95,8 +95,11 @@ export default async function setup(project: TestProject) {
 			}
 		};
 		try {
-			await command(backend, 'tenant', 'create', '--host', `127.0.0.1:${port}`, '--name', pictures ? 'At home' : 'First');
-			await command(backend, 'tenant', 'create', '--host', `localhost:${port}`, '--name', pictures ? 'At home' : 'Second');
+			// Nobody waits here for what else somebody changes: server/src/mail/pg.rs does.
+			const create = (host: string, name: string) =>
+				command(backend, 'tenant', 'create', '--host', `${host}:${port}`, '--name', pictures ? 'At home' : name, '--gather-minutes', '0');
+			await create('127.0.0.1', 'First');
+			await create('localhost', 'Second');
 			break;
 		} catch (err) {
 			if (i === 5 || !String(err).includes('already a tenant')) throw err;

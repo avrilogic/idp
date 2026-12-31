@@ -4,8 +4,12 @@ What changed for people who run idp or connect a program. The rules for the numb
 
 ## Next
 
-Changes no tables.
+Changes the tables (migration 0028). Version 1.4 runs on them.
 
+- **Several changes come in one mail.** What somebody changes in their account waits until nothing more has changed for three minutes, and is then told in one mail to each address,
+  after 15 minutes at the latest. *Administration → Settings* sets the time; with 0 each change has its mail at once, as before. Codes, links, sign-ins with a new browser and
+  everything about the machine do not wait ([how](docu/mail.md#several-changes-one-mail)).
+- **One address for everything.** Whoever has several can send the mails of idp to one of them and let all programs know it, in one step, on the page where you choose what you are told.
 - **A program that shows its news on phones and browsers has a column for it** on the page where you choose what your programs tell you, and says how many devices you have
   signed up there. Signing one up is done in the program itself. It needs idp-kit 1.6; all other programs look as before ([how](docu/notifications.md#in-your-programs)).
 

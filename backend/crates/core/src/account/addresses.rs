@@ -94,11 +94,14 @@ impl Service {
         client: &Client,
     ) -> Result<()> {
         let mut account = self.proven(me)?;
-        let name = self.store.follows_addresses(me.actor(), program).await?;
-        let name = name.ok_or_else(|| {
-            let text = "you do not use such a program, or it knows its people by their address";
-            refusal(Kind::NotFound, text)
-        })?;
+        let follow = self.store.that_follow_addresses(me.actor()).await?;
+        let (_, name) = follow
+            .into_iter()
+            .find(|(id, _)| id == program)
+            .ok_or_else(|| {
+                let text = "you do not use such a program, or it knows its people by their address";
+                refusal(Kind::NotFound, text)
+            })?;
         let ends = account.set_program_address(program, id)?;
         let to = id.map_or("primary".to_owned(), |id| format!("address:{id}"));
         let news = News::ProgramAddress(name, account.email_for(program).to_owned());
@@ -107,6 +110,33 @@ impl Service {
             ends,
             action: "address.set_program",
             which: (None, Some(format!("client:{program} {to}"))),
+            news: Some(news),
+        };
+        self.apply(me, change, client).await
+    }
+
+    /// Chooses one address for the mails and for every program that follows and
+    /// that they use now. One that comes later knows the primary one again.
+    pub async fn use_address_everywhere(
+        &self,
+        me: &SignedIn,
+        id: Uuid,
+        client: &Client,
+    ) -> Result<()> {
+        let mut account = self.proven(me)?;
+        let follow = self.store.that_follow_addresses(me.actor()).await?;
+        let (programs, names): (Vec<_>, Vec<_>) = follow.into_iter().unzip();
+        let ends = account.use_address_everywhere(id, &programs)?;
+        let email = account.reader().address;
+        let news = match names.is_empty() {
+            true => News::MailAddress(email),
+            false => News::AddressEverywhere(names, email),
+        };
+        let change = Change {
+            account,
+            ends,
+            action: "address.use_everywhere",
+            which: (None, Some(format!("address:{id}"))),
             news: Some(news),
         };
         self.apply(me, change, client).await

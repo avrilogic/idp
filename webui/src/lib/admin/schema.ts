@@ -18,7 +18,13 @@ export const upstream = v.object({
 	clientId: v.pipe(visible('The client ID'), v.nonEmpty('The client ID is missing.')),
 	clientSecret: visible('The client secret')
 });
-export const tenant = v.object({ name: text('The name', 80), openSignUp: v.boolean(), programsMayAsk: v.boolean() });
+export const tenant = v.object({ name: text('The name', 80), openSignUp: v.boolean(), programsMayAsk: v.boolean(), gatherMinutes: v.string() });
+
+/** How long mails about changes may wait, and what is set, if it is none of these. */
+export function gathering(now: string): [string, string][] {
+	const all = [...new Set([0, 1, 2, 3, 5, 10, Number(now)])].sort((a, b) => a - b);
+	return all.map((n) => [String(n), n ? `After ${n} ${n === 1 ? 'minute' : 'minutes'} without another change` : 'At once, one for each']);
+}
 
 /** The addresses in a field with one in each line. */
 export const lines = (s: string) =>

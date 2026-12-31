@@ -22,7 +22,7 @@ entry; each part has a page of its own.
 
 Status: designed 2026-12-24. Built in 1.0.0: phases 001 to 006 and 009 to 014. Built
 in 1.2.0: 015 (notifications) and 016 (programs that act for themselves); in
-1.3.0: 017 (settings of programs in one place); in 1.4.0: 018 (open deletions).
+1.3.0: 017 (settings of programs in one place); in 1.4.0: 018 (open deletions); in 1.5.0: 019 (devices of programs) and 020 (one mail for several changes).
 Not built: 007 (tenants for others) and 008 (SAML, more providers). What was built and
 never tried outside of tests: [not tried yet](../specs/README.md#not-tried-yet).
 
@@ -144,6 +144,7 @@ One place for them; the other pages refer to it.
 | Data may be old, sensitive actions | 15 min | |
 | Undelivered events are kept | 30 days, then a full comparison | |
 | [Notifications](notifications.md) in the list | 90 days | the log goes further back |
+| Mails about changes in an account wait | until nothing more has changed for 3 min (0 to 10, set by an administrator), 15 min at most | several changes are one mail, and nobody can hold up a warning ([mail](mail.md#several-changes-one-mail)) |
 | Turn of the process that sends mails | 1 min, anew with each mail | longer than a mail takes, short enough for a code |
 | Copy of the audit log off the machine | every minute | a restore must know what was ended after the backup |
 | New signing key | every 90 days, published 7 days before use | |

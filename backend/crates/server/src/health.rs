@@ -201,7 +201,8 @@ impl Health {
     pub async fn of(&self, t: TenantId, now: Time) -> Result<Vec<Item>> {
         let mut tx = self.db.tenant(t).await?;
         let row = sqlx::query(
-            "SELECT (SELECT count(*) FROM mails WHERE tenant_id = $1 AND done_at IS NULL) AS mails, \
+            "SELECT (SELECT count(*) FROM mails WHERE tenant_id = $1 AND done_at IS NULL \
+                                                           AND (tries > 0 OR next_at <= $4)) AS mails, \
                     (SELECT coalesce(max(tries), 0) FROM mails WHERE tenant_id = $1) AS mail_tries, \
                     (SELECT count(*) FROM logouts WHERE tenant_id = $1) AS logouts, \
                     (SELECT coalesce(max(tries), 0) FROM logouts WHERE tenant_id = $1) AS logout_tries, \
@@ -216,6 +217,7 @@ impl Health {
         .bind(t.0)
         .bind(now - Duration::HOUR)
         .bind(now - MISSING)
+        .bind(now)
         .fetch_one(tx.on())
         .await?;
         let waiting = |name, count, tries| -> Result<Item> {
@@ -356,7 +358,7 @@ mod tests {
             parts
                 .sites
                 .tenants
-                .change(t, &me, "U", false, true)
+                .change(t, &me, "U", false, true, 3)
                 .await
                 .unwrap();
             assert_eq!(told(Duration::hours(2)).await, [Late::Journal]);

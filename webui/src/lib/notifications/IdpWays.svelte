@@ -75,7 +75,7 @@
 	{preset}
 	{parts}
 	always={[...always.everybody, ...(session.me?.admin ? always.admins : [])]}
-	alwaysText="Nobody can switch these off. Whoever got into your account would do that first."
+	alwaysText="Nobody can switch these off. Whoever got into your account would do that first. If you change several things in a row, one mail tells them all, a few minutes later."
 	disabled={busy}
 	{choosePreset}
 	choose={(id, change) => choose(wayOf(id), change)}

@@ -62,10 +62,11 @@ your answer stays until it has one.
 
 By mail comes only what is urgent, and one mail a day with the rest. *Account → What you are told* changes that for each kind, and says which of your
 addresses the mails go to. Whatever changes the way into your account always comes by mail, at once and to all your addresses: whoever got into it would
-switch that off first.
+switch that off first. If you change several things in a row, one mail tells them all, a few minutes later.
 
 The programs you use stand on the same page, each with its own settings. What you change there counts in the program at once. A grey one is not reached at
-the moment; try again later. *Quiet everywhere* leaves only what is urgent, in idp and in all of them that are reached. [More](notifications.md).
+the moment; try again later. *Quiet everywhere* leaves only what is urgent, in idp and in all of them that are reached. *One address for everything* lets idp and your programs use the same one of your addresses, without choosing it for each.
+[More](notifications.md).
 
 Some programs show their news on your phone or in your browser as well, also when no page is open. For them there is a column *On devices*. Signing a device up
 is done in the program itself; a link leads there.
@@ -175,7 +176,7 @@ idp shows, and say which hosts it guards. Each of them is then a program like al
 
 - **Log**: everything that somebody did, for as long as the [data rules](accounts.md#audit-log) say. Its entries are sealed one after the other, so that
   a missing one is noticed.
-- **Settings**: the name of your service, whether anybody may open an account, Google, a test mail.
+- **Settings**: the name of your service, whether anybody may open an account, how long mails about changes wait for more, Google, a test mail.
 - **Health**: whether backups, mails, disk and keys are as they should be, and what to do if not. If you have two instances, both stand here.
 
 ![The page Health](images/health.webp)

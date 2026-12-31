@@ -8,6 +8,9 @@ use crate::kernel::{Clock, Ids, Kind, Note, Origin, Result, TenantId, Time, asyn
 
 const MAX_HOST: usize = 253;
 const MAX_NAME: usize = 80;
+/// Longer than this nobody shall wait to hear what has changed (T15).
+const MOST_MINUTES: i32 = 10;
+const USUAL_MINUTES: i32 = 3;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tenant {
@@ -21,6 +24,9 @@ pub struct Tenant {
     pub open_sign_up: bool,
     /// Whether programs may ask to be connected without a pairing key.
     pub programs_may_ask: bool,
+    /// What people change in their account goes out in one mail, once so many
+    /// minutes have passed without another change; 0: each at once.
+    pub gather_minutes: i32,
     pub created_at: Time,
 }
 
@@ -64,6 +70,7 @@ impl Service {
             internal_host: internal_host.map(clean_host).transpose()?,
             open_sign_up: false,
             programs_may_ask: true,
+            gather_minutes: USUAL_MINUTES,
             created_at: (self.now)(),
         };
         if t.internal_host.as_ref() == Some(&t.host) {
@@ -116,12 +123,18 @@ impl Service {
         name: &str,
         open_sign_up: bool,
         programs_may_ask: bool,
+        gather_minutes: i32,
     ) -> Result<()> {
+        if !(0..=MOST_MINUTES).contains(&gather_minutes) {
+            let text = format!("mails about changes wait 0 to {MOST_MINUTES} minutes");
+            return Err(refusal(Kind::Invalid, text));
+        }
         let before = self.by_id(id).await?;
         let after = Tenant {
             name: clean_name(name)?,
             open_sign_up,
             programs_may_ask,
+            gather_minutes,
             ..before.clone()
         };
         let mut notes = vec![];
@@ -145,6 +158,9 @@ impl Service {
         });
         let [was, is] = words;
         changed("tenant.set_asking", was, is);
+        let words = [before.gather_minutes, gather_minutes].map(|m| format!("{m} min"));
+        let [was, is] = words;
+        changed("tenant.set_gathering", was, is);
         self.store.save(&after, &notes).await
     }
 }

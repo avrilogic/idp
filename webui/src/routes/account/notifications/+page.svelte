@@ -2,6 +2,7 @@
 	// What somebody is told, and on which way: by idp, and by each program that
 	// they use. Every choice counts at once.
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import AtSign from '@lucide/svelte/icons/at-sign';
 	import BellOff from '@lucide/svelte/icons/bell-off';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import { useSearchParams } from 'runed/kit';
@@ -12,6 +13,7 @@
 	import { confirm } from '#lib/account/confirm.svelte.js';
 	import { address, errorText, notification } from '#lib/api.js';
 	import Ask, { type Question } from '#lib/components/Ask.svelte';
+	import Choose from '#lib/components/Choose.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import type { Address } from '#lib/gen/idp/v1/address_pb.js';
 	import type { ProgramWays } from '#lib/gen/idp/v1/channel_pb.js';
@@ -23,7 +25,7 @@
 	import IdpWays from '#lib/notifications/IdpWays.svelte';
 	import { presetNames } from '#lib/notifications/kinds.js';
 	import OfProgram from '#lib/notifications/OfProgram.svelte';
-	import { afterQuiet, before, beforeQuiet, label, silent, type Said } from '#lib/notifications/places.js';
+	import { afterQuiet, before, beforeEverywhere, beforeQuiet, knownBy, label, silent, type Said } from '#lib/notifications/places.js';
 
 	const params = useSearchParams(v.object({ of: v.optional(v.fallback(v.string(), 'idp'), 'idp') }), { pushHistory: false, noScroll: true });
 
@@ -39,6 +41,10 @@
 	const { Mark } = $derived(frames[look.id]);
 	const places = $derived(programs.map((p) => ({ id: p.id, name: p.name, said: said.get(p.id) ?? before(p) })));
 	const asking = $derived(places.some((p) => p.said.is === 'asked'));
+	const following = $derived(programs.filter((p) => p.takesAddress));
+	const mailed = $derived(addresses.find((a) => a.mails)?.id ?? '');
+	/** The address that is used for everything; empty: there are several. */
+	const everywhere = $derived(following.every((p) => knownBy(p, addresses) === mailed) ? mailed : '');
 
 	async function act(place: string, what: () => Promise<unknown>, text = '') {
 		busy = place;
@@ -117,6 +123,24 @@
 			},
 			`${program.name} knows you by it from now on. All your addresses are told`
 		);
+
+	const useEverywhere = (id: string) =>
+		act(
+			'all',
+			async () => {
+				await confirm.around(() => address.useAddressEverywhere({ id }));
+				programs = programs.map((p) => (p.takesAddress ? { ...p, addressId: id } : p));
+				await load();
+			},
+			'Used for everything from now on. All your addresses are told'
+		);
+	const askEverywhere = (id: string) =>
+		(question = {
+			title: 'One address for everything?',
+			text: beforeEverywhere(addresses.find((a) => a.id === id)!.email, programs),
+			button: 'Use it everywhere',
+			go: () => useEverywhere(id)
+		});
 
 	async function quiet() {
 		const preset = WaysPreset.QUIET;
@@ -214,6 +238,23 @@
 			</div>
 			<Button variant="outline" disabled={!!busy || asking} onclick={askQuiet}>Quiet everywhere</Button>
 		</div>
+		{#if addresses.length > 1 && following.length}
+			<div class="everywhere">
+				<span class="row-icon"><AtSign /></span>
+				<div>
+					<b>One address for everything</b>
+					<small>{everywhere ? 'idp and all programs that take one from here use the same.' : 'idp and your programs use different ones.'} Below you can choose for each.</small>
+				</div>
+				<Choose
+					class="max-w-full sm:max-w-72"
+					aria-label="The address for everything"
+					placeholder="Different ones"
+					options={addresses.map((a) => [a.id, a.email] as const)}
+					disabled={!!busy}
+					bind:value={() => everywhere, (id) => void (id !== everywhere && askEverywhere(id))}
+				/>
+			</div>
+		{/if}
 		<div class="places">
 			{@render place('idp', 'idp', presetNames[now.preset])}
 			{#each programs as p (p.id)}

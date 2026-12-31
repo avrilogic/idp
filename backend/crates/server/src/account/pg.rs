@@ -702,14 +702,14 @@ impl account::Store for Store {
         }))
     }
 
-    async fn follows_addresses(&self, who: Actor, program: &str) -> Result<Option<String>> {
+    async fn that_follow_addresses(&self, who: Actor) -> Result<Vec<(String, String)>> {
         let mut tx = self.db.tenant(who.tenant).await?;
-        let found = "SELECT name FROM clients WHERE tenant_id = $1 AND id = $2 AND follows_addresses($1, $2, $3)";
-        let found = sqlx::query_scalar(found)
+        let found = "SELECT id, name FROM clients WHERE tenant_id = $1 AND follows_addresses($1, id, $2) \
+                     ORDER BY lower(name), id";
+        let found = sqlx::query_as(found)
             .bind(who.tenant.0)
-            .bind(program)
             .bind(who.id)
-            .fetch_optional(tx.on())
+            .fetch_all(tx.on())
             .await?;
         Ok(found)
     }
@@ -2636,9 +2636,9 @@ mod tests {
             tried("unlock_password");
             let unlocked = store.unlock_password(b, id, &note).await;
             assert_eq!(kind(unlocked), Some(Kind::NotFound));
-            tried("follows_addresses");
-            let follows = store.follows_addresses(actor, "wiki").await.unwrap();
-            assert_eq!(follows, None);
+            tried("that_follow_addresses");
+            let follow = store.that_follow_addresses(actor).await.unwrap();
+            assert_eq!(follow, []);
             tried("save");
             ada.suspend().unwrap();
             let mut in_b = ada.data().clone();

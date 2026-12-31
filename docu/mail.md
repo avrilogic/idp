@@ -32,7 +32,7 @@ the one it can (`multipart/alternative`).
 | `Text`, `Quiet` | a paragraph, and one in a softer colour |
 | `Facts` | names with values: browser, time, address |
 | `Quote` | what somebody wrote, with its lines |
-| `Things` | several things in one mail: the mail of the day |
+| `Things` | several things in one mail: the mail of the day, and several changes |
 | `Button`, `Link` | leads to a page; with `Link` the address can be read and copied as well |
 | `Warn` | what to do if something is wrong |
 
@@ -54,6 +54,7 @@ flowchart LR
     A[a module] -- its own port --> L[letters.rs<br/>news.rs: the words]
     L --> O[(mails<br/>sealed)]
     O -- at once, then every minute --> M[mail server]
+    L -- "changes: into the mail that waits" --> O
 ```
 
 A mail is written into the table `mails`, sealed like a password, and sent in
@@ -66,6 +67,24 @@ the background. If the mail server refuses or is away, idp tries again after 1,
 | link to the way back | 1 hour |
 | news about the account | 3 days |
 | invitation | 14 days |
+
+## Several changes, one mail
+
+Whoever changes several things in their account does so in a row. So such news wait until nothing more has changed for three minutes, and go out in one mail for each
+address. *Administration → Settings → Mails about changes in an account* sets the time: 0 to 10 minutes, and with 0 each goes out at once.
+
+| Waits | Does not wait |
+|---|---|
+| what somebody changes: password, passkeys, app, recovery codes, addresses, linked accounts, keys, the right to administer | codes, links and invitations; a sign-in with a new browser or in a new place; a password that rests; a recovery code that was used; coming back by mail, a reset, a removed account; everything about the machine and about agents that ask |
+
+- **After 15 minutes it goes out in any case**, counted from its first news. Otherwise somebody in the wrong account could hold up what warns its owner, by changing
+  one thing after the other (T15).
+- **The addresses are those of the moment.** Whoever takes an address away cannot keep it from hearing what was changed before.
+- **It waits as a finished mail.** Each change writes the letter in the table anew, with everything so far, and moves the time when it is due. So a restart loses nothing, and
+  whoever sends has nothing to put together. As soon as somebody begins to send it, the next change begins a new one.
+- One thing alone looks like it always did. In a mail about several, each says what, when, and what to do about it if that is something special.
+
+The bell shows everything at once. Which news may wait stands in `News::may_wait` (`core/src/account/ports.rs`), how a mail grows in `Service::gather` (`core/src/mail`).
 
 ## One event, one mail
 

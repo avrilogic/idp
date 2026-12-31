@@ -178,6 +178,15 @@ it('lets people set what their programs tell them (specs/017)', async () => {
 	await b.choose(second);
 	await b.sees('Field Notes knows you by it from now on');
 
+	// One address for all of them. Both others follow no changes.
+	await b.click('The address for everything');
+	await b.choose(second);
+	await b.sees(`Mails of idp go to ${second}, and Field Notes knows you by it. Digest and Lending Library take no other address from here`);
+	await b.picture('ways-one-address');
+	await b.click('Use it everywhere');
+	await b.sees('Used for everything from now on');
+	expect((await there.address.listAddresses({})).addresses.find((a) => a.mails)!.email).toBe(second);
+
 	await b.click('Quiet everywhere');
 	await b.sees('Your own choice in Field Notes is replaced. Digest is not reached and stays as before.');
 	await b.picture('ways-everywhere');

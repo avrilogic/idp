@@ -4,6 +4,7 @@
 
 use idp_core::account::{Late, News, OnMachine};
 use idp_core::kernel::Time;
+use idp_core::mail;
 use idp_core::notification::{self, Kind};
 
 use crate::now;
@@ -30,6 +31,7 @@ const BROWSERS: (&str, &str) = ("/account#browsers", "Look at your browsers");
 const WAYS: (&str, &str) = ("/account#ways", "Look at how you sign in");
 const ADDRESSES: (&str, &str) = ("/account#me", "Look at your addresses");
 const KEYS: (&str, &str) = ("/account#keys", "Look at your keys and apps");
+const WHERE_TO: (&str, &str) = ("/account/notifications", "See what goes where");
 const HEALTH: (&str, &str) = ("/admin/health", "Open Administration, Health");
 const PROGRAMS: (&str, &str) = ("/admin/programs", "Open Administration, Programs");
 const LOG: (&str, &str) = ("/admin/log", "Open the log");
@@ -53,6 +55,23 @@ impl Sheet {
     /// The name of its event, if several processes may notice it.
     pub fn name(&self) -> Option<&str> {
         self.event.as_deref()
+    }
+
+    /// For a mail that tells it with other things. What to do about it goes
+    /// along: this may be the only mail that says it.
+    pub fn thing(&self) -> mail::Thing {
+        let more = self.more.iter().filter_map(|b| match b {
+            Block::Text(text) => Some(text.clone()),
+            Block::Warn(lead, text) => Some(format!("{lead} {text}")),
+            _ => None,
+        });
+        let mut lines = vec![self.brief.as_ref().unwrap_or(&self.text).clone()];
+        lines.extend(more);
+        mail::Thing {
+            title: self.title.clone(),
+            text: lines.join("\n"),
+            at: now(),
+        }
     }
 
     /// The mail that tells it alone.
@@ -297,16 +316,28 @@ pub fn write(news: &News) -> Sheet {
                 "Mails that do not go to every address of your account go to {email} from now on. What changes how \
                  your account is opened still goes to all of them."
             ),
-            ("/account/notifications", "See what goes where"),
-        ),
+            WHERE_TO,
+        )
+        .brief(format!("Mails that do not go to every address go to {email}.")),
         News::ProgramAddress(program, email) => account(
             "A program knows you by another address",
             format!(
                 "{program} knows you by {email} from now on, and sends its mails there. What changes how your account is \
                  opened still goes to all of your addresses."
             ),
-            ("/account/notifications", "See what goes where"),
-        ),
+            WHERE_TO,
+        )
+        .brief(format!("{program} knows you by {email}.")),
+        News::AddressEverywhere(programs, email) => account(
+            "Everything goes to another address",
+            format!(
+                "Mails of idp go to {email} from now on, and {}. What changes how your account is opened still goes to \
+                 all of your addresses.",
+                known_by(programs)
+            ),
+            WHERE_TO,
+        )
+        .brief(format!("Mails of idp go to {email}, and {}.", known_by(programs))),
         News::CameBack => account(
             "Your account has a new password",
             "Somebody opened your account with a link that was sent by mail, and set a new password.".into(),
@@ -576,6 +607,15 @@ fn facts(mut first: Vec<(&'static str, String)>, browser: &str, at: Time, addres
     Block::Facts(first)
 }
 
+/// Who knows somebody by an address, e.g. "Digest and Field Notes know you by it".
+fn known_by(programs: &[String]) -> String {
+    match programs {
+        [one] => format!("{one} knows you by it"),
+        [first @ .., last] => format!("{} and {last} know you by it", first.join(", ")),
+        [] => "no program knows you by it".to_owned(),
+    }
+}
+
 /// The beginning of what somebody wrote, on one line.
 fn short(text: &str) -> String {
     const MOST: usize = 140;
@@ -680,6 +720,7 @@ mod tests {
             News::PrimaryAddress(name()),
             News::MailAddress(name()),
             News::ProgramAddress(name(), name()),
+            News::AddressEverywhere(vec![name()], name()),
             News::CameBack,
             News::ResetPlanned(Time::UNIX_EPOCH),
             News::ResetStopped,
@@ -688,6 +729,56 @@ mod tests {
         ] {
             assert!(news.is_for_every_address(), "{news:?}");
             assert_eq!(write(&news).kind(), Kind::Account, "{news:?}");
+        }
+    }
+
+    /// Whatever may wait has no name: only one process knows of it. And what to do
+    /// is said in a mail about several things as well.
+    #[test]
+    fn what_waits_is_said_in_full() {
+        let name = || "Name".to_owned();
+        for news in [
+            News::PasswordChanged,
+            News::MovedIn(name()),
+            News::MailAddress(name()),
+            News::ProgramAddress(name(), name()),
+            News::KeyMade(name()),
+            News::AppConnected(name(), name()),
+        ] {
+            let sheet = write(&news);
+            assert!(news.may_wait() && sheet.name().is_none(), "{news:?}");
+            assert!(!sheet.thing().text.is_empty(), "{news:?}");
+        }
+        let gone = write(&News::AddressRemoved("ada@example.test".into())).thing();
+        assert!(
+            gone.text
+                .contains("\nWas it not you? Go to the sign-in page")
+        );
+        for news in [
+            News::PasswordRests,
+            News::CameBack,
+            News::ResetPlanned(Time::UNIX_EPOCH),
+            News::Reset,
+            News::Leaving,
+            News::AppCutOff(name()),
+        ] {
+            assert!(!news.may_wait(), "{news:?}");
+        }
+    }
+
+    #[test]
+    fn programs_stand_in_one_sentence() {
+        let names = |n: usize| {
+            ["Digest", "Field Notes", "Library"][..n]
+                .iter()
+                .map(|&n| n.to_owned())
+        };
+        for (n, said) in [
+            (1, "Digest knows you by it"),
+            (2, "Digest and Field Notes know you by it"),
+            (3, "Digest, Field Notes and Library know you by it"),
+        ] {
+            assert_eq!(known_by(&names(n).collect::<Vec<_>>()), said);
         }
     }
 

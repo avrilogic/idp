@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file idp/v1/address.proto.
  */
 export const file_idp_v1_address: GenFile = /*@__PURE__*/
-  fileDesc("ChRpZHAvdjEvYWRkcmVzcy5wcm90bxIGaWRwLnYxIngKB0FkZHJlc3MSCgoCaWQYASABKAkSDQoFZW1haWwYAiABKAkSDwoHcHJpbWFyeRgDIAEoCBIyCg5yZWNvdmVyeV91bnRpbBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFbWFpbHMYBSABKAgiFgoUTGlzdEFkZHJlc3Nlc1JlcXVlc3QiOwoVTGlzdEFkZHJlc3Nlc1Jlc3BvbnNlEiIKCWFkZHJlc3NlcxgBIAMoCzIPLmlkcC52MS5BZGRyZXNzIiIKEUFza0FkZHJlc3NSZXF1ZXN0Eg0KBWVtYWlsGAEgASgJIiUKEkFza0FkZHJlc3NSZXNwb25zZRIPCgdjb2RlX2lkGAEgASgJIjYKFUNvbmZpcm1BZGRyZXNzUmVxdWVzdBIPCgdjb2RlX2lkGAEgASgJEgwKBGNvZGUYAiABKAkiGAoWQ29uZmlybUFkZHJlc3NSZXNwb25zZSImChhTZXRQcmltYXJ5QWRkcmVzc1JlcXVlc3QSCgoCaWQYASABKAkiGwoZU2V0UHJpbWFyeUFkZHJlc3NSZXNwb25zZSIjChVTZXRNYWlsQWRkcmVzc1JlcXVlc3QSCgoCaWQYASABKAkiGAoWU2V0TWFpbEFkZHJlc3NSZXNwb25zZSJCChhTZXRQcm9ncmFtQWRkcmVzc1JlcXVlc3QSEgoKcHJvZ3JhbV9pZBgBIAEoCRISCgphZGRyZXNzX2lkGAIgASgJIhsKGVNldFByb2dyYW1BZGRyZXNzUmVzcG9uc2UiIgoUUmVtb3ZlQWRkcmVzc1JlcXVlc3QSCgoCaWQYASABKAkiFwoVUmVtb3ZlQWRkcmVzc1Jlc3BvbnNlMscECg5BZGRyZXNzU2VydmljZRJMCg1MaXN0QWRkcmVzc2VzEhwuaWRwLnYxLkxpc3RBZGRyZXNzZXNSZXF1ZXN0Gh0uaWRwLnYxLkxpc3RBZGRyZXNzZXNSZXNwb25zZRJDCgpBc2tBZGRyZXNzEhkuaWRwLnYxLkFza0FkZHJlc3NSZXF1ZXN0GhouaWRwLnYxLkFza0FkZHJlc3NSZXNwb25zZRJPCg5Db25maXJtQWRkcmVzcxIdLmlkcC52MS5Db25maXJtQWRkcmVzc1JlcXVlc3QaHi5pZHAudjEuQ29uZmlybUFkZHJlc3NSZXNwb25zZRJYChFTZXRQcmltYXJ5QWRkcmVzcxIgLmlkcC52MS5TZXRQcmltYXJ5QWRkcmVzc1JlcXVlc3QaIS5pZHAudjEuU2V0UHJpbWFyeUFkZHJlc3NSZXNwb25zZRJPCg5TZXRNYWlsQWRkcmVzcxIdLmlkcC52MS5TZXRNYWlsQWRkcmVzc1JlcXVlc3QaHi5pZHAudjEuU2V0TWFpbEFkZHJlc3NSZXNwb25zZRJYChFTZXRQcm9ncmFtQWRkcmVzcxIgLmlkcC52MS5TZXRQcm9ncmFtQWRkcmVzc1JlcXVlc3QaIS5pZHAudjEuU2V0UHJvZ3JhbUFkZHJlc3NSZXNwb25zZRJMCg1SZW1vdmVBZGRyZXNzEhwuaWRwLnYxLlJlbW92ZUFkZHJlc3NSZXF1ZXN0Gh0uaWRwLnYxLlJlbW92ZUFkZHJlc3NSZXNwb25zZUJpCgpjb20uaWRwLnYxQgxBZGRyZXNzUHJvdG9QAVoUaWRwL2dlbi9pZHAvdjE7aWRwdjGiAgNJWFiqAgZJZHAuVjHKAgZJZHBcVjHiAhJJZHBcVjFcR1BCTWV0YWRhdGHqAgdJZHA6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("ChRpZHAvdjEvYWRkcmVzcy5wcm90bxIGaWRwLnYxIngKB0FkZHJlc3MSCgoCaWQYASABKAkSDQoFZW1haWwYAiABKAkSDwoHcHJpbWFyeRgDIAEoCBIyCg5yZWNvdmVyeV91bnRpbBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFbWFpbHMYBSABKAgiFgoUTGlzdEFkZHJlc3Nlc1JlcXVlc3QiOwoVTGlzdEFkZHJlc3Nlc1Jlc3BvbnNlEiIKCWFkZHJlc3NlcxgBIAMoCzIPLmlkcC52MS5BZGRyZXNzIiIKEUFza0FkZHJlc3NSZXF1ZXN0Eg0KBWVtYWlsGAEgASgJIiUKEkFza0FkZHJlc3NSZXNwb25zZRIPCgdjb2RlX2lkGAEgASgJIjYKFUNvbmZpcm1BZGRyZXNzUmVxdWVzdBIPCgdjb2RlX2lkGAEgASgJEgwKBGNvZGUYAiABKAkiGAoWQ29uZmlybUFkZHJlc3NSZXNwb25zZSImChhTZXRQcmltYXJ5QWRkcmVzc1JlcXVlc3QSCgoCaWQYASABKAkiGwoZU2V0UHJpbWFyeUFkZHJlc3NSZXNwb25zZSIjChVTZXRNYWlsQWRkcmVzc1JlcXVlc3QSCgoCaWQYASABKAkiGAoWU2V0TWFpbEFkZHJlc3NSZXNwb25zZSJCChhTZXRQcm9ncmFtQWRkcmVzc1JlcXVlc3QSEgoKcHJvZ3JhbV9pZBgBIAEoCRISCgphZGRyZXNzX2lkGAIgASgJIhsKGVNldFByb2dyYW1BZGRyZXNzUmVzcG9uc2UiKQobVXNlQWRkcmVzc0V2ZXJ5d2hlcmVSZXF1ZXN0EgoKAmlkGAEgASgJIh4KHFVzZUFkZHJlc3NFdmVyeXdoZXJlUmVzcG9uc2UiIgoUUmVtb3ZlQWRkcmVzc1JlcXVlc3QSCgoCaWQYASABKAkiFwoVUmVtb3ZlQWRkcmVzc1Jlc3BvbnNlMqoFCg5BZGRyZXNzU2VydmljZRJMCg1MaXN0QWRkcmVzc2VzEhwuaWRwLnYxLkxpc3RBZGRyZXNzZXNSZXF1ZXN0Gh0uaWRwLnYxLkxpc3RBZGRyZXNzZXNSZXNwb25zZRJDCgpBc2tBZGRyZXNzEhkuaWRwLnYxLkFza0FkZHJlc3NSZXF1ZXN0GhouaWRwLnYxLkFza0FkZHJlc3NSZXNwb25zZRJPCg5Db25maXJtQWRkcmVzcxIdLmlkcC52MS5Db25maXJtQWRkcmVzc1JlcXVlc3QaHi5pZHAudjEuQ29uZmlybUFkZHJlc3NSZXNwb25zZRJYChFTZXRQcmltYXJ5QWRkcmVzcxIgLmlkcC52MS5TZXRQcmltYXJ5QWRkcmVzc1JlcXVlc3QaIS5pZHAudjEuU2V0UHJpbWFyeUFkZHJlc3NSZXNwb25zZRJPCg5TZXRNYWlsQWRkcmVzcxIdLmlkcC52MS5TZXRNYWlsQWRkcmVzc1JlcXVlc3QaHi5pZHAudjEuU2V0TWFpbEFkZHJlc3NSZXNwb25zZRJYChFTZXRQcm9ncmFtQWRkcmVzcxIgLmlkcC52MS5TZXRQcm9ncmFtQWRkcmVzc1JlcXVlc3QaIS5pZHAudjEuU2V0UHJvZ3JhbUFkZHJlc3NSZXNwb25zZRJhChRVc2VBZGRyZXNzRXZlcnl3aGVyZRIjLmlkcC52MS5Vc2VBZGRyZXNzRXZlcnl3aGVyZVJlcXVlc3QaJC5pZHAudjEuVXNlQWRkcmVzc0V2ZXJ5d2hlcmVSZXNwb25zZRJMCg1SZW1vdmVBZGRyZXNzEhwuaWRwLnYxLlJlbW92ZUFkZHJlc3NSZXF1ZXN0Gh0uaWRwLnYxLlJlbW92ZUFkZHJlc3NSZXNwb25zZUJpCgpjb20uaWRwLnYxQgxBZGRyZXNzUHJvdG9QAVoUaWRwL2dlbi9pZHAvdjE7aWRwdjGiAgNJWFiqAgZJZHAuVjHKAgZJZHBcVjHiAhJJZHBcVjFcR1BCTWV0YWRhdGHqAgdJZHA6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message idp.v1.Address
@@ -252,6 +252,36 @@ export const SetProgramAddressResponseSchema: GenMessage<SetProgramAddressRespon
   messageDesc(file_idp_v1_address, 12);
 
 /**
+ * @generated from message idp.v1.UseAddressEverywhereRequest
+ */
+export type UseAddressEverywhereRequest = Message<"idp.v1.UseAddressEverywhereRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message idp.v1.UseAddressEverywhereRequest.
+ * Use `create(UseAddressEverywhereRequestSchema)` to create a new message.
+ */
+export const UseAddressEverywhereRequestSchema: GenMessage<UseAddressEverywhereRequest> = /*@__PURE__*/
+  messageDesc(file_idp_v1_address, 13);
+
+/**
+ * @generated from message idp.v1.UseAddressEverywhereResponse
+ */
+export type UseAddressEverywhereResponse = Message<"idp.v1.UseAddressEverywhereResponse"> & {
+};
+
+/**
+ * Describes the message idp.v1.UseAddressEverywhereResponse.
+ * Use `create(UseAddressEverywhereResponseSchema)` to create a new message.
+ */
+export const UseAddressEverywhereResponseSchema: GenMessage<UseAddressEverywhereResponse> = /*@__PURE__*/
+  messageDesc(file_idp_v1_address, 14);
+
+/**
  * @generated from message idp.v1.RemoveAddressRequest
  */
 export type RemoveAddressRequest = Message<"idp.v1.RemoveAddressRequest"> & {
@@ -266,7 +296,7 @@ export type RemoveAddressRequest = Message<"idp.v1.RemoveAddressRequest"> & {
  * Use `create(RemoveAddressRequestSchema)` to create a new message.
  */
 export const RemoveAddressRequestSchema: GenMessage<RemoveAddressRequest> = /*@__PURE__*/
-  messageDesc(file_idp_v1_address, 13);
+  messageDesc(file_idp_v1_address, 15);
 
 /**
  * @generated from message idp.v1.RemoveAddressResponse
@@ -279,7 +309,7 @@ export type RemoveAddressResponse = Message<"idp.v1.RemoveAddressResponse"> & {
  * Use `create(RemoveAddressResponseSchema)` to create a new message.
  */
 export const RemoveAddressResponseSchema: GenMessage<RemoveAddressResponse> = /*@__PURE__*/
-  messageDesc(file_idp_v1_address, 14);
+  messageDesc(file_idp_v1_address, 16);
 
 /**
  * AddressService is for the signed-in person: the addresses of their account.
@@ -350,6 +380,18 @@ export const AddressService: GenService<{
     methodKind: "unary";
     input: typeof SetProgramAddressRequestSchema;
     output: typeof SetProgramAddressResponseSchema;
+  },
+  /**
+   * UseAddressEverywhere sends the mails of idp to one address, as
+   * SetMailAddress does, and lets every program know it that follows changes and
+   * that they use now. One mail tells it.
+   *
+   * @generated from rpc idp.v1.AddressService.UseAddressEverywhere
+   */
+  useAddressEverywhere: {
+    methodKind: "unary";
+    input: typeof UseAddressEverywhereRequestSchema;
+    output: typeof UseAddressEverywhereResponseSchema;
   },
   /**
    * RemoveAddress takes one away. If it is older than the primary one, it

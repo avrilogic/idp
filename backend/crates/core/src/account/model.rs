@@ -397,6 +397,18 @@ impl Account {
         Ok(Ends::Nothing)
     }
 
+    /// Both at once, for the mails and for these programs.
+    pub fn use_address_everywhere(&mut self, id: Uuid, programs: &[String]) -> Result<Ends> {
+        let ends = self.set_mail_address(id)?;
+        for e in &mut self.0.emails {
+            e.programs.retain(|p| !programs.contains(p));
+            if e.mailed {
+                e.programs.extend_from_slice(programs);
+            }
+        }
+        Ok(ends)
+    }
+
     /// Takes an address away and returns it. If it is older than the primary
     /// one, it opens the way back for a while: somebody else may have replaced
     /// it. The address of a thief is always the younger one.
@@ -1432,6 +1444,23 @@ pub(super) mod tests {
         a.set_primary_address(two).unwrap();
         a.set_primary_address(one).unwrap();
         assert_eq!(known(&a).0, first);
+
+        // One for everything: what the primary one is told needs no choice, and
+        // another program keeps its own.
+        let all = ["notes".to_owned(), "wiki".to_owned()];
+        a.set_program_address("shop", Some(two)).unwrap();
+        let before = a.data().version;
+        a.use_address_everywhere(two, &all).unwrap();
+        assert_eq!(known(&a), (second.into(), second.into()));
+        assert_eq!((a.reader().address.as_str(), a.email()), (second, first));
+        assert_eq!(a.data().version, before + 1, "one change");
+        assert!(a.use_address_everywhere(Uuid::from_u128(9), &all).is_err());
+        a.use_address_everywhere(one, &all).unwrap();
+        assert_eq!(known(&a), (first.into(), first.into()));
+        assert_eq!(
+            (a.reader().address.as_str(), a.email_for("shop")),
+            (first, second)
+        );
 
         // It does not outlive its address, nor whoever locked the owner out (T67).
         a.set_program_address("notes", Some(two)).unwrap();

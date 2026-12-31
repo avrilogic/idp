@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { ProgramWaysSchema } from '../gen/idp/v1/channel_pb.js';
 import { OwnProgramSchema } from '../gen/idp/v1/notification_pb.js';
 import { MailWay, WaysPreset } from '../gen/idp/v1/ways_pb.js';
-import { afterQuiet, before, beforeQuiet, devicesOf, label, partsOf, silent, type Place } from './places.js';
+import { afterQuiet, before, beforeEverywhere, beforeQuiet, devicesOf, label, partsOf, silent, type Place } from './places.js';
 
 const there = (name: string, preset: WaysPreset): Place => ({ name, said: { is: 'there', ways: create(ProgramWaysSchema, { preset }), link: '' } });
 const away = (name: string): Place => ({ name, said: { is: 'away' } });
@@ -25,6 +25,16 @@ it('puts kinds under their headings', () => {
 		['What it tells you', ['a', 'c']],
 		['Orders', ['b']]
 	]);
+});
+
+it('says what one address for everything means', () => {
+	const program = (name: string, takesAddress: boolean) => create(OwnProgramSchema, { name, takesAddress });
+	expect(beforeEverywhere('ada@example.org', [program('Digest', false), program('Field Notes', true)])).toBe(
+		'Mails of idp go to ada@example.org, and Field Notes knows you by it. Digest takes no other address from here and stays as before. All your addresses are told.'
+	);
+	expect(beforeEverywhere('ada@example.org', [program('Digest', true), program('Wiki', true)])).toBe(
+		'Mails of idp go to ada@example.org, and Digest and Wiki know you by it. All your addresses are told.'
+	);
 });
 
 it('says how many devices there are', () => {

@@ -207,6 +207,11 @@ fn meaning(action: &str) -> Option<Meaning> {
              WHERE p.tenant_id = e.tenant AND 'passkey:' || p.id = e.before"]),
         "address.set_primary" => ends(&[NOT_PRIMARY, PRIMARY]),
         "address.set_mail" => ends(&[NOT_MAILED, MAILED]),
+        "address.use_everywhere" => Meaning {
+            ends: &[NOT_MAILED, MAILED],
+            lost: Some("by which address programs know somebody"),
+            still: None,
+        },
         "notifications.choose" => lost("which news somebody gets on which way"),
         "address.set_program" => lost("by which address a program knows somebody"),
         // The last one of an account stays: without it there is no way back.
@@ -412,6 +417,7 @@ fn meaning(action: &str) -> Option<Meaning> {
         | "service_session.start"
         | "tenant.create"
         | "tenant.rename"
+        | "tenant.set_gathering"
         | "visit.end" => NOTHING,
         _ if ["key.", "emergency.", "instance."]
             .iter()

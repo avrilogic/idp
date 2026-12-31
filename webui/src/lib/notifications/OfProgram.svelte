@@ -9,7 +9,7 @@
 	import type { OwnProgram } from '#lib/gen/idp/v1/notification_pb.js';
 	import type { MailWay, WaysPreset } from '#lib/gen/idp/v1/ways_pb.js';
 	import Section from '#lib/look/Section.svelte';
-	import { devicesOf, partsOf, type Said } from './places.js';
+	import { devicesOf, knownBy, partsOf, type Said } from './places.js';
 	import WaysForm from './WaysForm.svelte';
 
 	let {
@@ -35,7 +35,7 @@
 	} = $props();
 
 	const primary = $derived(addresses.find((a) => a.primary)?.id ?? '');
-	const known = $derived(addresses.some((a) => a.id === program.addressId) ? program.addressId : primary);
+	const known = $derived(knownBy(program, addresses));
 </script>
 
 {#if said.is === 'there'}

@@ -63,6 +63,7 @@ const SIGNED_IN: &[&str] = &[
     "/idp.v1.AddressService/SetPrimaryAddress",
     "/idp.v1.AddressService/SetMailAddress",
     "/idp.v1.AddressService/SetProgramAddress",
+    "/idp.v1.AddressService/UseAddressEverywhere",
     "/idp.v1.AddressService/RemoveAddress",
     "/idp.v1.LogService/ListOwnEntries",
     "/idp.v1.FactorService/GetFactors",

@@ -127,7 +127,7 @@ the public host of a tenant. What they do is in the audit log, as "command".
 | `idp keys rotate --host H --now` | replaces the signing keys at once |
 | `idp emergency sign-in --host H --email E` | prints a link that signs an administrator in, once, for 15 minutes ([emergency](operations.md#emergency)) |
 | `idp emergency end-sessions --host H --all` | signs everybody out |
-| `idp tenant create --host H --name N [--internal-host I]` | adds a tenant |
+| `idp tenant create --host H --name N [--internal-host I] [--gather-minutes M]` | adds a tenant; M is how long [mails about changes](mail.md#several-changes-one-mail) wait, 3 to begin with |
 | `idp account create --host H --email E --name N [--admin]` | adds an account and prints the first password, once |
 | `idp account suspend`, `resume` `--host H --email E` | closes an account and ends its sessions; opens it again |
 | `idp account unlock-password --host H --email E` | lets a password count again that rests after 100 wrong ones |

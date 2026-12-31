@@ -41,7 +41,8 @@ are Jean's; do not reopen them.
   the main navigation; the user's own settings under Account.
 - What people notice goes into `CHANGELOG.md` with the change. Whether it is a major, minor or patch version:
   `docu/releases.md`. A page that looks different gets new pictures (`docu/development.md`, *Pictures*).
-- Commit and merge into `master` on your own. A version, a tag and a roll-out are Jean's to decide.
+- Commit and merge into `master` on your own. The same for a
+  version, its tag and the roll-out, as soon as the checks and CI are green (`docu/releases.md`); say so afterwards.
 
 ## Checks before a commit
 

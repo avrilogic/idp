@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use crate::kernel::{
-    Clock, Duration, Error, Ids, Kind, Result, TenantId, Time, Uuid, async_trait, refusal,
+    Actor, Clock, Duration, Error, Ids, Kind, Result, TenantId, Time, Uuid, async_trait, refusal,
 };
 
 /// One mail to one address.
@@ -38,6 +38,27 @@ pub struct Waiting {
     pub event: Option<Vec<u8>>,
 }
 
+/// One of several things in one mail.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Thing {
+    pub title: String,
+    pub text: String,
+    pub at: Time,
+}
+
+/// A mail that still grows: what comes before `until` goes along.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Growing {
+    /// Written out already, so whoever sends it needs to know nothing else.
+    pub mail: Waiting,
+    /// All that it tells, the oldest first.
+    pub things: Vec<Thing>,
+    pub until: Time,
+}
+
+/// Writes one letter about all of these.
+pub type Write<'a> = &'a (dyn Fn(&[Thing]) -> Letter + Send + Sync);
+
 /// Hands mails to a mail server.
 #[async_trait]
 pub trait Mailer: Send + Sync {
@@ -65,6 +86,15 @@ pub enum Next {
 pub trait Store: Send + Sync {
     /// Leaves out what has an event that is there already.
     async fn add(&self, mails: &[Waiting], now: Time) -> Result<()>;
+    /// Lets the mail with this name grow, one after the other: `grow` gets the
+    /// one that waits, if there is one that nobody has begun to send, and says
+    /// what takes its place.
+    async fn grow(
+        &self,
+        t: TenantId,
+        name: &[u8],
+        grow: &(dyn Fn(Option<Growing>) -> Growing + Send + Sync),
+    ) -> Result<()>;
     /// Begins or goes on with the turn of `sender`, unless somebody else has
     /// it, and takes the mail that runs out first. It is due again after the
     /// turn, in case its sender is gone then.
@@ -82,6 +112,9 @@ pub trait Store: Send + Sync {
 pub const TURN: Duration = Duration::minutes(1);
 /// The longest pause between two tries.
 const LONGEST_PAUSE: Duration = Duration::hours(1);
+/// A mail that grows goes out after this, even if there is more to come: nobody
+/// can hold up what warns somebody by changing one thing after the other (T15).
+pub const LONGEST_GROWTH: Duration = Duration::minutes(15);
 /// So long an event is not told once more.
 const REMEMBERED: Duration = Duration::days(30);
 
@@ -136,6 +169,50 @@ impl Service {
             expires_at: now + length,
         });
         self.store.add(&mails.collect::<Vec<_>>(), now).await
+    }
+
+    /// Tells a thing in one mail with what else happens to the same person: the
+    /// mail goes out when nothing more has come for `quiet`. One for each
+    /// address. `length` is how long it is worth sending.
+    pub async fn gather(
+        &self,
+        who: Actor,
+        to: Vec<String>,
+        thing: &Thing,
+        (quiet, length): (Duration, Duration),
+        write: Write<'_>,
+    ) -> Result<()> {
+        if self.mailer.is_none() {
+            return Err(no_server());
+        }
+        let now = (self.now)();
+        for to in to {
+            let name = (self.hash)(&format!("{}\n{to}", who.id));
+            let grow = |before: Option<Growing>| {
+                let (id, mut things) = match before {
+                    Some(g) => (g.mail.id, g.things),
+                    None => ((self.new_id)(), vec![]),
+                };
+                things.push(thing.clone());
+                Growing {
+                    mail: Waiting {
+                        tenant: who.tenant,
+                        id,
+                        mail: Mail {
+                            to: to.clone(),
+                            letter: write(&things),
+                        },
+                        tries: 0,
+                        expires_at: now + length,
+                        event: None,
+                    },
+                    until: (now + quiet).min(things[0].at + LONGEST_GROWTH),
+                    things,
+                }
+            };
+            self.store.grow(who.tenant, &name, &grow).await?;
+        }
+        Ok(())
     }
 
     /// Sends what is due, unless somebody else does. Returns the subjects of

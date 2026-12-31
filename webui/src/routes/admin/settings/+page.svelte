@@ -3,8 +3,9 @@
 	import { confirm } from '#lib/account/confirm.svelte.js';
 	import { Loaded } from '#lib/admin/loaded.svelte.js';
 	import Page from '#lib/admin/Page.svelte';
-	import { tenant, testMail } from '#lib/admin/schema.js';
+	import { gathering, tenant, testMail } from '#lib/admin/schema.js';
 	import UpstreamCard from '#lib/admin/UpstreamCard.svelte';
+	import Choose from '#lib/components/Choose.svelte';
 	import FormField from '#lib/components/FormField.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -21,12 +22,12 @@
 			mail.getMailSettings({}),
 			upstream.listUpstreams({})
 		]);
-		const { name, openSignUp, programsMayAsk } = found.settings!;
-		reset({ newState: { name, openSignUp, programsMayAsk } });
+		const { name, openSignUp, programsMayAsk, gatherMinutes } = found.settings!;
+		reset({ newState: { name, openSignUp, programsMayAsk, gatherMinutes: String(gatherMinutes) } });
 		return { ...found, mail: server, others };
 	});
-	const { form, errors, submitting, enhance, reset } = createForm(tenant, { name: '', openSignUp: false, programsMayAsk: false }, (values) =>
-		loaded.save(() => settings.changeSettings({ settings: values }), 'Settings saved')
+	const { form, errors, submitting, enhance, reset } = createForm(tenant, { name: '', openSignUp: false, programsMayAsk: false, gatherMinutes: '0' }, (values) =>
+		loaded.save(() => settings.changeSettings({ settings: { ...values, gatherMinutes: Number(values.gatherMinutes) } }), 'Settings saved')
 	);
 	const test = createForm(testMail, { to: session.me?.email ?? '' }, async ({ to }) => {
 		await confirm.around(() => mail.sendTestMail({ to }));
@@ -68,6 +69,14 @@
 								</p>
 							</div>
 						</div>
+						<FormField label="Mails about changes in an account" errors={$errors.gatherMinutes}>
+							{#snippet children(attrs)}
+								<Choose class="w-full" options={gathering($form.gatherMinutes)} bind:value={$form.gatherMinutes} {...attrs} />
+								<p class="text-sm text-muted-foreground">
+									Whoever changes several things in a row gets one mail about all of them, after 15 minutes at the latest. Codes, and news that somebody signed in, never wait.
+								</p>
+							{/snippet}
+						</FormField>
 						<Button type="submit" class="justify-self-start" size="sm" disabled={$submitting}>Save</Button>
 					</form>
 				</Section>

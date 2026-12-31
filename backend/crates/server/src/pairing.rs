@@ -682,7 +682,8 @@ mod tests {
 
             // Switched off: not even whoever waited gets an answer.
             let settings = &w.parts.sites.tenants;
-            settings.change(w.t, &me, "T", false, false).await.unwrap();
+            let changed = settings.change(w.t, &me, "T", false, false, 3).await;
+            changed.unwrap();
             assert!(w.parts.lines.for_asking(w.t).await.unwrap().is_none());
             let before = w.proofs().await;
             let no_key = (401, "invalid_token".to_owned());

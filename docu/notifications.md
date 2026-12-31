@@ -23,6 +23,8 @@ chooses which way something takes, in idp and in the programs they use, on one p
 | To administrators: something stands still (backup, journal, disk, second instance, witness) | can be left out | at once, once a day | at once |
 | To administrators: somebody handed the work to another instance | can be left out | at once, once a day, never | never |
 
+*At once* means a few minutes for what somebody changes in their account: several changes in a row come [in one mail](mail.md#several-changes-one-mail).
+
 Codes and links that somebody asks for are no notifications. They always come, and stand in no list.
 
 **Nobody can switch off what guards the account**, neither on the page nor by a call: whoever got into it would do that first (T15). The rule is in
@@ -70,6 +72,9 @@ If the address is removed, the program gets the primary one again.
 
 What the program does with it is its own matter. An account there that idp keeps takes the address over, and its mails go there. One that is only linked with
 idp usually has an address of its own, and keeps it. idp cannot tell the two apart, so the page says that such an address counts.
+
+**One address for everything** does both: the mails of idp go there, and every program that follows changes knows it. That is one confirmation, one entry in the log and one
+mail. The page says before which programs take no address from idp and stay as they are. A program that comes later knows the primary address again.
 
 ### The channel
 

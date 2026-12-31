@@ -24,7 +24,8 @@ is the author, "we" and "our" are his; Ada and Bob are invented. "The template" 
 | 016 Service identity | built in 1.2.0 | a program gets a role in another program itself, instead of working with the key of a person | [spec](016-service-identity/spec.md), [plan](016-service-identity/plan.md) |
 | 017 Settings of programs | built in 1.3.0 | what each program tells somebody, set in one place, over a channel that programs keep open; an address for each program, a language for all | [spec](017-settings-of-programs/spec.md), [plan](017-settings-of-programs/plan.md) |
 | 018 Open deletions | built in 1.4.0 | idp remembers whom it has deleted, and shows where a program has not cleared up after them | [spec](018-open-deletions/spec.md), [plan](018-open-deletions/plan.md) |
-| 019 Devices of programs | built, not released yet | a program that shows news on phones and browsers has a column for it on idp's page | [spec](019-devices-of-programs/spec.md), [plan](019-devices-of-programs/plan.md) |
+| 019 Devices of programs | built in 1.5.0 | a program that shows news on phones and browsers has a column for it on idp's page | [spec](019-devices-of-programs/spec.md), [plan](019-devices-of-programs/plan.md) |
+| 020 One mail for several changes | built in 1.5.0 | what somebody changes within a few minutes comes in one mail; one address for the mails and all programs at once | [spec](020-one-mail-for-several/spec.md), [plan](020-one-mail-for-several/plan.md) |
 | 007 Tenants for others | not built | operators, tenant admins, own domain | [spec](007-tenants/spec.md) |
 | 008 SAML and more providers | not built, only if an app needs it | SAML as provider; GitHub, Apple | [spec](008-saml-and-providers/spec.md) |
 

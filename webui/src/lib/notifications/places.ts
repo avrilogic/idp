@@ -2,6 +2,7 @@
 // is kept: the programs are asked each time somebody looks
 // (docu/notifications.md).
 import { Code, ConnectError } from '@connectrpc/connect';
+import type { Address } from '../gen/idp/v1/address_pb.js';
 import type { ProgramWays } from '../gen/idp/v1/channel_pb.js';
 import type { OwnProgram } from '../gen/idp/v1/notification_pb.js';
 import { WaysPreset } from '../gen/idp/v1/ways_pb.js';
@@ -65,6 +66,23 @@ export function devicesOf(name: string, devices: number) {
 
 const and = new Intl.ListFormat('en', { type: 'conjunction' });
 export const list = (names: string[]) => and.format(names);
+
+/** The address that a program knows. */
+export const knownBy = ({ addressId }: OwnProgram, addresses: Address[]) =>
+	addresses.find((a) => a.id === addressId)?.id ?? addresses.find((a) => a.primary)?.id ?? '';
+
+/** What is asked before one address is used for everything. */
+export function beforeEverywhere(email: string, programs: OwnProgram[]) {
+	const names = (take: boolean) => programs.filter((p) => p.takesAddress === take).map((p) => p.name);
+	const [follow, stay] = [names(true), names(false)];
+	return [
+		`Mails of idp go to ${email}, and ${list(follow)} ${follow.length === 1 ? 'knows' : 'know'} you by it.`,
+		stay.length ? `${list(stay)} ${stay.length === 1 ? 'takes' : 'take'} no other address from here and ${stay.length === 1 ? 'stays' : 'stay'} as before.` : '',
+		'All your addresses are told.'
+	]
+		.filter(Boolean)
+		.join(' ');
+}
 
 export interface Place {
 	name: string;

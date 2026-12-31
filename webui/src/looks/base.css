@@ -1973,7 +1973,7 @@
 	.everywhere {
 		grid-template-columns: auto minmax(0, 1fr);
 	}
-	.everywhere > [data-slot='button'] {
+	.everywhere > :last-child {
 		grid-column: 2;
 		justify-self: start;
 	}

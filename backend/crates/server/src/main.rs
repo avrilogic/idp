@@ -27,6 +27,7 @@ const USAGE: &str = "usage:
   idp seal new-key          print a new line for IDP_SEALING_KEY_FILE
 
   idp tenant create         --host <host> --name <name> [--internal-host <host>]
+                            [--gather-minutes <0 to 10>]
   idp account create        --host <host> --email <e-mail> --name <name> [--admin]
   idp account suspend       --host <host> --email <e-mail>
   idp account resume        --host <host> --email <e-mail>
@@ -143,7 +144,7 @@ async fn run(args: &[String]) -> Result<()> {
 
     let command = words.join(" ");
     let known: &[&str] = match command.as_str() {
-        "tenant create" => &["--host", "--name", "--internal-host"],
+        "tenant create" => &["--host", "--name", "--internal-host", "--gather-minutes"],
         "account create" => &["--host", "--email", "--name", "--admin"],
         "account suspend"
         | "account resume"
@@ -216,12 +217,23 @@ async fn run(args: &[String]) -> Result<()> {
     if command == "tenant create" {
         let name = flags.need("--name")?;
         let internal = flags.get("--internal-host");
+        let minutes = flags.get("--gather-minutes").map(str::parse).transpose();
+        let minutes =
+            minutes.map_err(|_| refusal(Kind::Invalid, "--gather-minutes is a number"))?;
         let parts = Parts::open(&Config::from_env()?).await?;
         let t = parts
             .sites
             .tenants
             .create(&me, host, internal, name)
             .await?;
+        if let Some(minutes) = minutes {
+            let (open, ask) = (t.open_sign_up, t.programs_may_ask);
+            let changed = parts
+                .sites
+                .tenants
+                .change(t.id, &me, name, open, ask, minutes);
+            changed.await?;
+        }
         println!("tenant {} created for {}", t.name, t.host);
         return Ok(());
     }

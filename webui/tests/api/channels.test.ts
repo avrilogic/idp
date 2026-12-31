@@ -174,6 +174,19 @@ it('a program knows the address that somebody chose for it (T67)', async () => {
 	for (const to of [email, second]) expect((await mailsTo(to, 1, 'subject:"A program knows you by another address"')).length).toBe(1);
 	expect((await b.log.listOwnEntries({})).entries.map((e) => e.action)).toContain('address.set_program');
 
+	// Everything at once: the mails of idp and what programs know, in one mail.
+	const uses = async () => [(await own(b))[0]!.addressId, (await b.address.listAddresses({})).addresses.find((a) => a.mails)!.email, (await knows())[0]];
+	await b.address.useAddressEverywhere({ id: addresses.find((a) => a.primary)!.id });
+	expect(await uses()).toEqual(['', email, email]);
+	await b.address.useAddressEverywhere({ id: addressId });
+	expect(await uses()).toEqual([addressId, second, second]);
+	for (const to of [email, second]) {
+		const mails = await mailsTo(to, 2, 'subject:"Everything goes to another address"');
+		expect([mails.length, mails[0]!.Text.includes(`go to ${second} from now on, and Field Notes knows you by it`)]).toEqual([2, true]);
+	}
+	expect((await b.log.listOwnEntries({})).entries.map((e) => e.action)).toContain('address.use_everywhere');
+	await refused(b.address.useAddressEverywhere({ id: crypto.randomUUID() }), Code.NotFound);
+
 	await refused(b.address.setProgramAddress({ programId: notes.id, addressId: crypto.randomUUID() }), Code.NotFound);
 	await b.address.removeAddress({ id: addressId });
 	await b.me.setLanguage({ language: 'pt-BR' });

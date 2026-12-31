@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use idp_core::kernel::{Result, TenantId, Time, Uuid, async_trait};
-use idp_core::mail::{self, Letter, Mail, Next, TURN, Waiting};
+use idp_core::mail::{self, Growing, Letter, Mail, Next, TURN, Thing, Waiting};
 use serde_json::{Value, json};
 use sqlx::Row;
 
@@ -24,6 +24,37 @@ fn place(m: (TenantId, Uuid)) -> Place {
     }
 }
 
+/// The first three since 0005, the fourth since 0024, and since 0028 what a mail
+/// that grows is made of. An older idp reads what it knows.
+fn write(m: &Mail, things: &[Thing]) -> String {
+    let l = &m.letter;
+    let thing = |t: &Thing| json!([t.title, t.text, t.at.unix_timestamp()]);
+    let things: Vec<Value> = things.iter().map(thing).collect();
+    json!([m.to, l.subject, l.text, l.html, things]).to_string()
+}
+
+fn read(letter: &[u8]) -> Result<(Mail, Vec<Thing>)> {
+    let letter: Value = serde_json::from_slice(letter)?;
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+    let thing = |t: &Value| -> Result<Thing> {
+        Ok(Thing {
+            title: text(&t[0]),
+            text: text(&t[1]),
+            at: Time::from_unix_timestamp(t[2].as_i64().unwrap_or_default())?,
+        })
+    };
+    let things = letter[4].as_array().into_iter().flatten().map(thing);
+    let mail = Mail {
+        to: text(&letter[0]),
+        letter: Letter {
+            subject: text(&letter[1]),
+            text: text(&letter[2]),
+            html: text(&letter[3]),
+        },
+    };
+    Ok((mail, things.collect::<Result<_>>()?))
+}
+
 #[async_trait]
 impl mail::Store for Store {
     async fn add(&self, mails: &[Waiting], now: Time) -> Result<()> {
@@ -32,9 +63,7 @@ impl mail::Store for Store {
         };
         let mut tx = self.db.tenant(first.tenant).await?;
         for m in mails {
-            let l = &m.mail.letter;
-            // In this order since 0005; an older idp reads the first three.
-            let letter = json!([m.mail.to, l.subject, l.text, l.html]).to_string();
+            let letter = write(&m.mail, &[]);
             sqlx::query(
                 "INSERT INTO mails (tenant_id, id, letter, next_at, expires_at, event) \
                  VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (tenant_id, event) DO NOTHING",
@@ -48,6 +77,73 @@ impl mail::Store for Store {
             .execute(tx.on())
             .await?;
         }
+        tx.commit().await
+    }
+
+    async fn grow(
+        &self,
+        t: TenantId,
+        name: &[u8],
+        grow: &(dyn Fn(Option<Growing>) -> Growing + Send + Sync),
+    ) -> Result<()> {
+        let mut tx = self.db.tenant(t).await?;
+        sqlx::query(
+            "SELECT pg_advisory_xact_lock(hashtextextended('mail ' || $1 || encode($2, 'hex'), 0))",
+        )
+        .bind(t.0.to_string())
+        .bind(name)
+        .execute(tx.on())
+        .await?;
+        // Whoever begins to send it moves next_at, before this or after it: then
+        // it goes out with what is written here.
+        let row = sqlx::query(
+            "SELECT id, letter, expires_at, grows_until FROM mails \
+             WHERE tenant_id = $1 AND name = $2 AND next_at = grows_until AND done_at IS NULL FOR UPDATE",
+        )
+        .bind(t.0)
+        .bind(name)
+        .fetch_optional(tx.on())
+        .await?;
+        let before = match row {
+            None => None,
+            Some(row) => {
+                let id = row.try_get("id")?;
+                let letter: Vec<u8> = row.try_get("letter")?;
+                let (mail, things) = read(&self.keys.open(place((t, id)), &letter)?)?;
+                Some(Growing {
+                    mail: Waiting {
+                        tenant: t,
+                        id,
+                        mail,
+                        tries: 0,
+                        expires_at: row.try_get("expires_at")?,
+                        event: None,
+                    },
+                    things,
+                    until: row.try_get("grows_until")?,
+                })
+            }
+        };
+        let Growing {
+            mail,
+            things,
+            until,
+        } = grow(before);
+        let letter = write(&mail.mail, &things);
+        sqlx::query(
+            "INSERT INTO mails (tenant_id, id, letter, next_at, grows_until, expires_at, name) \
+             VALUES ($1, $2, $3, $4, $4, $5, $6) \
+             ON CONFLICT (tenant_id, id) DO UPDATE SET letter = excluded.letter, next_at = excluded.next_at, \
+                 grows_until = excluded.grows_until, expires_at = excluded.expires_at",
+        )
+        .bind(t.0)
+        .bind(mail.id)
+        .bind(self.keys.seal(place((t, mail.id)), letter.as_bytes())?)
+        .bind(until)
+        .bind(mail.expires_at)
+        .bind(name)
+        .execute(tx.on())
+        .await?;
         tx.commit().await
     }
 
@@ -93,19 +189,11 @@ impl mail::Store for Store {
         tx.commit().await?;
         let id = row.try_get("id")?;
         let letter: Vec<u8> = row.try_get("letter")?;
-        let letter: Value = serde_json::from_slice(&self.keys.open(place((t, id)), &letter)?)?;
-        let part = |n: usize| letter[n].as_str().unwrap_or_default().to_owned();
+        let (mail, _) = read(&self.keys.open(place((t, id)), &letter)?)?;
         Ok(Next::Send(Box::new(Waiting {
             tenant: t,
             id,
-            mail: Mail {
-                to: part(0),
-                letter: Letter {
-                    subject: part(1),
-                    text: part(2),
-                    html: part(3),
-                },
-            },
+            mail,
             tries: row.try_get("tries")?,
             expires_at: row.try_get("expires_at")?,
             event: row.try_get("event")?,
@@ -161,8 +249,8 @@ mod tests {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicI64, Ordering};
 
-    use idp_core::kernel::{Duration, Kind, refusal};
-    use idp_core::mail::{Mailer, Service, Store as _};
+    use idp_core::kernel::{Actor, Duration, Kind, refusal};
+    use idp_core::mail::{LONGEST_GROWTH, Mailer, Service, Store as _};
     use tokio::sync::Notify;
 
     use super::*;
@@ -176,6 +264,7 @@ mod tests {
         silent: Mutex<bool>,
         asked: Notify,
         took: Mutex<Vec<(Uuid, String)>>,
+        subjects: Mutex<Vec<String>>,
     }
 
     impl Server {
@@ -196,6 +285,8 @@ mod tests {
         async fn send(&self, id: Uuid, m: &Mail) -> Result<()> {
             self.ready().await?;
             self.took.lock().unwrap().push((id, m.to.clone()));
+            let subject = m.letter.subject.clone();
+            self.subjects.lock().unwrap().push(subject);
             let silent = *self.silent.lock().unwrap();
             if silent {
                 self.asked.notify_one();
@@ -291,6 +382,99 @@ mod tests {
                 store.next(t, me, now()).await.unwrap(),
                 Next::Send(_)
             ));
+        })
+        .await;
+    }
+
+    /// Six changes in two minutes are one mail, and nobody can hold it up (T15).
+    #[tokio::test]
+    async fn several_changes_go_out_in_one_mail() {
+        static MINUTES: AtomicI64 = AtomicI64::new(0);
+        fn now() -> Time {
+            Time::UNIX_EPOCH + Duration::minutes(MINUTES.load(Ordering::SeqCst))
+        }
+        const QUIET: Duration = Duration::minutes(3);
+        async fn gather(s: &Service, tenant: TenantId, to: &[&str], what: &str) {
+            let who = Actor {
+                tenant,
+                id: Uuid::nil(),
+            };
+            let to = to.iter().map(|&to| to.to_owned()).collect();
+            let thing = Thing {
+                title: what.to_owned(),
+                text: String::new(),
+                at: now(),
+            };
+            let write = |all: &[Thing]| {
+                let all: Vec<&str> = all.iter().map(|t| t.title.as_str()).collect();
+                Letter {
+                    subject: all.join(" "),
+                    ..letter()
+                }
+            };
+            let wait = (QUIET, Duration::DAY);
+            s.gather(who, to, &thing, wait, &write).await.unwrap();
+        }
+        testdb::with(async |db| {
+            let t = testdb::tenant(&db, "a").await;
+            let other = testdb::tenant(&db, "b").await;
+            let keys = Arc::new(Keys::parse(&Keys::new_line()).unwrap());
+            let server = Arc::new(Server::default());
+            let [one, two] = [(); 2].map(|()| process(&db, &keys, &server, now));
+            let told = async |s: &Service, minute: i64| -> Vec<String> {
+                MINUTES.store(minute, Ordering::SeqCst);
+                s.deliver(t).await.unwrap();
+                std::mem::take(&mut *server.subjects.lock().unwrap())
+            };
+            let (ada, bob) = ("ada@example.test", "ada@mail.example.test");
+
+            // Each begins the time anew, at whichever process it arrives.
+            gather(&one, t, &[ada, bob], "a").await;
+            assert_eq!(told(&one, 2).await, [""; 0]);
+            gather(&two, t, &[ada], "b").await;
+            assert_eq!(told(&one, 4).await, ["a"], "nothing more for this address");
+            gather(&one, t, &[ada], "c").await;
+            assert_eq!(told(&two, 6).await, [""; 0]);
+            // Another tenant has nothing to do with it.
+            gather(&one, other, &[ada], "x").await;
+            assert_eq!(told(&two, 7).await, ["a b c"]);
+            assert_eq!(told(&one, 60).await, [""; 0], "once");
+
+            // Whoever goes on and on does not hold it up.
+            let mut before = vec![];
+            for minute in 100..130 {
+                before.extend(told(&one, minute).await);
+                gather(&one, t, &[ada], &minute.to_string()).await;
+            }
+            let first = format!(
+                "100 {}",
+                (101..115)
+                    .map(|n| n.to_string())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
+            assert_eq!(before[0], first, "after {LONGEST_GROWTH}");
+            assert_eq!(told(&one, 133).await.len(), 1);
+
+            // What comes while one is on its way has a mail of its own.
+            *server.away.lock().unwrap() = true;
+            gather(&one, t, &[ada], "d").await;
+            MINUTES.store(136, Ordering::SeqCst);
+            assert_eq!(one.deliver(t).await.unwrap().len(), 1);
+            gather(&one, t, &[ada], "e").await;
+            *server.away.lock().unwrap() = false;
+            assert_eq!(told(&one, 137).await, ["d"]);
+            assert_eq!(told(&one, 139).await, ["e"]);
+
+            // All at the same moment, and none is lost.
+            let all = (0..12).map(|n| {
+                let s = [&one, &two][n % 2].clone();
+                tokio::spawn(async move { gather(&s, t, &["ada@example.test"], "f").await })
+            });
+            for one in all.collect::<Vec<_>>() {
+                one.await.unwrap();
+            }
+            assert_eq!(told(&two, 150).await, [["f"; 12].join(" ")]);
         })
         .await;
     }

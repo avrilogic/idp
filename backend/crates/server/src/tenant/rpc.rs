@@ -23,6 +23,7 @@ impl pb::SettingsService for Handler {
                 name: t.name,
                 open_sign_up: t.open_sign_up,
                 programs_may_ask: t.programs_may_ask,
+                gather_minutes: t.gather_minutes,
                 ..Default::default()
             }
             .into(),
@@ -46,6 +47,7 @@ impl pb::SettingsService for Handler {
                 s.name,
                 s.open_sign_up,
                 s.programs_may_ask,
+                s.gather_minutes,
             )
             .await;
         done.map_err(to_connect)?;

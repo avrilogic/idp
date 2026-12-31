@@ -18,6 +18,7 @@ fn read(row: &PgRow) -> Result<Tenant> {
         internal_host: row.try_get("internal_host")?,
         open_sign_up: row.try_get("open_sign_up")?,
         programs_may_ask: row.try_get("programs_may_ask")?,
+        gather_minutes: row.try_get("gather_minutes")?,
         created_at: row.try_get("created_at")?,
     })
 }
@@ -59,7 +60,7 @@ impl tenant::Store for Store {
 
     async fn by_host(&self, host: &str) -> Result<Option<(Tenant, Side)>> {
         let row = sqlx::query(
-            "SELECT t.id, t.name, t.open_sign_up, t.programs_may_ask, t.created_at, h.internal, \
+            "SELECT t.id, t.name, t.open_sign_up, t.programs_may_ask, t.gather_minutes, t.created_at, h.internal, \
                     (SELECT host FROM tenant_hosts WHERE tenant_id = t.id AND NOT internal) AS host, \
                     (SELECT host FROM tenant_hosts WHERE tenant_id = t.id AND internal) AS internal_host \
              FROM tenant_hosts h JOIN tenants t ON t.id = h.tenant_id WHERE h.host = $1",
@@ -78,7 +79,7 @@ impl tenant::Store for Store {
 
     async fn by_id(&self, id: TenantId) -> Result<Option<Tenant>> {
         let row = sqlx::query(
-            "SELECT id, name, open_sign_up, programs_may_ask, created_at, \
+            "SELECT id, name, open_sign_up, programs_may_ask, gather_minutes, created_at, \
                     (SELECT host FROM tenant_hosts WHERE tenant_id = t.id AND NOT internal) AS host, \
                     (SELECT host FROM tenant_hosts WHERE tenant_id = t.id AND internal) AS internal_host \
              FROM tenants t WHERE id = $1",
@@ -91,13 +92,14 @@ impl tenant::Store for Store {
 
     async fn save(&self, t: &Tenant, notes: &[Note]) -> Result<()> {
         let mut tx = self.0.tenant(t.id).await?;
-        let sql =
-            "UPDATE tenants SET name = $2, open_sign_up = $3, programs_may_ask = $4 WHERE id = $1";
+        let sql = "UPDATE tenants SET name = $2, open_sign_up = $3, programs_may_ask = $4, gather_minutes = $5 \
+                   WHERE id = $1";
         sqlx::query(sql)
             .bind(t.id.0)
             .bind(&t.name)
             .bind(t.open_sign_up)
             .bind(t.programs_may_ask)
+            .bind(t.gather_minutes)
             .execute(tx.on())
             .await?;
         for note in notes {
@@ -150,10 +152,16 @@ mod tests {
             assert_eq!(s.all().await.unwrap(), [a.id, b.id]);
             assert!(s.named("id.internal").await.is_err());
 
-            s.change(a.id, &me, " Family ", true, false).await.unwrap();
+            let changed = s.change(a.id, &me, " Family ", true, false, 5).await;
+            changed.unwrap();
+            for minutes in [-1, 11] {
+                let e = s.change(a.id, &me, "A", true, false, minutes).await;
+                assert_eq!(e.unwrap_err().kind(), Some(Kind::Invalid), "{minutes}");
+            }
             let (now, _) = s.find("id.a.test").await.unwrap().unwrap();
             assert_eq!((now.name.as_str(), now.open_sign_up), ("Family", true));
             assert!(a.programs_may_ask && !now.programs_may_ask);
+            assert_eq!((a.gather_minutes, now.gather_minutes), (3, 5));
             assert_eq!(s.by_id(b.id).await.unwrap(), b);
 
             // A host is one thing only, and a refused tenant leaves nothing.

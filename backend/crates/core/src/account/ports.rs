@@ -54,9 +54,9 @@ pub trait Store: Send + Sync {
     async fn by_id(&self, t: TenantId, id: Uuid) -> Result<Option<Account>>;
     /// The same with what the account knows about this browser.
     async fn by_id_at(&self, t: TenantId, id: Uuid, browser: &[u8]) -> Result<Option<Found>>;
-    /// The name of a program that somebody uses, if it follows when their
-    /// address changes: it knows them by their number, and hears of it.
-    async fn follows_addresses(&self, who: Actor, program: &str) -> Result<Option<String>>;
+    /// Id and name of the programs that somebody uses and that follow when their
+    /// address changes: they know them by their number, and hear of it.
+    async fn that_follow_addresses(&self, who: Actor) -> Result<Vec<(String, String)>>;
     /// Saves an account and ends sessions; `Kind::Conflict` if somebody was
     /// faster.
     async fn save(&self, a: &Account, ends: Ends, note: &Note) -> Result<()>;
@@ -307,6 +307,8 @@ pub enum News {
     MailAddress(String),
     /// The program with this name knows them by this address from now on.
     ProgramAddress(String, String),
+    /// Both at once: these programs, and the address.
+    AddressEverywhere(Vec<String>, String),
     /// Somebody set a new password with a link by mail.
     CameBack,
     /// Then, everything they sign in with is taken away.
@@ -370,6 +372,7 @@ impl News {
             | News::PrimaryAddress(_)
             | News::MailAddress(_)
             | News::ProgramAddress(..)
+            | News::AddressEverywhere(..)
             | News::CameBack
             | News::ResetPlanned(_)
             | News::ResetStopped
@@ -381,6 +384,54 @@ impl News {
             | News::KeyWidened(_)
             | News::KeyRenewed(_)
             | News::AppConnected(..)
+            | News::KeyWishes(_)
+            | News::AppCutOff(_)
+            | News::Answer { .. }
+            | News::OnMachine(_)
+            | News::TypingPauses(_)
+            | News::Late(..)
+            | News::Writes { .. }
+            | News::Alone { .. } => false,
+        }
+    }
+
+    /// Whether its mail may wait a few minutes for what else is changed, so that
+    /// one mail tells it all. How somebody got in, and what they lose, never
+    /// waits (T15).
+    pub fn may_wait(&self) -> bool {
+        match self {
+            News::PasswordChanged
+            | News::PasswordChangedIn(_)
+            | News::PasswordRemoved
+            | News::PasskeyAdded(_)
+            | News::PasskeyRemoved(_)
+            | News::AppAdded
+            | News::AppRemoved
+            | News::RecoveryCodesNew
+            | News::Linked(_)
+            | News::Unlinked(_)
+            | News::MovedIn(_)
+            | News::AdminRight(_)
+            | News::AddressAdded(_)
+            | News::AddressRemoved(_)
+            | News::PrimaryAddress(_)
+            | News::MailAddress(_)
+            | News::ProgramAddress(..)
+            | News::AddressEverywhere(..)
+            | News::KeyMade(_)
+            | News::KeyWidened(_)
+            | News::KeyRenewed(_)
+            | News::AppConnected(..) => true,
+            News::NewBrowser { .. }
+            | News::NewPlace { .. }
+            | News::PasswordRests
+            | News::RecoveryCodeUsed(_)
+            | News::MovesOut(_)
+            | News::CameBack
+            | News::ResetPlanned(_)
+            | News::ResetStopped
+            | News::Reset
+            | News::Leaving
             | News::KeyWishes(_)
             | News::AppCutOff(_)
             | News::Answer { .. }
