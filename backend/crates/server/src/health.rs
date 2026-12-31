@@ -341,7 +341,9 @@ mod tests {
             let (h, start) = (&parts.health, now());
             let told = async |after: Duration| -> Vec<Late> {
                 let all = h.to_tell(start + after).await.unwrap();
-                all.into_iter().map(|(what, _)| what).collect()
+                let all = all.into_iter().map(|(what, _)| what);
+                // How full the disk of this machine is says nothing here.
+                all.filter(|what| *what != Late::Disk).collect()
             };
             assert_eq!(told(Duration::ZERO).await, [Late::Backup], "there is none");
             assert_eq!(told(Duration::MINUTE).await, []);
