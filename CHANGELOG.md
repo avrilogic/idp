@@ -2,6 +2,10 @@
 
 What changed for people who run idp or connect a program. The rules for the numbers: [docu/releases.md](docu/releases.md).
 
+## Unreleased
+
+- **No more single 502 answers behind a proxy.** idp closed a connection after 30 quiet seconds, while nginx keeps it for 60 and now and then sent a request into the closed one. It now waits two minutes.
+
 ## 1.5.1 (2026-12-31)
 
 Only for those who run two instances. Changes no tables.

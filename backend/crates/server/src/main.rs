@@ -105,6 +105,10 @@ async fn main() -> ExitCode {
 
 /// So long a command waits for its mails, after it has said what it did.
 const MAILS_OF_A_COMMAND: Duration = Duration::from_secs(30);
+/// How long a connection may wait for its next request. Longer than the 60
+/// seconds a proxy such as nginx keeps one open: whoever closes first must be
+/// the proxy, or a request now and then meets a closed door (502).
+const IDLE: Duration = Duration::from_secs(120);
 /// So long the service does when it stops. Docker ends it after ten seconds.
 const MAILS_AT_THE_END: Duration = Duration::from_secs(5);
 
@@ -828,8 +832,9 @@ async fn serve_people(
             None => Ok(()),
         }
     };
-    let for_all =
-        connectrpc::axum::serve(listener, router.clone()).with_graceful_shutdown(stopped());
+    let for_all = connectrpc::axum::serve(listener, router.clone())
+        .with_header_read_timeout(IDLE)
+        .with_graceful_shutdown(stopped());
     let for_all = async { Ok(for_all.await?) };
     // After the signal: long enough for what is under way.
     let patience = async {
